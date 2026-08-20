@@ -87,16 +87,34 @@ class _SplashScreenState extends State<SplashScreen>
                   // 2. AYICIK KISMI (Ekrana göre esner)
                   Expanded(
                     flex: 30, // Ayıyı biraz yukarı çekmek için flex'i düşürdük (30)
-                    child: Align(
+                    child: Stack(
+                      clipBehavior: Clip.none,
                       alignment: Alignment.bottomCenter,
-                      child: Gif(
-                        image: const AssetImage('assets/images/waving_bear.gif'),
-                        controller: _gifController,
-                        fps: 24,
-                        autostart: Autostart.loop,
-                        onFetchCompleted: () => _gifController.repeat(),
-                        fit: BoxFit.contain,
-                      ),
+                      children: [
+                        // ÇİMEN — en altta, tam genişlik
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: -45,
+                          child: Image.asset(
+                            'assets/images/cimen.png',
+                            fit: BoxFit.fitWidth,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                        // AYICIK — çimenin üstünde
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Gif(
+                            image: const AssetImage('assets/images/waving_bear.gif'),
+                            controller: _gifController,
+                            fps: 24,
+                            autostart: Autostart.loop,
+                            onFetchCompleted: () => _gifController.repeat(),
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
@@ -106,35 +124,29 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEFCF3), // Çok uçuk, masalsı krem rengi
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(40),
-                          topRight: Radius.circular(40),
+                        image: const DecorationImage(
+                          image: AssetImage('assets/images/parsomen_yirtik.webp'),
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          filterQuality: FilterQuality.medium,
+                          colorFilter: ColorFilter.mode(Color(0x3DFFD98A), BlendMode.srcATop),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.brown.withOpacity(0.12),
-                            blurRadius: 25,
-                            spreadRadius: 2,
-                            offset: const Offset(0, -5), // Yukarı doğru 3D gölge
-                          ),
-                        ],
                       ),
                       child: Form(
                         key: _formKey,
                         child: Padding( // İçerideki SingleChildScrollView kaldırıldı, dışarıda var
-                          padding: const EdgeInsets.symmetric(horizontal: 26.0, vertical: 24.0),
+                          padding: const EdgeInsets.fromLTRB(26, 44, 26, 24),
                           child: Column(
                             children: [
                               // BAŞLIK
                               const Text(
                                 "✨ Macera Başlasın! ✨",
-                                style: TextStyle(fontFamily: 'Fredoka', fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF4A3728)),
+                                style: TextStyle(fontFamily: 'Fredoka', fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF5C3A16)),
                               ),
                               const SizedBox(height: 4),
                               const Text(
                                 "Kahramanımızı tanıyalım",
-                                style: TextStyle(fontFamily: 'Fredoka', fontSize: 14, color: Color(0xFF9E8D81)),
+                                style: TextStyle(fontFamily: 'Fredoka', fontSize: 14, color: Color(0xFF97785A)),
                               ),
                               const SizedBox(height: 20),
 
@@ -165,7 +177,7 @@ class _SplashScreenState extends State<SplashScreen>
                                         onPressed: () => setState(() { if (yas > 1) yas--; }),
                                       ),
                                     ),
-                                    Container(width: 1, height: 24, color: Colors.orange.withOpacity(0.2)), // Dikey ince çizgi
+                                    Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
                                     Expanded(
                                       flex: 2,
                                       child: Center(
@@ -175,7 +187,7 @@ class _SplashScreenState extends State<SplashScreen>
                                         ),
                                       ),
                                     ),
-                                    Container(width: 1, height: 24, color: Colors.orange.withOpacity(0.2)), // Dikey ince çizgi
+                                    Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
                                     Expanded(
                                       child: IconButton(
                                         icon: const Icon(Icons.add, color: Color(0xFF6D4C41), size: 28), // Düz artı ikonu
@@ -191,12 +203,12 @@ class _SplashScreenState extends State<SplashScreen>
                               const Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  "🦋 Kız mı, Erkek mi?", 
+                                  "🦋 Kız mı, Erkek mi?",
                                   style: TextStyle(
                                     fontFamily: 'Fredoka',
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w600, 
-                                    color: Color(0xFF4A3728)
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF5C3A16)
                                   ),
                                 ),
                               ),
@@ -216,7 +228,13 @@ class _SplashScreenState extends State<SplashScreen>
                                 width: double.infinity,
                                 height: 56,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFE0B1), // Kullanıcının istediği buton rengi
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [Color(0xFFFBDD73), Color(0xFFF0B32E), Color(0xFFE09A18)],
+                                    stops: [0.0, 0.55, 1.0],
+                                  ),
+                                  border: Border.all(color: const Color(0x99FFFFFF), width: 2),
                                   borderRadius: BorderRadius.circular(30),
                                   boxShadow: [
                                     BoxShadow(
@@ -240,7 +258,7 @@ class _SplashScreenState extends State<SplashScreen>
                                       fontSize: 20,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 0.5,
-                                      color: Color(0xFF4A3728)
+                                      color: Color(0xFF5C3A10)
                                     ),
                                   ),
                                 ),
@@ -268,21 +286,21 @@ class _SplashScreenState extends State<SplashScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          baslik, 
+          baslik,
           style: const TextStyle(
             fontFamily: 'Fredoka',
             fontSize: 16,
-            fontWeight: FontWeight.w600, 
-            color: Color(0xFF4A3728)
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF5C3A16)
           )
         ),
         const SizedBox(height: 10),
         Container(
           height: 58,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: const Color(0xFFFBF3DF),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.orange.withOpacity(0.3), width: 2),
+            border: Border.all(color: const Color(0xFFD9B45C).withOpacity(0.55), width: 2),
             boxShadow: [
               BoxShadow(
                 color: Colors.orange.withOpacity(0.06),
@@ -304,10 +322,10 @@ class _SplashScreenState extends State<SplashScreen>
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(vertical: 10), // Boyutu azaltmak için padding düşürüldü (14 -> 10)
         decoration: BoxDecoration(
-          color: isSelected ? Colors.orange.withOpacity(0.12) : Colors.white,
+          color: isSelected ? const Color(0xFFFFF0CC) : const Color(0xFFFBF3DF),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? Colors.orange : Colors.orange.withOpacity(0.2),
+            color: isSelected ? const Color(0xFFDFA324) : const Color(0xFFD9B45C).withOpacity(0.40),
             width: isSelected ? 2.5 : 1.5,
           ),
         ),
