@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'onboarding_screen.dart';
 import 'theme_selection_screen.dart';
@@ -27,75 +29,124 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
+    final w = MediaQuery.of(context).size.width;
+    final buttonWidth = w * 0.70;
+    final buttonGap = h * 0.013;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // ─── ARKA PLAN GRADİENT (Splash ile aynı) ───
+          // ─── ARKA PLAN GÖRSELİ ───
           Positioned.fill(
             child: Container(
               decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFFFF3E0), // Biraz daha sıcak krem (bembeyaz değil)
-                    Color(0xFFFFCC80), // Tatlı turuncu
-                  ],
-                  stops: [0.0, 0.6],
+                image: DecorationImage(
+                  image: AssetImage('assets/images/arkaplan_iki_bulut.jpg'),
+                  fit: BoxFit.cover,
                 ),
               ),
             ),
           ),
 
-          // ─── GİF OYNATICI VE BUTON ───
+          // ─── KİTAP, LOGO VE BUTONLAR ───
           SafeArea(
             child: Center(
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  Image.asset(
-                    'assets/images/yeni_saydam.gif',
-                    fit: BoxFit.contain,
-                    width: 300,
-                  ),
-                  const SizedBox(height: 40),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.of(context).push(PageRouteBuilder(
-                            pageBuilder: (context, a1, a2) => ThemeSelectionScreen(
-                              name: widget.name,
-                              age: widget.age,
-                              gender: widget.gender,
+                  SizedBox(height: h * 0.12),
+                  SizedBox(
+                    width: w * 0.70,
+                    child: RepaintBoundary(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          // GÖLGE — kitabın siluetini alır, dikdörtgen değildir
+                          Transform.translate(
+                            offset: const Offset(0, 12),
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              child: Image.asset(
+                                'assets/images/kitap.png',
+                                fit: BoxFit.contain,
+                                color: const Color(0x735C3A14),
+                                colorBlendMode: BlendMode.srcIn,
+                              ),
                             ),
-                            transitionsBuilder: (context, anim, a2, child) =>
-                                FadeTransition(opacity: anim, child: child),
-                            transitionDuration: const Duration(milliseconds: 500),
-                          ));
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE0B0),
-                          foregroundColor: const Color(0xFF263238),
-                          elevation: 12,
-                          shadowColor: const Color(0xFFFFE0B0).withValues(alpha: 0.45),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22)),
-                        ),
-                        child: const Text(
-                          'Maceramı Başlat',
-                          style: TextStyle(
-                            fontFamily: 'Fredoka',
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
                           ),
-                        ),
+
+                          // KİTAP
+                          Image.asset(
+                            'assets/images/kitap.png',
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ],
                       ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: w * 0.55,
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                  SizedBox(height: h * 0.035),
+                  SizedBox(
+                    width: buttonWidth,
+                    child: Column(
+                      children: [
+                        _tabelaButon(
+                          asset: 'assets/images/buton_ahsap_yeni.png',
+                          yazi: 'Maceramı Başlat',
+                          yaziRengi: const Color(0xFFFFF0D0),
+                          golgeRengi: const Color(0xCC3A2208),
+                          yaziSolOran: 0.22,
+                          onTap: () {
+                            Navigator.of(context).push(PageRouteBuilder(
+                              pageBuilder: (context, a1, a2) => ThemeSelectionScreen(
+                                name: widget.name,
+                                age: widget.age,
+                                gender: widget.gender,
+                              ),
+                              transitionsBuilder: (context, anim, a2, child) =>
+                                  FadeTransition(opacity: anim, child: child),
+                              transitionDuration: const Duration(milliseconds: 500),
+                            ));
+                          },
+                        ),
+                        SizedBox(height: buttonGap),
+                        _tabelaButon(
+                          asset: 'assets/images/buton_gumus_yeni.png',
+                          yazi: 'Kütüphane',
+                          yaziRengi: const Color(0xFF3E4A55),
+                          golgeRengi: const Color(0x88FFFFFF),
+                          yaziSolOran: 0.11,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Yakında! 📚')),
+                            );
+                          },
+                        ),
+                        SizedBox(height: buttonGap),
+                        _tabelaButon(
+                          asset: 'assets/images/buton_koyu_yeni.png',
+                          yazi: 'Profil ve Başarılar',
+                          yaziRengi: const Color(0xFFF5D9A8),
+                          golgeRengi: const Color(0xCC241202),
+                          yaziSolOran: 0.22,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Yakında! 🏆')),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -110,11 +161,15 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
             child: SafeArea(
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFE0B0).withValues(alpha: 0.8),
+                  color: const Color(0xCCFFF6E4),
                   shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0x99D9B45C), width: 2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x33805020), blurRadius: 8, offset: Offset(0, 2)),
+                  ],
                 ),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF263238)),
+                  icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16)),
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
@@ -123,6 +178,79 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _tabelaButon({
+    required String asset,
+    required String yazi,
+    required Color yaziRengi,
+    required Color golgeRengi,
+    required VoidCallback onTap,
+    double yaziSolOran = 0.32,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AspectRatio(
+        aspectRatio: 3.066,
+        child: RepaintBoundary(
+          child: Stack(
+            clipBehavior: Clip.none,          // ÖNEMLİ: bulanıklık dışarı taşabilsin
+            alignment: Alignment.center,
+            children: [
+              // GÖLGE — görselin siluetini alır, dikdörtgen değildir
+              Transform.translate(
+                offset: const Offset(0, 9),
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
+                  child: Image.asset(
+                    asset,
+                    fit: BoxFit.contain,
+                    color: const Color(0x8C5C3A14),   // sıcak kahve, %55 opak
+                    colorBlendMode: BlendMode.srcIn,  // şekli alıp tek renge boyar
+                  ),
+                ),
+              ),
+
+              // BUTON
+              Image.asset(asset, fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium),
+
+              // YAZI
+              LayoutBuilder(
+                builder: (context, c) {
+                  final w = c.maxWidth;
+                  return Stack(
+                    children: [
+                      Positioned(
+                        left: w * yaziSolOran,   // ikonun bittiği yer
+                        right: w * 0.06,         // sağ kenar payı
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Text(
+                            yazi,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Fredoka',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: yaziRengi,
+                              shadows: [Shadow(color: golgeRengi,
+                                               offset: const Offset(0,1.5), blurRadius: 3)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
