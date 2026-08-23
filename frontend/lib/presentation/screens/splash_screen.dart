@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gif/gif.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../screens/loading_animation_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -139,14 +140,14 @@ class _SplashScreenState extends State<SplashScreen>
                           child: Column(
                             children: [
                               // BAŞLIK
-                              const Text(
-                                "✨ Macera Başlasın! ✨",
-                                style: TextStyle(fontFamily: 'Fredoka', fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF5C3A16)),
+                              Text(
+                                "Macera Başlasın!",
+                                style: GoogleFonts.cinzel(fontSize: 24, fontWeight: FontWeight.w900, color: const Color(0xFF5C3A16)),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
+                              Text(
                                 "Kahramanımızı tanıyalım",
-                                style: TextStyle(fontFamily: 'Fredoka', fontSize: 14, color: Color(0xFF97785A)),
+                                style: GoogleFonts.ebGaramond(fontSize: 16, color: const Color(0xFF97785A)),
                               ),
                               const SizedBox(height: 20),
 
@@ -155,10 +156,10 @@ class _SplashScreenState extends State<SplashScreen>
                                 TextFormField(
                                   controller: _isimController,
                                   textCapitalization: TextCapitalization.words,
-                                  style: const TextStyle(fontFamily: 'Fredoka', fontWeight: FontWeight.bold, color: Color(0xFF4A3728)),
+                                  style: GoogleFonts.ebGaramond(fontWeight: FontWeight.bold, color: const Color(0xFF4A3728)),
                                   decoration: InputDecoration(
                                     hintText: "Kahramanın adı...",
-                                    hintStyle: TextStyle(fontFamily: 'Fredoka', color: Colors.grey.shade400), // Daha silik ve gri
+                                    hintStyle: GoogleFonts.ebGaramond(color: Colors.grey.shade400), // Daha silik ve gri
                                     border: InputBorder.none,
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                                   ),
@@ -183,7 +184,7 @@ class _SplashScreenState extends State<SplashScreen>
                                       child: Center(
                                         child: Text(
                                           "$yas",
-                                          style: const TextStyle(fontFamily: 'Fredoka', fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFFD4AF37)), // Altın sarısı ve kalın
+                                          style: GoogleFonts.ebGaramond(fontSize: 28, fontWeight: FontWeight.w900, color: const Color(0xFFD4AF37)), // Altın sarısı ve kalın
                                         ),
                                       ),
                                     ),
@@ -200,15 +201,14 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 16),
 
                               // CİNSİYET SEÇİMİ
-                              const Align(
+                              Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
                                   "🦋 Kız mı, Erkek mi?",
-                                  style: TextStyle(
-                                    fontFamily: 'Fredoka',
-                                    fontSize: 16,
+                                  style: GoogleFonts.ebGaramond(
+                                    fontSize: 18,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF5C3A16)
+                                    color: const Color(0xFF5C3A16)
                                   ),
                                 ),
                               ),
@@ -251,14 +251,13 @@ class _SplashScreenState extends State<SplashScreen>
                                     shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     "Masalımı Başlat",
-                                    style: TextStyle(
-                                      fontFamily: 'Fredoka',
+                                    style: GoogleFonts.cinzel(
                                       fontSize: 20,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w800,
                                       letterSpacing: 0.5,
-                                      color: Color(0xFF5C3A10)
+                                      color: const Color(0xFF5C3A10)
                                     ),
                                   ),
                                 ),
@@ -287,11 +286,10 @@ class _SplashScreenState extends State<SplashScreen>
       children: [
         Text(
           baslik,
-          style: const TextStyle(
-            fontFamily: 'Fredoka',
-            fontSize: 16,
+          style: GoogleFonts.ebGaramond(
+            fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF5C3A16)
+            color: const Color(0xFF5C3A16)
           )
         ),
         const SizedBox(height: 10),
@@ -335,9 +333,9 @@ class _SplashScreenState extends State<SplashScreen>
             const SizedBox(height: 4),
             Text(
               baslik,
-              style: TextStyle(
-                fontFamily: 'Fredoka', // Font uygulandı
+              style: GoogleFonts.ebGaramond(
                 fontWeight: FontWeight.bold,
+                fontSize: 16,
                 color: isSelected ? Colors.orange.shade800 : Colors.grey.shade500,
               ),
             ),
