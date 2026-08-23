@@ -1,4 +1,5 @@
-import 'dart:math';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'onboarding_screen.dart';
@@ -112,185 +113,125 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Si
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final h = MediaQuery.of(context).size.height;
+    final w = MediaQuery.of(context).size.width;
+    final buttonWidth = w * 0.70;
+    final buttonGap = h * 0.013;
+
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.center,
-            radius: 1.1,
-            colors: [
-              Color(0xFFFFFDF9), // Orta kısım: Neredeyse beyaz, çok uçuk krem
-              Color(0xFFFFC070), // Kenarlar: Daha koyu tatlı turuncu/şeftali
-            ],
-            stops: [0.1, 1.0],
-          ),
-        ),
-        child: Stack(
-          children: [
-            // ─── EKRANIN EN ARKASINDAKİ (BACKGROUND) UÇUŞAN YILDIZLAR ───
-            // Bu sayede butonların veya logonun KESİNLİKLE üstüne çıkamazlar!
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  double t = _controller.value;
-                  Size size = MediaQuery.of(context).size;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // TOP STARS (Köşelere hapsedildi, uçuş çapı küçültüldü)
-                      _buildMovingStar(t, size, cx: size.width * 0.15, cy: 100, rx: 20, ry: 15, speed: 1.5, phase: 0, color: const Color(0xFFFFD54F), starSize: 35),
-                      _buildMovingStar(t, size, cx: size.width * 0.85, cy: 120, rx: 20, ry: 15, speed: 1.2, phase: pi, color: const Color(0xFFFF8A65), starSize: 40),
-                      _buildMovingStar(t, size, cx: size.width * 0.05, cy: 40, rx: 15, ry: 10, speed: 1.8, phase: pi / 2, color: const Color(0xFFFF80AB), starSize: 25),
-                      _buildMovingStar(t, size, cx: size.width * 0.95, cy: 50, rx: 15, ry: 10, speed: 1.4, phase: pi / 4, color: const Color(0xFF81D4FA), starSize: 30),
-                      _buildMovingStar(t, size, cx: size.width * 0.5, cy: 20, rx: 20, ry: 5, speed: 1.6, phase: -pi / 3, color: const Color(0xFFA5D6A7), starSize: 20),
-                      
-                      // BOTTOM STARS (Butonların çok altına hapsedildi, uçuş çapı küçültüldü)
-                      _buildMovingStar(t, size, cx: size.width * 0.15, cy: size.height - 80, rx: 20, ry: 15, speed: 1.5, phase: 0, color: const Color(0xFFFFD54F), starSize: 35),
-                      _buildMovingStar(t, size, cx: size.width * 0.85, cy: size.height - 90, rx: 20, ry: 15, speed: 1.2, phase: pi / 2, color: const Color(0xFFFF8A65), starSize: 25),
-                      _buildMovingStar(t, size, cx: size.width * 0.35, cy: size.height - 50, rx: 15, ry: 10, speed: 1.8, phase: pi, color: const Color(0xFFFF80AB), starSize: 30),
-                      _buildMovingStar(t, size, cx: size.width * 0.65, cy: size.height - 60, rx: 15, ry: 10, speed: 1.4, phase: -pi / 2, color: const Color(0xFF81D4FA), starSize: 30),
-                      _buildMovingStar(t, size, cx: size.width * 0.5, cy: size.height - 100, rx: 20, ry: 5, speed: 1.6, phase: pi / 4, color: const Color(0xFFA5D6A7), starSize: 20),
-                    ],
-                  );
-                },
+      body: Stack(
+        children: [
+          // ─── ARKA PLAN GÖRSELİ ───
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/images/arkaplan_iki_bulut.jpg'),
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
 
-          // ─── GİF OYNATICI VE BUTON ───
-          SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: Column(
-              children: [
-              // BÜYÜK GİF LOGO
-              Align(
-                alignment: Alignment.topCenter,
-                heightFactor: 0.73, 
-                child: Image.asset(
-                  'assets/images/adsiztasarim_ezgi.gif',
-                  fit: BoxFit.contain,
-                  height: 420, 
-                ),
-              ),
-                  
-                  // EFSANE 3D ALTIN YAZI 
-                  Align(
-                    alignment: Alignment.center,
-                    heightFactor: 0.6, 
-                    child: Image.asset(
-                      'assets/images/benim_masalim_3d_v3.png',
-                      fit: BoxFit.contain,
-                      width: size.width * 0.65, 
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 50), // Yazı ile butonlar arasındaki standart boşluk
-                  
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.of(context).push(PageRouteBuilder(
-                            pageBuilder: (context, a1, a2) => ThemeSelectionScreen(
-                              name: widget.name,
-                              age: widget.age,
-                              gender: widget.gender,
+          // ─── KİTAP, LOGO VE BUTONLAR ───
+          SafeArea(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  SizedBox(height: h * 0.12),
+                  SizedBox(
+                    width: w * 0.70,
+                    child: RepaintBoundary(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          // GÖLGE — kitabın siluetini alır, dikdörtgen değildir
+                          Transform.translate(
+                            offset: const Offset(0, 12),
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              child: Image.asset(
+                                'assets/images/kitap.png',
+                                fit: BoxFit.contain,
+                                color: const Color(0x735C3A14),
+                                colorBlendMode: BlendMode.srcIn,
+                              ),
                             ),
-                            transitionsBuilder: (context, anim, a2, child) =>
-                                FadeTransition(opacity: anim, child: child),
-                            transitionDuration: const Duration(milliseconds: 500),
-                          ));
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE0B0),
-                          foregroundColor: const Color(0xFF263238),
-                          elevation: 12,
-                          shadowColor: const Color(0xFFFFE0B0).withOpacity(0.45),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22)),
-                        ),
-                        child: Text(
-                          'Maceramı Başlat',
-                          style: GoogleFonts.cinzel(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  
-                  // KÜTÜPHANE BUTONU
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          // TODO: Navigate to Kütüphane
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE0B0),
-                          foregroundColor: const Color(0xFF263238),
-                          elevation: 8,
-                          shadowColor: const Color(0xFFFFE0B0).withOpacity(0.45),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22)),
-                        ),
-                        child: Text(
-                          'Kütüphane',
-                          style: GoogleFonts.cinzel(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
 
-                  // PROFİL VE BAŞARILAR BUTONU
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          // TODO: Navigate to Profil ve Başarılar
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE0B0),
-                          foregroundColor: const Color(0xFF263238),
-                          elevation: 8,
-                          shadowColor: const Color(0xFFFFE0B0).withOpacity(0.45),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22)),
-                        ),
-                        child: Text(
-                          'Profil ve Başarılar',
-                          style: GoogleFonts.cinzel(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
+                          // KİTAP
+                          Image.asset(
+                            'assets/images/kitap.png',
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.medium,
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                  
-                  const SizedBox(height: 40), // Ekranın en altında biraz nefes boşluğu
+                  SizedBox(
+                    width: w * 0.55,
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                  SizedBox(height: h * 0.035),
+                  SizedBox(
+                    width: buttonWidth,
+                    child: Column(
+                      children: [
+                        _tabelaButon(
+                          asset: 'assets/images/buton_ahsap_yeni.png',
+                          yazi: 'Maceramı Başlat',
+                          yaziRengi: const Color(0xFFFFF0D0),
+                          golgeRengi: const Color(0xCC3A2208),
+                          yaziSolOran: 0.22,
+                          onTap: () {
+                            Navigator.of(context).push(PageRouteBuilder(
+                              pageBuilder: (context, a1, a2) => ThemeSelectionScreen(
+                                name: widget.name,
+                                age: widget.age,
+                                gender: widget.gender,
+                              ),
+                              transitionsBuilder: (context, anim, a2, child) =>
+                                  FadeTransition(opacity: anim, child: child),
+                              transitionDuration: const Duration(milliseconds: 500),
+                            ));
+                          },
+                        ),
+                        SizedBox(height: buttonGap),
+                        _tabelaButon(
+                          asset: 'assets/images/buton_gumus_yeni.png',
+                          yazi: 'Kütüphane',
+                          yaziRengi: const Color(0xFF3E4A55),
+                          golgeRengi: const Color(0x88FFFFFF),
+                          yaziSolOran: 0.11,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Yakında! 📚')),
+                            );
+                          },
+                        ),
+                        SizedBox(height: buttonGap),
+                        _tabelaButon(
+                          asset: 'assets/images/buton_koyu_yeni.png',
+                          yazi: 'Profil ve Başarılar',
+                          yaziRengi: const Color(0xFFF5D9A8),
+                          golgeRengi: const Color(0xCC241202),
+                          yaziSolOran: 0.22,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Yakında! 🏆')),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -301,11 +242,15 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Si
             child: SafeArea(
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFE0B0).withValues(alpha: 0.8),
+                  color: const Color(0xCCFFF6E4),
                   shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0x99D9B45C), width: 2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x33805020), blurRadius: 8, offset: Offset(0, 2)),
+                  ],
                 ),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF263238)),
+                  icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16)),
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
@@ -331,5 +276,78 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Si
         ), // <-- Closes Stack
       ), // <-- Closes Container
     ); // <-- Closes Scaffold
+  }
+
+  Widget _tabelaButon({
+    required String asset,
+    required String yazi,
+    required Color yaziRengi,
+    required Color golgeRengi,
+    required VoidCallback onTap,
+    double yaziSolOran = 0.32,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AspectRatio(
+        aspectRatio: 3.066,
+        child: RepaintBoundary(
+          child: Stack(
+            clipBehavior: Clip.none,          // ÖNEMLİ: bulanıklık dışarı taşabilsin
+            alignment: Alignment.center,
+            children: [
+              // GÖLGE — görselin siluetini alır, dikdörtgen değildir
+              Transform.translate(
+                offset: const Offset(0, 9),
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
+                  child: Image.asset(
+                    asset,
+                    fit: BoxFit.contain,
+                    color: const Color(0x8C5C3A14),   // sıcak kahve, %55 opak
+                    colorBlendMode: BlendMode.srcIn,  // şekli alıp tek renge boyar
+                  ),
+                ),
+              ),
+
+              // BUTON
+              Image.asset(asset, fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium),
+
+              // YAZI
+              LayoutBuilder(
+                builder: (context, c) {
+                  final w = c.maxWidth;
+                  return Stack(
+                    children: [
+                      Positioned(
+                        left: w * yaziSolOran,   // ikonun bittiği yer
+                        right: w * 0.06,         // sağ kenar payı
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Text(
+                            yazi,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Fredoka',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: yaziRengi,
+                              shadows: [Shadow(color: golgeRengi,
+                                               offset: const Offset(0,1.5), blurRadius: 3)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
