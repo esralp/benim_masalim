@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gif/gif.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/bouncing_button.dart';
 import '../screens/loading_animation_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -135,8 +136,8 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       child: Form(
                         key: _formKey,
-                        child: Padding( // İçerideki SingleChildScrollView kaldırıldı, dışarıda var
-                          padding: const EdgeInsets.fromLTRB(26, 44, 26, 24),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(26, 30, 26, 12), // Taşmayı önlemek için paddingler kısıldı
                           child: Column(
                             children: [
                               // BAŞLIK
@@ -149,7 +150,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 "Kahramanımızı tanıyalım",
                                 style: GoogleFonts.ebGaramond(fontSize: 16, color: const Color(0xFF97785A)),
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 10), // 20'den 10'a düşürüldü
 
                               // İSİM İNPUTU
                               _baslikliKutu("🌟 Kahraman'ın adı ne?", 
@@ -166,7 +167,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Bir isim yaz!' : null,
                                 )
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 10), // 16'dan 10'a düşürüldü
 
                               // YAŞ SEÇİCİ
                               _baslikliKutu("🎂 Kaç yaşında?", 
@@ -198,7 +199,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   ],
                                 )
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 10), // 16'dan 10'a düşürüldü
 
                               // CİNSİYET SEÇİMİ
                               Align(
@@ -212,7 +213,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 6), // 10'dan 6'ya düşürüldü
                               Row(
                                 children: [
                                   Expanded(child: _cinsiyetKarti('Kız', '👧', seciliCinsiyet == 'Kız')),
@@ -221,43 +222,37 @@ class _SplashScreenState extends State<SplashScreen>
                                 ],
                               ),
                               
-                              const SizedBox(height: 32), // Spacer kaldırıldı, buton daha yukarı çekildi
+                              const SizedBox(height: 6), // 16'dan 6'ya düşürüldü
 
                               // BAŞLAT BUTONU
-                              Container(
-                                width: double.infinity,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [Color(0xFFFBDD73), Color(0xFFF0B32E), Color(0xFFE09A18)],
-                                    stops: [0.0, 0.55, 1.0],
-                                  ),
-                                  border: Border.all(color: const Color(0x99FFFFFF), width: 2),
-                                  borderRadius: BorderRadius.circular(30),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.orange.withOpacity(0.4),
-                                      blurRadius: 15,
-                                      offset: const Offset(0, 8),
+                              BouncingButton(
+                                onTap: _submit,
+                                child: Transform.scale(
+                                  scale: 1.55, 
+                                  child: Container(
+                                    width: double.infinity, 
+                                    height: 100, 
+                                    decoration: const BoxDecoration(
+                                      image: DecorationImage(
+                                        image: AssetImage('assets/images/buton_kendi_tema.png'),
+                                        fit: BoxFit.fill, 
+                                      ),
                                     ),
-                                  ],
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: _submit,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                                  ),
-                                  child: Text(
-                                    "Masalımı Başlat",
-                                    style: GoogleFonts.cinzel(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.5,
-                                      color: const Color(0xFF5C3A10)
+                                    alignment: Alignment.center,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 4.0), 
+                                      child: Transform.translate(
+                                        offset: const Offset(2, 0), // İnce ayar: 6'dan 2'ye düşürüp çok hafif sola çektik
+                                        child: Text(
+                                          "Masalımı Başlat", 
+                                          textAlign: TextAlign.center, 
+                                          style: GoogleFonts.ebGaramond(
+                                            fontSize: 18, 
+                                            fontWeight: FontWeight.w900, 
+                                            color: const Color(0xFF4A2B0F), 
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

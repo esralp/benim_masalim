@@ -1,0 +1,76 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'dart:ui'; // ImageFilter için eklendi
+
+class ParchmentBanner extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const ParchmentBanner({
+    super.key,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    return Transform.translate(
+      offset: const Offset(0, -10), // Sayılara (progress indicator) yaklaştırmak için hafif yukarı çekiyoruz
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // ─── GÖLGE KATMANI (Parşömenin şekline tam uyan gölge) ───
+          Transform.translate(
+            offset: const Offset(4, 6), // Gölgeyi hafif sağa ve aşağı kaydırıyoruz
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 6.0, sigmaY: 6.0), // Gölgeyi yumuşatıyoruz
+              child: Image.asset(
+                'assets/images/arkaplan_tema.png',
+                width: w * 0.75,
+                fit: BoxFit.contain,
+                color: Colors.black.withOpacity(0.4), // Yarı saydam siyah renk
+              ),
+            ),
+          ),
+          // ─── GERÇEK PARŞÖMEN RESMİ ───
+          Image.asset(
+            'assets/images/arkaplan_tema.png',
+            width: w * 0.75,
+            fit: BoxFit.contain,
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.fredoka(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF4A2B0F), // Koyu kahverengi mürekkep
+                  shadows: [
+                    const Shadow(
+                      color: Colors.black26, // Hafif siyah gölge
+                      blurRadius: 3.0,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.nunito(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF6B421A), // Hafif soluk kahverengi
+              ),
+            ),
+          ],
+        ),
+      ],
+    ));
+  }
+}

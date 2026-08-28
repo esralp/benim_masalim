@@ -51,66 +51,7 @@ class MagicalCloudsPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    // 6 saniyede bir tam tur atan periler
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-  }
-
-  // Yıldız GIF'lerinin uçup hareket yönüne dönmesini sağlayan yardımcı fonksiyon
-  Widget _buildMovingStar(double t, Size size, {
-    required double cx, required double cy,
-    required double rx, required double ry,
-    required double speed, required double phase,
-    required Color color, required double starSize,
-  }) {
-    double time = t * speed * pi * 2 + phase;
-    double timeY = t * speed * pi * 4 + phase;
-    
-    double x = cx + sin(time) * rx;
-    double y = cy + sin(timeY) * ry;
-    
-    double dx = cos(time) * speed * pi * 2 * rx;
-    double dy = cos(timeY) * speed * pi * 4 * ry;
-    
-    // Yön açısı (GIF'in kendi yönüne göre gerekirse pi eklenebilir/çıkarılabilir)
-    // Şimdilik GIF sağa doğru uçuyormuş gibi varsayıyoruz. 
-    double angle = atan2(dy, dx);
-    
-    return Positioned(
-      left: x - starSize * 4, // Boyuta göre yeniden ortalandı
-      top: y - starSize * 4,
-      child: Transform.rotate(
-        angle: angle,
-        child: SizedBox(
-          width: starSize * 8, // Yıldızları yaklaşık 2 kat daha büyük göstermek için 4'ten 8'e çıkarıldı
-          height: starSize * 8,
-          // GIF'i istediğimiz renklere (Sarı, Pembe, Mavi vs.) boyamak için ColorFiltered kullanıyoruz
-          child: ColorFiltered(
-            colorFilter: ColorFilter.mode(
-              color.withOpacity(0.8), 
-              BlendMode.srcIn, // Beyaz renkli GIF'i tamamen bu renkle kaplar
-            ),
-            child: Image.asset(
-              'assets/images/magic_star.gif',
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
+class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
   @override
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
@@ -132,6 +73,8 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Si
                 ),
               ),
             ),
+          ),
+
 
           // ─── KİTAP, LOGO VE BUTONLAR ───
           SafeArea(
@@ -235,6 +178,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Si
                 ],
               ),
             ),
+          ),
           // ─── GERİ BUTONU ───
           Positioned(
             top: 16,
@@ -273,8 +217,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Si
             ),
           ),
         ], // <-- Closes children of Stack
-        ), // <-- Closes Stack
-      ), // <-- Closes Container
+      ), // <-- Closes Stack
     ); // <-- Closes Scaffold
   }
 
