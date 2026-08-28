@@ -1,4 +1,4 @@
-﻿import 'dart:ui'; // ImageFilter iÃ§in eklendi
+import 'dart:ui'; // ImageFilter için eklendi
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../widgets/parchment_banner.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_trail_overlay.dart';
-import 'location_selection_screen.dart'; // YENÄ° EKLENDÄ°
+import 'location_selection_screen.dart'; // YENİ EKLENDİ
 
 class ThemeSelectionScreen extends StatefulWidget {
   final String name;
@@ -29,16 +29,16 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
     {'name': 'Orman', 'image': 'assets/images/magical_forest.jpg'},
     {'name': 'Uzay', 'image': 'assets/images/space_adventure.jpg'},
     {'name': 'Zaman', 'image': 'assets/images/time_travel.jpg'},
-    {'emoji': 'ğŸ§œâ€â™€ï¸', 'name': 'SualtÄ±', 'color': '0xFF64B5F6'},
-    {'emoji': 'ğŸ°', 'name': 'Åato', 'color': '0xFFBA68C8'},
-    {'emoji': 'ğŸŒ·', 'name': 'BahÃ§e', 'color': '0xFFF06292'},
-    {'emoji': 'ğŸ‰', 'name': 'Ejderha', 'color': '0xFFFF8A65'},
-    {'emoji': 'ğŸ—¼', 'name': 'Kule', 'color': '0xFF4DB6AC'},
-    {'emoji': 'ğŸ¦‰', 'name': 'Hayvanlar', 'color': '0xFFFFD54F'},
+    {'emoji': '🧜‍♀️', 'name': 'Sualtı', 'color': '0xFF64B5F6'},
+    {'emoji': '🏰', 'name': 'Şato', 'color': '0xFFBA68C8'},
+    {'emoji': '🌷', 'name': 'Bahçe', 'color': '0xFFF06292'},
+    {'emoji': '🐉', 'name': 'Ejderha', 'color': '0xFFFF8A65'},
+    {'emoji': '🗼', 'name': 'Kule', 'color': '0xFF4DB6AC'},
+    {'emoji': '🦉', 'name': 'Hayvanlar', 'color': '0xFFFFD54F'},
   ];
 
   String? _droppedTheme;
-  bool _isGlobalDragging = false; // KullanÄ±cÄ±nÄ±n ÅŸu an bir temayÄ± sÃ¼rÃ¼kleyip sÃ¼rÃ¼klemediÄŸini takip eder
+  bool _isGlobalDragging = false; // Kullanıcının şu an bir temayı sürükleyip sürüklemediğini takip eder
 
   Widget _buildProgressIndicator(int totalSteps, int currentStep) {
     return Padding(
@@ -80,32 +80,32 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
   }
 
   Widget _buildThemeItem(Map<String, String> theme) {
-    // Sadece Ã‡erÃ§eve, Tabela ve YazÄ± (110x110 sabit raf kutusu Ã¼zerine oturtulur)
+    // Sadece Çerçeve, Tabela ve Yazı (110x110 sabit raf kutusu üzerine oturtulur)
     Widget itemWidget = (_droppedTheme != null && theme['name'] != null && _droppedTheme == theme['name']) ? const SizedBox(width: 110, height: 110) : SizedBox(
-      width: 110, // RafÄ±n FractionalOffset deÄŸerlerini bozmamak iÃ§in zorunlu 110!
+      width: 110, // Rafın FractionalOffset değerlerini bozmamak için zorunlu 110!
       height: 110, 
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // 1. DIÅ Ã‡ERÃ‡EVE VE Ä°Ã‡ RESÄ°M GRUBU
+          // 1. DIŞ ÇERÇEVE VE İÇ RESİM GRUBU
           Positioned(
-            top: -40,    // YukarÄ± taÅŸÄ±r
-            bottom: -30, // AÅŸaÄŸÄ± taÅŸÄ±r
-            left: -30,   // Sola taÅŸÄ±r
-            right: -30,  // SaÄŸa taÅŸÄ±r
+            top: -40,    // Yukarı taşır
+            bottom: -30, // Aşağı taşır
+            left: -30,   // Sola taşır
+            right: -30,  // Sağa taşır
             child: Stack(
               alignment: Alignment.center, 
               children: [
-                // 1.1 Ä°Ã‡ERÄ°K RESMÄ° (Orman resmi vb.)
+                // 1.1 İÇERİK RESMİ (Orman resmi vb.)
                 if (theme.containsKey('image'))
                   Positioned(
-                    top: 55,    // Resmin boyutunu hafif bÃ¼yÃ¼ttÃ¼k deliÄŸi doldursun diye
+                    top: 55,    // Resmin boyutunu hafif büyüttük deliği doldursun diye
                     bottom: 55, 
                     left: 50,   
                     right: 50,  
                     child: ClipOval(
                       child: Transform.scale(
-                        scale: 1.5, // GÄ°ZLÄ° SÄ°LAH: Resmin iÃ§indeki beyaz sÄ±nÄ±rÄ± kÄ±rpÄ±p dÄ±ÅŸarÄ± atar!
+                        scale: 1.5, // GİZLİ SİLAH: Resmin içindeki beyaz sınırı kırpıp dışarı atar!
                         child: Image.asset(
                           theme['image']!,
                           fit: BoxFit.cover,
@@ -114,7 +114,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                     ),
                   ),
                   
-                // 1.2 DÄ±ÅŸ Ã‡erÃ§eve
+                // 1.2 Dış Çerçeve
                 Image.asset(
                   'assets/images/gecis_efekti_on.png',
                   width: 170, 
@@ -141,11 +141,11 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                   fit: BoxFit.contain,
                 ),
                 
-                // 2.2 TabelanÄ±n Ä°Ã§indeki YazÄ±
+                // 2.2 Tabelanın İçindeki Yazı
                 if (theme.containsKey('image'))
                   Positioned(
                     top: 135,
-                    left: 95,  // KaÄŸÄ±dÄ±n dÃ¼z alanÄ±na %100 hapsetmek iÃ§in Ã§ok daha daraltÄ±ldÄ±
+                    left: 95,  // Kağıdın düz alanına %100 hapsetmek için çok daha daraltıldı
                     right: 95, 
                     child: FittedBox(
                       fit: BoxFit.scaleDown, 
@@ -154,7 +154,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                         textAlign: TextAlign.center,
                         maxLines: 1, 
                         style: GoogleFonts.nunito(
-                          fontSize: 12, // Font boyutu ufaltÄ±ldÄ±
+                          fontSize: 12, // Font boyutu ufaltıldı
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFF4A2B0F), 
                         ),
@@ -198,13 +198,16 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
         child: itemWidget,
       ),
       child: GestureDetector(
-        onTap: () {
+        onTap: () async {
           setState(() {
             _droppedTheme = theme['name'];
           });
-          print("${theme['name']} seÃ§ildi!");
+          print("${theme['name']} seçildi!");
 
-Navigator.push(
+          // Geçiş yapmadan önce 1 saniye bekle
+          await Future.delayed(const Duration(seconds: 1));
+          if (!mounted) return;
+          Navigator.push(
                                 context,
                                 PageRouteBuilder(
                                   pageBuilder: (context, animation, secondaryAnimation) => LocationSelectionScreen(
@@ -222,7 +225,7 @@ Navigator.push(
                                       child: child,
                                     );
                                   },
-                                  transitionDuration: const Duration(milliseconds: 500),
+                                  transitionDuration: const Duration(seconds: 1),
                                 ),
                               ).then((_) {
                                 if (mounted) {
@@ -231,8 +234,6 @@ Navigator.push(
                                   });
                                 }
                               });
-
-
         },
         child: itemWidget,
       ),
@@ -243,12 +244,12 @@ Navigator.push(
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     return Scaffold(
-      backgroundColor: const Color(0xFFFDEBAF), // BeyazlÄ±k sÄ±rÄ±tmasÄ±n diye arka planla uyumlu renk
+      backgroundColor: const Color(0xFFFDEBAF), // Beyazlık sırıtmasın diye arka planla uyumlu renk
       body: MagicTrailOverlay( 
-        enabled: _isGlobalDragging, // SADECE BÄ°R ÅEY SÃœRÃœKLENÄ°RKEN AKTÄ°F OLUR
+        enabled: _isGlobalDragging, // SADECE BİR ŞEY SÜRÜKLENİRKEN AKTİF OLUR
         child: SizedBox.expand( 
           child: Stack(children: [
-          // â”€â”€â”€ ARKA PLAN RESMÄ° â”€â”€â”€
+          // ─── ARKA PLAN RESMİ ───
           Positioned.fill(
             child: Image.asset(
               'assets/images/arkaplan.jpg',
@@ -260,55 +261,55 @@ Navigator.push(
             child: Stack(
               children: [
                 SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(), // SayfanÄ±n kaymasÄ±nÄ± engellemek iÃ§in eklendi
+                  physics: const NeverScrollableScrollPhysics(), // Sayfanın kaymasını engellemek için eklendi
                   child: Column(
                     children: [
-                      // â”€â”€â”€ BAÅLIK (PARÅÃ–MEN) â”€â”€â”€
-                    const SizedBox(height: 10), // EkranÄ±n en Ã¼stÃ¼nden Ã§ok az boÅŸluk
-                    _buildProgressIndicator(7, 0), // 7 sayfa var, 1. sayfadayÄ±z (index 0)
+                      // ─── BAŞLIK (PARŞÖMEN) ───
+                    const SizedBox(height: 10), // Ekranın en üstünden çok az boşluk
+                    _buildProgressIndicator(7, 0), // 7 sayfa var, 1. sayfadayız (index 0)
                     const ParchmentBanner(
-                      title: 'TemanÄ± SeÃ§!',
-                      subtitle: 'Hadi, ayÄ±cÄ±ÄŸÄ±n sihirli kazanÄ±na\nbir tema fÄ±rlat!',
+                      title: 'Temanı Seç!',
+                      subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir tema fırlat!',
                     ),
                 
-                // Banner ile raf arasÄ±na boÅŸluk ekleyerek ayÄ±cÄ±k ve kitaplÄ±ÄŸÄ± aÅŸaÄŸÄ± ittik
+                // Banner ile raf arasına boşluk ekleyerek ayıcık ve kitaplığı aşağı ittik
                 const SizedBox(height: 70), 
 
-                // â”€â”€â”€ RAF + AYICIK STACK (SayfanÄ±n Ã¼st kÄ±smÄ±nda kalacak) â”€â”€â”€
+                // ─── RAF + AYICIK STACK (Sayfanın üst kısmında kalacak) ───
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    // 1. Raf (Arka plan) -> ArtÄ±k Stack'in boyutunu kÄ±sÄ±tlamadan kendi boyutunu belirliyor!
+                    // 1. Raf (Arka plan) -> Artık Stack'in boyutunu kısıtlamadan kendi boyutunu belirliyor!
                     Padding(
-                      padding: const EdgeInsets.only(top: 85), // AyÄ±cÄ±k hit-test alanÄ± iÃ§in 155 aÅŸaÄŸÄ± itildi
+                      padding: const EdgeInsets.only(top: 85), // Ayıcık hit-test alanı için 155 aşağı itildi
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5), // RafÄ± saÄŸdan soldan hafif boÅŸluklu bÄ±rak
+                        padding: const EdgeInsets.symmetric(horizontal: 5), // Rafı sağdan soldan hafif boşluklu bırak
                         child: Stack(
                           children: [
-                            // â”€â”€â”€ GÃ–LGE KATMANI â”€â”€â”€
+                            // ─── GÖLGE KATMANI ───
                             Transform.translate(
-                              offset: const Offset(6, 12), // GÃ¶lge saÄŸa ve aÅŸaÄŸÄ± dÃ¼ÅŸsÃ¼n
+                              offset: const Offset(6, 12), // Gölge sağa ve aşağı düşsün
                               child: ImageFiltered(
-                                imageFilter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0), // YumuÅŸak gÃ¶lge
+                                imageFilter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0), // Yumuşak gölge
                                 child: Image.asset(
                                   'assets/images/tema_kutusu.png',
                                   fit: BoxFit.contain,
-                                  color: Colors.black.withOpacity(0.4), // YarÄ± saydam siyah
-                                  filterQuality: FilterQuality.high, // YÃ¼ksek kaliteli render
+                                  color: Colors.black.withOpacity(0.4), // Yarı saydam siyah
+                                  filterQuality: FilterQuality.high, // Yüksek kaliteli render
                                 ),
                               ),
                             ),
-                            // â”€â”€â”€ GERÃ‡EK RAF RESMÄ° â”€â”€â”€
+                            // ─── GERÇEK RAF RESMİ ───
                             Image.asset(
                               'assets/images/tema_kutusu.png',
                               fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high, // YÃ¼ksek kaliteli render
+                              filterQuality: FilterQuality.high, // Yüksek kaliteli render
                             ),
-                            // â”€â”€â”€ RAFLARDAKÄ° EÅYALAR â”€â”€â”€
+                            // ─── RAFLARDAKİ EŞYALAR ───
                             Positioned.fill(
                               child: Stack(
                                 children: [
-                                  // 1. Raf (En Ãœst)
+                                  // 1. Raf (En Üst)
                                   Align(alignment: const FractionalOffset(0.16, 0.23), child: _buildThemeItem(_themes[0])),
                                   Align(alignment: const FractionalOffset(0.50, 0.23), child: _buildThemeItem(_themes[1])),
                                   Align(alignment: const FractionalOffset(0.84, 0.23), child: _buildThemeItem(_themes[2])),
@@ -316,7 +317,7 @@ Navigator.push(
                                   Align(alignment: const FractionalOffset(0.16, 0.59), child: _buildThemeItem(_themes[3])),
                                   Align(alignment: const FractionalOffset(0.50, 0.59), child: _buildThemeItem(_themes[4])),
                                   Align(alignment: const FractionalOffset(0.84, 0.59), child: _buildThemeItem(_themes[5])),
-                                  // 3. Raf (En Alt) - ÃœÃ§Ã¼ncÃ¼ sÄ±ra Ã§ok Ã¼stte kaldÄ±ÄŸÄ± iÃ§in aÅŸaÄŸÄ± indirildi
+                                  // 3. Raf (En Alt) - Üçüncü sıra çok üstte kaldığı için aşağı indirildi
                                   Align(alignment: const FractionalOffset(0.16, 0.95), child: _buildThemeItem(_themes[6])),
                                   Align(alignment: const FractionalOffset(0.50, 0.95), child: _buildThemeItem(_themes[7])),
                                   Align(alignment: const FractionalOffset(0.84, 0.95), child: _buildThemeItem(_themes[8])),
@@ -326,23 +327,25 @@ Navigator.push(
                           ],
                         ),
                       ),
-                      ), // Yeni eklenen Ã¼st paddingin kapanÄ±ÅŸÄ±
-                      // 2. AyÄ±cÄ±k ve Kazan (DragTarget: SÃ¼rÃ¼klenen objeleri kabul edecek)
+                      ), // Yeni eklenen üst paddingin kapanışı
+                      // 2. Ayıcık ve Kazan (DragTarget: Sürüklenen objeleri kabul edecek)
                       Positioned(
                         top: -65, 
                         left: 0,
                         right: 0,
                         child: Center(
                           child: DragTarget<Map<String, String>>(
-                            onAccept: (theme) {
+                            onAccept: (theme) async {
                               setState(() {
                                 _droppedTheme = theme['name'];
                               });
-                              print("${theme['name']} kazana baÅŸarÄ±yla fÄ±rlatÄ±ldÄ±!");
-                              
-                              // Sonraki ekrana (Karakter SeÃ§imi) bÃ¼yÃ¼lÃ¼ bir geÃ§iÅŸ yap
-                              
-Navigator.push(
+                              print("${theme['name']} kazana başarıyla fırlatıldı!");
+
+                              // Sonraki ekrana (Karakter Seçimi) büyülü bir geçiş yap
+                              // Geçiş yapmadan önce 1 saniye bekle
+                              await Future.delayed(const Duration(seconds: 1));
+                              if (!mounted) return;
+                              Navigator.push(
                                 context,
                                 PageRouteBuilder(
                                   pageBuilder: (context, animation, secondaryAnimation) => LocationSelectionScreen(
@@ -360,7 +363,7 @@ Navigator.push(
                                       child: child,
                                     );
                                   },
-                                  transitionDuration: const Duration(milliseconds: 500),
+                                  transitionDuration: const Duration(seconds: 1),
                                 ),
                               ).then((_) {
                                 if (mounted) {
@@ -369,10 +372,9 @@ Navigator.push(
                                   });
                                 }
                               });
-
                             },
                             builder: (context, candidateData, rejectedData) {
-                              // Ãœzerine bir tema sÃ¼rÃ¼klendiÄŸinde hafifÃ§e bÃ¼yÃ¼me animasyonu
+                              // Üzerine bir tema sürüklendiğinde hafifçe büyüme animasyonu
                               return AnimatedContainer(
                                 duration: const Duration(milliseconds: 300),
                                 transform: candidateData.isNotEmpty 
@@ -392,36 +394,36 @@ Navigator.push(
                     ],
                   ),
 
-                // Raf ile buton arasÄ± sabit boÅŸluk kaldÄ±rÄ±ldÄ± ve Transform ile yukarÄ± Ã§ekildi
+                // Raf ile buton arası sabit boşluk kaldırıldı ve Transform ile yukarı çekildi
                 
-                // â”€â”€â”€ KENDÄ° TEMANI OLUÅTUR BUTONU â”€â”€â”€
+                // ─── KENDİ TEMANI OLUŞTUR BUTONU ───
                 Transform.translate(
-                  offset: const Offset(0, -60), // Butonu kitaplÄ±ÄŸa doÄŸru yukarÄ± kaydÄ±rdÄ±k
+                  offset: const Offset(0, -60), // Butonu kitaplığa doğru yukarı kaydırdık
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 50), // Ä°Ã§erik boyunu uzun tutmak ve alttaki beyazlÄ±ÄŸÄ± yok etmek iÃ§in padding geri eklendi
+                    padding: const EdgeInsets.only(bottom: 50), // İçerik boyunu uzun tutmak ve alttaki beyazlığı yok etmek için padding geri eklendi
                     child: BouncingButton(
                       onTap: () => _showCustomThemePopup(context),
                       child: Center(
                       child: SizedBox(
-                        width: 400,  // Oranla bÃ¼yÃ¼tÃ¼ldÃ¼
-                        height: 156, // 400 / 2.567 â‰ˆ 156
+                        width: 400,  // Oranla büyütüldü
+                        height: 156, // 400 / 2.567 ≈ 156
                         child: Stack(
                           children: [
-                            // â”€â”€â”€ GÃ–LGE KATMANI â”€â”€â”€
+                            // ─── GÖLGE KATMANI ───
                             Transform.translate(
-                              offset: const Offset(4, 6), // GÃ¶lge saÄŸa ve aÅŸaÄŸÄ± dÃ¼ÅŸsÃ¼n
+                              offset: const Offset(4, 6), // Gölge sağa ve aşağı düşsün
                               child: ImageFiltered(
-                                imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0), // YumuÅŸak gÃ¶lge
+                                imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0), // Yumuşak gölge
                                 child: Image.asset(
                                   'assets/images/buton_kendi_tema.png',
                                   width: 400,
                                   height: 156,
                                   fit: BoxFit.fill,
-                                  color: Colors.black.withOpacity(0.4), // YarÄ± saydam siyah
+                                  color: Colors.black.withOpacity(0.4), // Yarı saydam siyah
                                 ),
                               ),
                             ),
-                            // â”€â”€â”€ GERÃ‡EK BUTON RESMÄ° â”€â”€â”€
+                            // ─── GERÇEK BUTON RESMİ ───
                             Image.asset(
                               'assets/images/buton_kendi_tema.png',
                               width: 400,
@@ -429,13 +431,13 @@ Navigator.push(
                               fit: BoxFit.fill,
                             ),
                             Positioned(
-                              top: 72,   // 156 * 0.545 - 13 â‰ˆ 72
+                              top: 72,   // 156 * 0.545 - 13 ≈ 72
                               left: 70,
                               right: 70,
                               child: Transform.translate(
-                                offset: const Offset(2, 0), // Resimdeki asimetriyi yenip tam ortaya oturtmak iÃ§in 2 piksel saÄŸa ittik
+                                offset: const Offset(2, 0), // Resimdeki asimetriyi yenip tam ortaya oturtmak için 2 piksel sağa ittik
                                 child: Text(
-                                  'Kendi TemanÄ± Yarat',
+                                  'Kendi Temanı Yarat',
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.ebGaramond(
                                     fontSize: 18, 
@@ -450,12 +452,12 @@ Navigator.push(
                       ),
                     ),
                   ),
-                ), // Transform.translate kapamasÄ± eklendi
-                ), // Padding'in kapamasÄ± (eksik olan buydu)
+                ), // Transform.translate kapaması eklendi
+                ), // Padding'in kapaması (eksik olan buydu)
                   ],
                 ),
               ),
-                // â”€â”€â”€ GERÄ° BUTONU â”€â”€â”€
+                // ─── GERİ BUTONU ───
                 Positioned(
                   left: 16,
                   top: 30,
@@ -488,7 +490,7 @@ Navigator.push(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Dairesel Ä°kon KÄ±smÄ±
+          // Dairesel İkon Kısmı
           Container(
             width: 75,
             height: 75,
@@ -510,7 +512,7 @@ Navigator.push(
             ),
           ),
           const SizedBox(height: 4),
-          // Tema Ä°smi
+          // Tema İsmi
           Flexible(
             child: Text(
               theme['name']!,
@@ -519,7 +521,7 @@ Navigator.push(
               style: GoogleFonts.nunito(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFFFFF8E1), // AhÅŸap rafta okunmasÄ± iÃ§in aÃ§Ä±k krem rengi
+                color: const Color(0xFFFFF8E1), // Ahşap rafta okunması için açık krem rengi
                 shadows: [
                   const Shadow(color: Colors.black54, blurRadius: 2, offset: Offset(0, 1))
                 ],
@@ -538,7 +540,7 @@ Navigator.push(
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
-          'Harika SeÃ§im!',
+          'Harika Seçim!',
           textAlign: TextAlign.center,
           style: GoogleFonts.fredoka(
             color: const Color(0xFF263238),
@@ -554,7 +556,7 @@ Navigator.push(
             ),
             const SizedBox(height: 16),
             Text(
-              '${widget.name}, ${theme['name']} macerasÄ±na hazÄ±r mÄ±sÄ±n?',
+              '${widget.name}, ${theme['name']} macerasına hazır mısın?',
               textAlign: TextAlign.center,
               style: GoogleFonts.nunito(
                 fontSize: 18,
@@ -569,10 +571,10 @@ Navigator.push(
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
-              // TODO: AsÄ±l hikaye oluÅŸturma sayfasÄ±na geÃ§iÅŸ yapÄ±lacak
+              // TODO: Asıl hikaye oluşturma sayfasına geçiş yapılacak
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Hikaye yÃ¼kleniyor... ğŸš€'),
+                  content: Text('Hikaye yükleniyor... 🚀'),
                   backgroundColor: Color(0xFFFF7043),
                 ),
               );
@@ -586,7 +588,7 @@ Navigator.push(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             ),
             child: Text(
-              'Maceraya BaÅŸla!',
+              'Maceraya Başla!',
               style: GoogleFonts.fredoka(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
@@ -605,19 +607,19 @@ Navigator.push(
         return Dialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          insetPadding: EdgeInsets.zero, // Padding'i sÄ±fÄ±rladÄ±k ki bÃ¼yÃ¼yebilsin
+          insetPadding: EdgeInsets.zero, // Padding'i sıfırladık ki büyüyebilsin
           child: Transform.scale(
-            scale: 1.35, // GÃ¶rseli %35 daha bÃ¼yÃ¼k gÃ¶steriyoruz (ÅŸeffaf boÅŸluklarÄ± telafi etmek iÃ§in)
+            scale: 1.35, // Görseli %35 daha büyük gösteriyoruz (şeffaf boşlukları telafi etmek için)
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Arka plan gÃ¶rseli
+                // Arka plan görseli
                 Image.asset(
                   'assets/images/popup_kendi_tema.png',
                   fit: BoxFit.contain,
                   width: MediaQuery.of(context).size.width * 0.95,
                 ),
-                // GÃ¶rselin Ã¼zerine binen gÃ¶rÃ¼nmez/ÅŸeffaf etkileÅŸim alanlarÄ±
+                // Görselin üzerine binen görünmez/şeffaf etkileşim alanları
                 Positioned.fill(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
@@ -625,22 +627,22 @@ Navigator.push(
                       final w = constraints.maxWidth;
                       return Stack(
                         children: [
-                          // Ãœstteki parÅŸÃ¶men Ã¼zerine yazÄ±lacak BaÅŸlÄ±k
+                          // Üstteki parşömen üzerine yazılacak Başlık
                           Positioned(
-                            top: h * 0.16, // ParÅŸÃ¶menin dikey merkezine oturtuldu
+                            top: h * 0.16, // Parşömenin dikey merkezine oturtuldu
                             left: 0,
                             right: 0,
                             child: Text(
-                              'Masal DÃ¼nyam', // Ãœnlem iÅŸareti kaldÄ±rÄ±ldÄ±
+                              'Masal Dünyam', // Ünlem işareti kaldırıldı
                               textAlign: TextAlign.center,
                               style: GoogleFonts.macondo(
-                                color: const Color(0xFF5D3A1A), // Koyu parÅŸÃ¶men kahverengisi
-                                fontSize: 18, // Tek satÄ±r olduÄŸu iÃ§in tekrar normal boyuta alÄ±ndÄ±
+                                color: const Color(0xFF5D3A1A), // Koyu parşömen kahverengisi
+                                fontSize: 18, // Tek satır olduğu için tekrar normal boyuta alındı
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
-                          // Metin GiriÅŸ AlanÄ± (SarÄ± kutunun tam Ã¼stÃ¼ne)
+                          // Metin Giriş Alanı (Sarı kutunun tam üstüne)
                           Positioned(
                             top: h * 0.44, 
                             left: w * 0.28, 
@@ -651,7 +653,7 @@ Navigator.push(
                                 textAlign: TextAlign.center,
                                 decoration: const InputDecoration(
                                   filled: true,
-                                  fillColor: Colors.transparent, // Arka plan resmin kendi sarÄ± kutusu
+                                  fillColor: Colors.transparent, // Arka plan resmin kendi sarı kutusu
                                   border: InputBorder.none,
                                   contentPadding: EdgeInsets.zero,
                                 ),
@@ -663,9 +665,9 @@ Navigator.push(
                               ),
                             ),
                           ),
-                          // Ä°ptal Butonu (KÄ±rmÄ±zÄ±, sol alt)
+                          // İptal Butonu (Kırmızı, sol alt)
                           Positioned(
-                            top: h * 0.74, // Butonun tam ortasÄ±na oturmasÄ± iÃ§in dÃ¼zeltildi
+                            top: h * 0.74, // Butonun tam ortasına oturması için düzeltildi
                             left: w * 0.25,
                             width: w * 0.25,
                             height: h * 0.12, 
@@ -675,7 +677,7 @@ Navigator.push(
                                 color: Colors.transparent,
                                 alignment: Alignment.center,
                                 child: Text(
-                                  'VazgeÃ§',
+                                  'Vazgeç',
                                   style: GoogleFonts.macondo(
                                     color: const Color(0xFFFFE492),
                                     fontSize: 15,
@@ -685,26 +687,26 @@ Navigator.push(
                               ),
                             ),
                           ),
-                          // Onay Butonu (YeÅŸil, saÄŸ alt)
+                          // Onay Butonu (Yeşil, sağ alt)
                           Positioned(
-                            top: h * 0.74, // Butonun tam ortasÄ±na oturmasÄ± iÃ§in dÃ¼zeltildi
+                            top: h * 0.74, // Butonun tam ortasına oturması için düzeltildi
                             right: w * 0.25,
                             width: w * 0.25,
                             height: h * 0.12,
                             child: GestureDetector(
                               onTap: () {
                                 Navigator.of(context).pop();
-                                // TODO: TemayÄ± iÅŸle
+                                // TODO: Temayı işle
                               },
                               child: Container(
                                 color: Colors.transparent,
                                 alignment: Alignment.center,
                                 child: Text(
-                                  'Ekle', // Sadece Ekle yapÄ±ldÄ±
+                                  'Ekle', // Sadece Ekle yapıldı
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.macondo(
                                     color: const Color(0xFFFFE492),
-                                    fontSize: 15, // Tek satÄ±r olduÄŸu iÃ§in font bÃ¼yÃ¼tÃ¼ldÃ¼
+                                    fontSize: 15, // Tek satır olduğu için font büyütüldü
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
