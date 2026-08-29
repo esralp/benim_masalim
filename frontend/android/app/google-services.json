@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "559041433191",
+    "project_id": "masal-app-35811",
+    "storage_bucket": "masal-app-35811.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:559041433191:android:8bce62acda165d3e61cec2",
+        "android_client_info": {
+          "package_name": "com.benimmasalim.benim_masalim"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDtWLDOECgHEQEgeD98eLgOSNRF8xLamW8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../utils/sound_helper.dart';
 
 class BouncingButton extends StatefulWidget {
   final Widget child;
@@ -43,7 +42,6 @@ class _BouncingButtonState extends State<BouncingButton>
   }
 
   void _onTapDown(TapDownDetails details) {
-    SoundHelper.playClick(); // Tok tahta sesi çıkar
     _controller.forward(); // Butona basılınca küçült
   }
 
@@ -62,10 +60,7 @@ class _BouncingButtonState extends State<BouncingButton>
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
       onTapCancel: _onTapCancel,
-      onLongPress: widget.onLongPress != null ? () {
-        SoundHelper.playClick();
-        widget.onLongPress!();
-      } : null,
+      onLongPress: widget.onLongPress,
       child: ScaleTransition(
         scale: _scaleAnimation,
         child: widget.child,
