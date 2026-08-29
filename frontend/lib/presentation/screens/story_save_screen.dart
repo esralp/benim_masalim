@@ -28,14 +28,17 @@ class StorySaveScreen extends StatelessWidget {
           Positioned(
             top: 40,
             left: 16,
-            child: IconButton(
-              icon: const Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
-              onPressed: () {
+            child: BouncingButton(
+              onTap: () {
                 Navigator.of(context).pushAndRemoveUntil(
                   MaterialPageRoute(builder: (context) => const SplashScreen()),
                   (Route<dynamic> route) => false,
                 );
               },
+              child: const Padding(
+                padding: EdgeInsets.all(12.0),
+                child: Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
+              ),
             ),
           ),
 
@@ -90,39 +93,28 @@ class StorySaveScreen extends StatelessWidget {
                   
                   const SizedBox(height: 0), // Resme olabildiğince yaklaştırmak için sıfırladık
                   
-                  // Butonları Stack içine alarak aralarındaki mesafeyi kusursuz ayarlıyoruz
-                  SizedBox(
-                    height: 180, // İki butonun sığacağı toplam alan (butonlar büyüdüğü için alanı artırdık)
-                    child: Stack(
-                      alignment: Alignment.topCenter,
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Kaydet Butonu
-                        Positioned(
-                          top: 0,
-                          child: BouncingButton(
-                            onTap: () {
-                              // Kaydetme işlemi
-                            },
-                            child: _buildWoodButton('Masalı Kaydet', w * 1.05), // Butonu resimle aynı hizaya gelmesi için daha da büyüttük
-                          ),
-                        ),
-                        
-                        // Kaydetme Butonu
-                        Positioned(
-                          top: 80, // İlk butonun hemen altına (Buton büyüdüğü için aralığı biraz açtık)
-                          child: BouncingButton(
-                            onTap: () {
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (context) => const SplashScreen()),
-                                (Route<dynamic> route) => false,
-                              );
-                            },
-                            child: _buildWoodButton('Kaydetme', w * 1.05), // Butonu resimle aynı hizaya gelmesi için daha da büyüttük
-                          ),
-                        ),
-                      ],
-                    ),
+                  // Butonları Column içine alıp aralarındaki mesafeyi ayarlıyoruz (Üst üste binip tıklamayı engellememesi için)
+                  Column(
+                    children: [
+                      // Kaydet Butonu
+                      BouncingButton(
+                        onTap: () {
+                          // Kaydetme işlemi
+                        },
+                        child: _buildWoodButton('Masalı Kaydet', w * 0.85), // Boyutu biraz ayarladık
+                      ),
+                      const SizedBox(height: 4), // Butonlar arası boşluk
+                      // Kaydetme Butonu
+                      BouncingButton(
+                        onTap: () {
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(builder: (context) => const SplashScreen()),
+                            (Route<dynamic> route) => false,
+                          );
+                        },
+                        child: _buildWoodButton('Kaydetme', w * 0.85),
+                      ),
+                    ],
                   ),
                   
                   const SizedBox(height: 80), // Tüm içeriği yukarı itmek için alt kısıma görünmez bir destek koyduk

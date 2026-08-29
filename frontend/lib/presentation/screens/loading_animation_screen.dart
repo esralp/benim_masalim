@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'onboarding_screen.dart';
 import 'theme_selection_screen.dart';
 import 'library_screen.dart';
+import 'profile_screen.dart';
+import '../widgets/bouncing_button.dart';
 
 class LoadingAnimationScreen extends StatefulWidget {
   final String name;
@@ -171,9 +173,12 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0xCC241202),
                           yaziSolOran: 0.22,
                           onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Yakında! 🏆')),
-                            );
+                            Navigator.of(context).push(PageRouteBuilder(
+                              pageBuilder: (context, a1, a2) => const ProfileScreen(),
+                              transitionsBuilder: (context, anim, a2, child) =>
+                                  FadeTransition(opacity: anim, child: child),
+                              transitionDuration: const Duration(milliseconds: 500),
+                            ));
                           },
                         ),
                       ],
@@ -197,11 +202,14 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                     BoxShadow(color: Color(0x33805020), blurRadius: 8, offset: Offset(0, 2)),
                   ],
                 ),
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16)),
-                  onPressed: () {
+                child: BouncingButton(
+                  onTap: () {
                     Navigator.of(context).pop();
                   },
+                  child: const Padding(
+                    padding: EdgeInsets.all(12.0),
+                    child: Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16), size: 24),
+                  ),
                 ),
               ),
             ),
@@ -233,7 +241,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
     required VoidCallback onTap,
     double yaziSolOran = 0.32,
   }) {
-    return GestureDetector(
+    return BouncingButton(
       onTap: onTap,
       child: AspectRatio(
         aspectRatio: 3.066,

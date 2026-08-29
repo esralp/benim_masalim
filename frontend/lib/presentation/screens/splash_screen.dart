@@ -1,9 +1,12 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gif/gif.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/bouncing_button.dart';
 import '../screens/loading_animation_screen.dart';
+import '../screens/profile_screen.dart';
+import 'global_state.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -37,16 +40,38 @@ class _SplashScreenState extends State<SplashScreen>
 
   void _submit() {
     if (_formKey.currentState!.validate()) {
-      Navigator.of(context).push(PageRouteBuilder(
-        pageBuilder: (context, a1, a2) => LoadingAnimationScreen(
-          name: _isimController.text.trim(),
-          age: yas,
-          gender: seciliCinsiyet.toLowerCase(),
-        ),
-        transitionsBuilder: (context, anim, a2, child) =>
-            FadeTransition(opacity: anim, child: child),
-        transitionDuration: const Duration(milliseconds: 600),
+      // Çocuğu GlobalState'e ekle
+      GlobalState.profiles.add(ChildProfile(
+        name: _isimController.text.trim(),
+        age: yas,
+        gender: seciliCinsiyet.toLowerCase(),
       ));
+      GlobalState.activeProfileIndex = GlobalState.profiles.length - 1;
+
+      // Eğer birden fazla çocuk varsa (yani "Çocuk Ekle"den geldiyse) direkt Profil'e dön
+      if (GlobalState.profiles.length > 1) {
+        Navigator.of(context).pushAndRemoveUntil(
+          PageRouteBuilder(
+            pageBuilder: (context, a1, a2) => const ProfileScreen(),
+            transitionsBuilder: (context, anim, a2, child) =>
+                FadeTransition(opacity: anim, child: child),
+            transitionDuration: const Duration(milliseconds: 600),
+          ),
+          (route) => false,
+        );
+      } else {
+        // İlk defa giriyorsa Loading ekranına (Ana menüye) git
+        Navigator.of(context).push(PageRouteBuilder(
+          pageBuilder: (context, a1, a2) => LoadingAnimationScreen(
+            name: _isimController.text.trim(),
+            age: yas,
+            gender: seciliCinsiyet.toLowerCase(),
+          ),
+          transitionsBuilder: (context, anim, a2, child) =>
+              FadeTransition(opacity: anim, child: child),
+          transitionDuration: const Duration(milliseconds: 600),
+        ));
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('Lütfen tüm bilgileri doldurun 🌟'),
@@ -107,13 +132,37 @@ class _SplashScreenState extends State<SplashScreen>
                         // AYICIK — çimenin üstünde
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: Gif(
-                            image: const AssetImage('assets/images/waving_bear.gif'),
-                            controller: _gifController,
-                            fps: 24,
-                            autostart: Autostart.loop,
-                            onFetchCompleted: () => _gifController.repeat(),
-                            fit: BoxFit.contain,
+                          child: Stack(
+                            alignment: Alignment.bottomCenter,
+                            clipBehavior: Clip.none,
+                            children: [
+                              // GÖLGESİ
+                              Transform.translate(
+                                offset: const Offset(0, 9),
+                                child: ImageFiltered(
+                                  imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
+                                  child: ColorFiltered(
+                                    colorFilter: const ColorFilter.mode(Color(0x8C5C3A14), BlendMode.srcIn),
+                                    child: Gif(
+                                      image: const AssetImage('assets/images/waving_bear.gif'),
+                                      controller: _gifController,
+                                      fps: 24,
+                                      autostart: Autostart.loop,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              // GERÇEK AYICIK
+                              Gif(
+                                image: const AssetImage('assets/images/waving_bear.gif'),
+                                controller: _gifController,
+                                fps: 24,
+                                autostart: Autostart.loop,
+                                onFetchCompleted: () => _gifController.repeat(),
+                                fit: BoxFit.contain,
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -174,9 +223,12 @@ class _SplashScreenState extends State<SplashScreen>
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: IconButton(
-                                        icon: const Icon(Icons.remove, color: Color(0xFF6D4C41), size: 28), // Düz eksi ikonu
-                                        onPressed: () => setState(() { if (yas > 1) yas--; }),
+                                      child: BouncingButton(
+                                        onTap: () => setState(() { if (yas > 1) yas--; }),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(8.0),
+                                          child: Icon(Icons.remove, color: Color(0xFF6D4C41), size: 32),
+                                        ),
                                       ),
                                     ),
                                     Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
@@ -191,9 +243,12 @@ class _SplashScreenState extends State<SplashScreen>
                                     ),
                                     Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
                                     Expanded(
-                                      child: IconButton(
-                                        icon: const Icon(Icons.add, color: Color(0xFF6D4C41), size: 28), // Düz artı ikonu
-                                        onPressed: () => setState(() => yas++),
+                                      child: BouncingButton(
+                                        onTap: () => setState(() => yas++),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(8.0),
+                                          child: Icon(Icons.add, color: Color(0xFF6D4C41), size: 32),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -229,31 +284,56 @@ class _SplashScreenState extends State<SplashScreen>
                                 onTap: _submit,
                                 child: Transform.scale(
                                   scale: 1.55, 
-                                  child: Container(
-                                    width: double.infinity, 
-                                    height: 100, 
-                                    decoration: const BoxDecoration(
-                                      image: DecorationImage(
-                                        image: AssetImage('assets/images/buton_kendi_tema.png'),
-                                        fit: BoxFit.fill, 
-                                      ),
-                                    ),
+                                  child: Stack(
                                     alignment: Alignment.center,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 4.0), 
-                                      child: Transform.translate(
-                                        offset: const Offset(2, 0), // İnce ayar: 6'dan 2'ye düşürüp çok hafif sola çektik
-                                        child: Text(
-                                          "Masalımı Başlat", 
-                                          textAlign: TextAlign.center, 
-                                          style: GoogleFonts.ebGaramond(
-                                            fontSize: 18, 
-                                            fontWeight: FontWeight.w900, 
-                                            color: const Color(0xFF4A2B0F), 
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      // GÖLGE KATMANI
+                                      Transform.translate(
+                                        offset: const Offset(0, 6), // Scale(1.55) ile çarpılacağı için offset'i kıstık (~9px)
+                                        child: ImageFiltered(
+                                          imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7), // Scale(1.55) ile ~11px
+                                          child: Container(
+                                            width: double.infinity, 
+                                            height: 100, 
+                                            decoration: const BoxDecoration(
+                                              image: DecorationImage(
+                                                image: AssetImage('assets/images/buton_kendi_tema.png'),
+                                                fit: BoxFit.fill,
+                                                colorFilter: ColorFilter.mode(Color(0x8C5C3A14), BlendMode.srcIn), 
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                                      // GERÇEK BUTON
+                                      Container(
+                                        width: double.infinity, 
+                                        height: 100, 
+                                        decoration: const BoxDecoration(
+                                          image: DecorationImage(
+                                            image: AssetImage('assets/images/buton_kendi_tema.png'),
+                                            fit: BoxFit.fill, 
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(top: 4.0), 
+                                          child: Transform.translate(
+                                            offset: const Offset(2, 0), // İnce ayar: 6'dan 2'ye düşürüp çok hafif sola çektik
+                                            child: Text(
+                                              "Masalımı Başlat", 
+                                              textAlign: TextAlign.center, 
+                                              style: GoogleFonts.ebGaramond(
+                                                fontSize: 18, 
+                                                fontWeight: FontWeight.w900, 
+                                                color: const Color(0xFF4A2B0F), 
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -294,11 +374,11 @@ class _SplashScreenState extends State<SplashScreen>
             color: const Color(0xFFFBF3DF),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFD9B45C).withOpacity(0.55), width: 2),
-            boxShadow: [
+            boxShadow: const [
               BoxShadow(
-                color: Colors.orange.withOpacity(0.06),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: Color(0x8C5C3A14), // Ana ekrandaki gölge rengi (%55 koyu kahve)
+                blurRadius: 11,
+                offset: Offset(0, 9),
               ),
             ],
           ),
@@ -309,7 +389,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Widget _cinsiyetKarti(String baslik, String emoji, bool isSelected) {
-    return GestureDetector(
+    return BouncingButton(
       onTap: () => setState(() => seciliCinsiyet = baslik),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -321,6 +401,13 @@ class _SplashScreenState extends State<SplashScreen>
             color: isSelected ? const Color(0xFFDFA324) : const Color(0xFFD9B45C).withOpacity(0.40),
             width: isSelected ? 2.5 : 1.5,
           ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x8C5C3A14), // Ana ekrandaki gölge rengi (%55 koyu kahve)
+              blurRadius: 11,
+              offset: Offset(0, 9),
+            ),
+          ],
         ),
         child: Column(
           children: [
