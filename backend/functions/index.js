@@ -26,6 +26,7 @@ function buildUserPrompt(input) {
     childName,
     childAge,
     childGender,
+    tema,
     mekan,
     gorev,
     ders,
@@ -34,9 +35,10 @@ function buildUserPrompt(input) {
     dostKarakter,
   } = input;
 
-  return `${childName} isimli, ${childAge} yaşında bir çocuk için Türkçe bir masal yaz.
+  return `Sen, çocuklar için sevilen masallar yazan deneyimli bir Türk çocuk kitabı yazarısın. ${childName} isimli, ${childAge} yaşında bir çocuk için Türkçe bir masal yaz.
 
 Masalın özellikleri:
+- Tema: ${tema}
 - Mekan: ${mekan}
 - Görev/Mesele: ${gorev}
 - Verilecek ders: ${ders}
@@ -45,10 +47,22 @@ Masalın özellikleri:
 - Dost/Yoldaş karakter: ${dostKarakter}
 - Çocuğun cinsiyeti: ${childGender}
 
-Kurallar:
-- Kahraman ${childName} olsun.
-- Masal tam olarak 4 sayfa olsun.
-- Her sayfa 2-4 cümle içersin, ${childAge} yaşındaki bir çocuğun rahatça anlayacağı basit ve akıcı bir dille yazılsın.
+Anlatım kalitesi için kurallar (çok önemli):
+- Sıcak, akıcı, sesli okumaya uygun bir dil kullan - cümle uzunluklarını çeşitlendir (bazen kısa ve vurgulu, bazen biraz daha uzun ve betimleyici).
+- Görsel ve duyusal ayrıntılar kat (renkler, sesler, kokular) ama abartıya kaçmadan, ${childAge} yaşındaki bir çocuğun hayal edebileceği kadar somut olsun.
+- ${dostKarakter} ile ${childName} arasında en az bir kısa, doğal ve sıcak diyalog geçsin (tırnak içinde).
+- Karakterin o an hissettiği duyguyu isimlendir (heyecan, korku, cesaret, mutluluk gibi) - bu, çocuğun duygularını tanımasına yardımcı olur.
+- Klişe ve robotik açılış cümlelerinden kaçın ("Bir varmış bir yokmuş" gibi kalıpları zorunlu kullanma, hikayeye canlı bir anla başla).
+- ${tema} teması hikayenin sadece bir dekoru değil, ana ipliği olsun - olay örgüsü ve karakterin yaşadıkları bu temayı yansıtsın.
+
+Klasik masal yapısını 4 sayfaya şöyle yay:
+- Sayfa 1: Kahramanın günlük dünyası ve macerayı başlatan an (${gorev} burada ortaya çıksın).
+- Sayfa 2: ${dostKarakter} ile tanışma ve maceraya birlikte atılma.
+- Sayfa 3: Küçük bir zorluk/gerilim anı - kahramanın ${ders} dersini tam olarak burada, davranışıyla göstermesi gerektiği an.
+- Sayfa 4: Çözüm, mutlu son ve ${ders} dersinin hikayenin doğal bir parçası olarak (öğüt verir gibi değil, kahramanın kendi cümlesi ya da hissi üzerinden) hissettirilmesi.
+
+Diğer kurallar:
+- Her sayfa 4-5 cümle içersin (metin alanını dolduracak kadar zengin olsun ama gereksiz uzatma yapma), ${childAge} yaşındaki bir çocuğun rahatça anlayacağı basit ve akıcı bir dille yazılsın.
 - İçerik her zaman çocuğa uygun, şiddet/korku içermeyen, güvenli olsun.
 
 SADECE aşağıdaki JSON formatında yanıt ver. Başka hiçbir açıklama, giriş cümlesi, markdown backtick (\`\`\`) veya ek metin EKLEME:
@@ -74,7 +88,12 @@ async function callClaude(input, apiKey) {
     },
     body: JSON.stringify({
       model: CLAUDE_MODEL,
-      max_tokens: 2000,
+      // 4 sayfalık masal + her sayfa için İngilizce sahne açıklaması, Türkçe
+      // metnin token yoğunluğu yüzünden 2000'i de 4096'yı da aşıp yanıtın
+      // (ve JSON'ın) yarıda kesilmesine yol açıyordu. Anthropic sadece
+      // GERÇEKTEN üretilen token kadar ücretlendiriyor, bu yüzden tavanı
+      // bolca yüksek tutmanın maliyeti yok - kesilme riskini kökten kapatıyoruz.
+      max_tokens: 8192,
       messages: [{ role: "user", content: buildUserPrompt(input) }],
     }),
   });
@@ -99,13 +118,26 @@ async function callClaude(input, apiKey) {
 
   let parsed;
   try {
-    const cleaned = rawText.replace(/```json|```/g, "").trim();
+    // .normalize("NFC"): Claude bazen Türkçe harfleri (ş, ğ, ı...) tek
+    // karakter yerine harf + ayrı "birleştirici" işaret (decomposed Unicode)
+    // olarak döndürüyor - bazı fontlar bu ayrı işareti yanlış konuma
+    // yerleştirip harfin altındaki noktanın kaymış görünmesine yol açıyor.
+    // NFC'ye normalize etmek bunları tek, standart karaktere birleştirir.
+    const cleaned = rawText.replace(/```json|```/g, "").trim().normalize("NFC");
     parsed = JSON.parse(cleaned);
   } catch (e) {
-    logger.error("JSON ayrıştırma hatası", rawText);
+    // stop_reason "max_tokens" ise yanıt gerçekten yarıda kesilmiş demektir -
+    // sebep belirsiz bir ayrıştırma hatası değil, doğrudan bunu söyleyelim.
+    const truncated = data.stop_reason === "max_tokens";
+    logger.error(
+      truncated ? "Claude yanıtı max_tokens sınırında kesildi" : "JSON ayrıştırma hatası",
+      rawText
+    );
     throw new HttpsError(
       "internal",
-      `Masal metni ayrıştırılamadı. Ham metin: ${rawText.slice(0, 800)}`
+      truncated
+        ? "Masal metni çok uzun geldi ve yarıda kesildi. Lütfen tekrar dene."
+        : `Masal metni ayrıştırılamadı. Ham metin: ${rawText.slice(0, 800)}`
     );
   }
 
@@ -121,24 +153,47 @@ const STYLE_SUFFIX =
   "shapes, thick clean outlines, warm inviting color palette, no text, no watermark.";
 
 /**
+ * fal.ai ara sıra "downstream_service_unavailable" gibi geçici hatalar
+ * dönebiliyor (kendi altyapısında anlık tıkanma). Bu durumda hemen pes etmek
+ * yerine kısa bir bekleme sonrası bir kez daha deniyoruz.
+ */
+async function fetchFalWithRetry(url, options, { retries = 1, delayMs = 2000 } = {}) {
+  let lastErrText = "";
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const res = await fetch(url, options);
+    if (res.ok) return res;
+
+    lastErrText = await res.text();
+    if (attempt < retries) {
+      logger.warn(
+        `fal.ai geçici hata, ${delayMs}ms sonra tekrar denenecek (deneme ${attempt + 1}/${retries + 1})`,
+        lastErrText
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw new Error(lastErrText);
+}
+
+/**
  * 1. sayfa için: karakterin "referans" görselini sıfırdan üretir.
  * Bu görsel, sonraki sayfalar için tutarlılık referansı olacak.
  */
 async function generateReferenceImage(characterDescription, scenePrompt, apiKey) {
   const fullPrompt = `${characterDescription}. ${scenePrompt}. ${STYLE_SUFFIX}`;
 
-  const res = await fetch("https://fal.run/fal-ai/flux-pro/kontext/text-to-image", {
-    method: "POST",
-    headers: {
-      Authorization: `Key ${apiKey}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ prompt: fullPrompt }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    logger.error("fal.ai (text-to-image) hatası", errText);
+  let res;
+  try {
+    res = await fetchFalWithRetry("https://fal.run/fal-ai/flux-pro/kontext/text-to-image", {
+      method: "POST",
+      headers: {
+        Authorization: `Key ${apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ prompt: fullPrompt }),
+    });
+  } catch (e) {
+    logger.error("fal.ai (text-to-image) hatası", e.message);
     throw new HttpsError("internal", "Referans görsel üretilemedi.");
   }
 
@@ -160,18 +215,18 @@ async function editSceneKeepingCharacter(referenceImageUrl, scenePrompt, apiKey)
     `same art style - as shown in the reference image. Only change the scene, ` +
     `pose and background to: ${scenePrompt}. ${STYLE_SUFFIX}`;
 
-  const res = await fetch("https://fal.run/fal-ai/flux-pro/kontext", {
-    method: "POST",
-    headers: {
-      Authorization: `Key ${apiKey}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ prompt: editPrompt, image_url: referenceImageUrl }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    logger.error("fal.ai (image-to-image) hatası", errText);
+  let res;
+  try {
+    res = await fetchFalWithRetry("https://fal.run/fal-ai/flux-pro/kontext", {
+      method: "POST",
+      headers: {
+        Authorization: `Key ${apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ prompt: editPrompt, image_url: referenceImageUrl }),
+    });
+  } catch (e) {
+    logger.error("fal.ai (image-to-image) hatası", e.message);
     throw new HttpsError("internal", "Sayfa görseli üretilemedi.");
   }
 
@@ -189,7 +244,7 @@ exports.generateStory = onCall(
     const input = request.data;
 
     // Temel doğrulama - eksik veri varsa erken hata ver
-    const required = ["childName", "childAge", "mekan", "gorev", "ders", "ton"];
+    const required = ["childName", "childAge", "tema", "mekan", "gorev", "ders", "ton"];
     for (const field of required) {
       if (!input[field]) {
         throw new HttpsError("invalid-argument", `Eksik alan: ${field}`);

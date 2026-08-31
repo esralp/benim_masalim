@@ -1,17 +1,77 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../widgets/bouncing_button.dart';
-import 'splash_screen.dart';
+import 'global_state.dart';
+import 'library_screen.dart';
+import 'loading_animation_screen.dart';
+import 'saved_stories.dart';
+import 'story_request.dart';
 
-class StorySaveScreen extends StatelessWidget {
-  const StorySaveScreen({super.key});
+class StorySaveScreen extends StatefulWidget {
+  final StoryRequest request;
+  final List<Map<String, dynamic>> pages;
+
+  const StorySaveScreen({
+    super.key,
+    required this.request,
+    required this.pages,
+  });
+
+  @override
+  State<StorySaveScreen> createState() => _StorySaveScreenState();
+}
+
+class _StorySaveScreenState extends State<StorySaveScreen> {
+  bool _saving = false;
+
+  void _goHome() {
+    final active = GlobalState.activeProfile;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (context) => LoadingAnimationScreen(
+          name: active.name,
+          age: active.age,
+          gender: active.gender,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
+  Future<void> _saveAndGoToLibrary() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+
+    final story = SavedStory(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      childName: widget.request.name,
+      title: widget.request.title,
+      pages: widget.pages
+          .map((p) => SavedStoryPage(
+                page: p['page'] as int,
+                text: p['text'] as String,
+                imagePath: p['imagePath'] as String,
+              ))
+          .toList(),
+      createdAt: DateTime.now(),
+    );
+
+    await SavedStoriesStore.save(story);
+
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LibraryScreen()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final h = MediaQuery.of(context).size.height;
     final w = MediaQuery.of(context).size.width;
+    final coverPath = widget.pages.isNotEmpty ? widget.pages.first['imagePath'] as String : null;
 
     return Scaffold(
       body: Stack(
@@ -23,18 +83,13 @@ class StorySaveScreen extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
-          
-          // Kapatma Butonu
+
+          // Kapatma Butonu -> kaydetmeden Ana Sayfa'ya dön
           Positioned(
             top: 40,
             left: 16,
             child: BouncingButton(
-              onTap: () {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (context) => const SplashScreen()),
-                  (Route<dynamic> route) => false,
-                );
-              },
+              onTap: _saving ? () {} : _goHome,
               child: const Padding(
                 padding: EdgeInsets.all(12.0),
                 child: Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
@@ -68,7 +123,7 @@ class StorySaveScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 40),
-                  
+
                   // Kapak Resmi
                   Container(
                     width: w * 0.70,
@@ -77,10 +132,12 @@ class StorySaveScreen extends StatelessWidget {
                       color: const Color(0xFFFDF8EE),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: const Color(0xFFD9B45C), width: 4),
-                      image: const DecorationImage(
-                        image: AssetImage('assets/images/space_adventure.jpg'), // Örnek kapak
-                        fit: BoxFit.cover,
-                      ),
+                      image: coverPath != null
+                          ? DecorationImage(
+                              image: FileImage(File(coverPath)),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                       boxShadow: const [
                         BoxShadow(
                           color: Colors.black26,
@@ -90,33 +147,29 @@ class StorySaveScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: 0), // Resme olabildiğince yaklaştırmak için sıfırladık
-                  
+
                   // Butonları Column içine alıp aralarındaki mesafeyi ayarlıyoruz (Üst üste binip tıklamayı engellememesi için)
                   Column(
                     children: [
-                      // Kaydet Butonu
+                      // Kaydet Butonu -> Kütüphane'ye kalıcı kaydet, Kütüphanem'e git
                       BouncingButton(
-                        onTap: () {
-                          // Kaydetme işlemi
-                        },
-                        child: _buildWoodButton('Masalı Kaydet', w * 0.85), // Boyutu biraz ayarladık
+                        onTap: _saving ? () {} : _saveAndGoToLibrary,
+                        child: _buildWoodButton(
+                          _saving ? 'Kaydediliyor...' : 'Masalı Kaydet',
+                          w * 0.85,
+                        ),
                       ),
                       const SizedBox(height: 4), // Butonlar arası boşluk
-                      // Kaydetme Butonu
+                      // Kaydetme Butonu -> Ana Sayfa'ya dön
                       BouncingButton(
-                        onTap: () {
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(builder: (context) => const SplashScreen()),
-                            (Route<dynamic> route) => false,
-                          );
-                        },
+                        onTap: _saving ? () {} : _goHome,
                         child: _buildWoodButton('Kaydetme', w * 0.85),
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 80), // Tüm içeriği yukarı itmek için alt kısıma görünmez bir destek koyduk
                 ],
               ),

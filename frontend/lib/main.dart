@@ -1,16 +1,26 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
+import 'presentation/screens/global_state.dart';
+import 'presentation/screens/loading_animation_screen.dart';
 import 'presentation/screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const BenimMasalimApp());
+
+  // Cihazda daha önce kaydedilmiş çocuk profili var mı diye bak.
+  // Varsa splash/tanışma ekranı bir daha gösterilmeyecek (uygulama silinip
+  // yeniden yüklenmediği sürece).
+  await GlobalState.loadProfiles();
+
+  runApp(BenimMasalimApp(hasExistingProfile: GlobalState.profiles.isNotEmpty));
 }
 
 class BenimMasalimApp extends StatelessWidget {
-  const BenimMasalimApp({super.key});
+  final bool hasExistingProfile;
+
+  const BenimMasalimApp({super.key, required this.hasExistingProfile});
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +34,13 @@ class BenimMasalimApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const SplashScreen(),
+      home: hasExistingProfile
+          ? LoadingAnimationScreen(
+              name: GlobalState.activeProfile.name,
+              age: GlobalState.activeProfile.age,
+              gender: GlobalState.activeProfile.gender,
+            )
+          : const SplashScreen(),
     );
   }
 }

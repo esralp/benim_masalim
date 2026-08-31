@@ -6,6 +6,8 @@ import 'onboarding_screen.dart';
 import 'theme_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
+import 'global_state.dart';
+import 'story_request.dart';
 import '../widgets/bouncing_button.dart';
 
 class LoadingAnimationScreen extends StatefulWidget {
@@ -137,11 +139,18 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0xCC3A2208),
                           yaziSolOran: 0.22,
                           onTap: () {
+                            // widget.name/age/gender DEĞİL: her zaman Profil ekranında
+                            // o an seçili olan (aktif) çocuğun bilgileri kullanılır.
+                            // Böylece B çocuğu seçiliyken "Maceramı Başlat"a basılırsa
+                            // masal B çocuğunun bilgileriyle üretilir.
+                            final active = GlobalState.activeProfile;
                             Navigator.of(context).push(PageRouteBuilder(
                               pageBuilder: (context, a1, a2) => ThemeSelectionScreen(
-                                name: widget.name,
-                                age: widget.age,
-                                gender: widget.gender,
+                                request: StoryRequest(
+                                  name: active.name,
+                                  age: active.age,
+                                  gender: active.gender,
+                                ),
                               ),
                               transitionsBuilder: (context, anim, a2, child) =>
                                   FadeTransition(opacity: anim, child: child),
@@ -188,33 +197,6 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
               ),
             ),
           ),
-          // ─── GERİ BUTONU ───
-          Positioned(
-            top: 16,
-            left: 16,
-            child: SafeArea(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xCCFFF6E4),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x99D9B45C), width: 2),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x33805020), blurRadius: 8, offset: Offset(0, 2)),
-                  ],
-                ),
-                child: BouncingButton(
-                  onTap: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16), size: 24),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          
           // ─── EKRANIN EN ALTINDAKİ SİHİRLİ BULUTLAR ───
           Positioned(
             bottom: -20,

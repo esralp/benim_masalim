@@ -7,17 +7,14 @@ import '../widgets/parchment_banner.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_trail_overlay.dart';
 import 'location_selection_screen.dart'; // YENİ EKLENDİ
+import 'story_request.dart';
 
 class ThemeSelectionScreen extends StatefulWidget {
-  final String name;
-  final int age;
-  final String gender;
+  final StoryRequest request;
 
   const ThemeSelectionScreen({
     super.key,
-    required this.name,
-    required this.age,
-    required this.gender,
+    required this.request,
   });
 
   @override
@@ -26,15 +23,15 @@ class ThemeSelectionScreen extends StatefulWidget {
 
 class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
   final List<Map<String, String>> _themes = [
-    {'name': 'Orman', 'image': 'assets/images/magical_forest.jpg'},
-    {'name': 'Uzay', 'image': 'assets/images/space_adventure.jpg'},
-    {'name': 'Zaman', 'image': 'assets/images/time_travel.jpg'},
-    {'emoji': '🧜‍♀️', 'name': 'Sualtı', 'color': '0xFF64B5F6'},
-    {'emoji': '🏰', 'name': 'Şato', 'color': '0xFFBA68C8'},
-    {'emoji': '🌷', 'name': 'Bahçe', 'color': '0xFFF06292'},
-    {'emoji': '🐉', 'name': 'Ejderha', 'color': '0xFFFF8A65'},
-    {'emoji': '🗼', 'name': 'Kule', 'color': '0xFF4DB6AC'},
-    {'emoji': '🦉', 'name': 'Hayvanlar', 'color': '0xFFFFD54F'},
+    {'name': 'Dostluk'},
+    {'name': 'Aile Bağları'},
+    {'name': 'Macera ve\nKeşif'}, // 3: elle 2 satıra bölündü
+    {'name': 'Büyü ve Fantastik Dünya', 'fontSize': '9'}, // 4: fontu küçültüldü
+    {'name': 'Kahramanlık'},
+    {'name': 'Doğayı\nKoruma'}, // 6: elle 2 satıra bölündü
+    {'name': 'Hayal Gücü'},
+    {'name': 'Yardımlaşma'},
+    {'name': 'Değişim ve Büyüme'},
   ];
 
   String? _droppedTheme;
@@ -142,21 +139,31 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                 ),
                 
                 // 2.2 Tabelanın İçindeki Yazı
-                if (theme.containsKey('image'))
+                if (theme['name'] != null)
                   Positioned(
-                    top: 135,
-                    left: 95,  // Kağıdın düz alanına %100 hapsetmek için çok daha daraltıldı
-                    right: 95, 
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown, 
-                      child: Text(
-                        theme['name']!,
-                        textAlign: TextAlign.center,
-                        maxLines: 1, 
-                        style: GoogleFonts.nunito(
-                          fontSize: 12, // Font boyutu ufaltıldı
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF4A2B0F), 
+                    top: 115,
+                    left: 108, // Parşömenin gerçek düz (yazılabilir) alanına oturacak şekilde daraltıldı
+                    right: 108,
+                    height: 50, // Tek satır da 2-3 satır da bu kutunun tam ortasına gelsin
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: 85, // Son kutudan (94) belirgin dar tutuldu: kısa/uzun her isim aynı boyutta kalsın, kenara yapışmasın
+                          child: Text(
+                            theme['name']!,
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: theme['fontSize'] != null
+                                  ? double.tryParse(theme['fontSize']!) ?? 11
+                                  : 11, // tek tek istenen öğeler için özel font boyutu
+                              fontWeight: FontWeight.w900,
+                              height: 1.05,
+                              color: const Color(0xFF4A2B0F),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -211,9 +218,9 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                                 context,
                                 PageRouteBuilder(
                                   pageBuilder: (context, animation, secondaryAnimation) => LocationSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
+                                    request: widget.request.copyWith(
+                                      tema: StoryRequest.clean(theme['name']),
+                                    ),
                                   ),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
@@ -349,9 +356,9 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                                 context,
                                 PageRouteBuilder(
                                   pageBuilder: (context, animation, secondaryAnimation) => LocationSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
+                                    request: widget.request.copyWith(
+                                      tema: StoryRequest.clean(theme['name']),
+                                    ),
                                   ),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
@@ -556,7 +563,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              '${widget.name}, ${theme['name']} macerasına hazır mısın?',
+              '${widget.request.name}, ${theme['name']} macerasına hazır mısın?',
               textAlign: TextAlign.center,
               style: GoogleFonts.nunito(
                 fontSize: 18,

@@ -7,17 +7,14 @@ import '../widgets/parchment_banner.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_trail_overlay.dart';
 import 'character_selection_screen.dart';
+import 'story_request.dart';
 
 class WeatherSelectionScreen extends StatefulWidget {
-  final String name;
-  final int age;
-  final String gender;
+  final StoryRequest request;
 
   const WeatherSelectionScreen({
     super.key,
-    required this.name,
-    required this.age,
-    required this.gender,
+    required this.request,
   });
 
   @override
@@ -26,9 +23,15 @@ class WeatherSelectionScreen extends StatefulWidget {
 
 class _WeatherSelectionScreenState extends State<WeatherSelectionScreen> {
   final List<Map<String, String>> _themes = [
-    {}, {}, {},
-    {}, {}, {},
-    {}, {}, {},
+    {'name': 'Güneşli'},
+    {'name': 'Yağmurlu'},
+    {'name': 'Karlı'},
+    {'name': 'Yıldızlı gece'},
+    {'name': 'Rüzgarlı'},
+    {'name': 'Gökkuşaklı'},
+    {'name': 'Şafak vakti'},
+    {'name': 'Ay ışığı\naltında'},
+    {'name': 'Sonbahar yaprakları altında'},
   ];
 
   String? _droppedTheme;
@@ -136,21 +139,31 @@ class _WeatherSelectionScreenState extends State<WeatherSelectionScreen> {
                 ),
                 
                 // 2.2 Tabelanın İçindeki Yazı
-                if (theme.containsKey('image'))
+                if (theme['name'] != null)
                   Positioned(
-                    top: 135,
-                    left: 95,  // Kağıdın düz alanına %100 hapsetmek için çok daha daraltıldı
-                    right: 95, 
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown, 
-                      child: Text(
-                        theme['name']!,
-                        textAlign: TextAlign.center,
-                        maxLines: 1, 
-                        style: GoogleFonts.nunito(
-                          fontSize: 12, // Font boyutu ufaltıldı
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF4A2B0F), 
+                    top: 115,
+                    left: 108, // Parşömenin gerçek düz (yazılabilir) alanına oturacak şekilde daraltıldı
+                    right: 108,
+                    height: 50, // Tek satır da 2-3 satır da bu kutunun tam ortasına gelsin
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: 85, // Son kutudan (94) belirgin dar tutuldu: kısa/uzun her isim aynı boyutta kalsın, kenara yapışmasın
+                          child: Text(
+                            theme['name']!,
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: theme['fontSize'] != null
+                                  ? double.tryParse(theme['fontSize']!) ?? 11
+                                  : 11,
+                              fontWeight: FontWeight.w900,
+                              height: 1.05,
+                              color: const Color(0xFF4A2B0F),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -202,9 +215,9 @@ Navigator.push(
                                 context,
                                 PageRouteBuilder(
                                   pageBuilder: (context, animation, secondaryAnimation) => CharacterSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
+                                    request: widget.request.copyWith(
+                                      mevsim: StoryRequest.clean(theme['name']),
+                                    ),
                                   ),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
@@ -339,9 +352,9 @@ Navigator.push(
                                 context,
                                 PageRouteBuilder(
                                   pageBuilder: (context, animation, secondaryAnimation) => CharacterSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
+                                    request: widget.request.copyWith(
+                                      mevsim: StoryRequest.clean(theme['name']),
+                                    ),
                                   ),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
@@ -547,7 +560,7 @@ Navigator.push(
             ),
             const SizedBox(height: 16),
             Text(
-              '${widget.name}, ${theme['name']} macerasına hazır mısın?',
+              '${widget.request.name}, ${theme['name']} macerasına hazır mısın?',
               textAlign: TextAlign.center,
               style: GoogleFonts.nunito(
                 fontSize: 18,

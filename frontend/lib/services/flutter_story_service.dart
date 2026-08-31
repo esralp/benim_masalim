@@ -1,15 +1,8 @@
 // flutter_story_service.dart
 //
-// Bu dosyayı projenin lib/services/ klasörüne kopyala.
-//
-// Gereken paketler (pubspec.yaml'a ekle):
-//   cloud_functions: ^5.1.0
-//   firebase_core: ^3.6.0
-//   http: ^1.2.0
-//   path_provider: ^2.1.0
-//
-// Not: Firebase kullanmak için önce `flutterfire configure` komutunu
-// çalıştırıp projenle Firebase'i bağlaman gerekiyor.
+// Backend'deki (Firebase Cloud Functions) `generateStory` fonksiyonunu çağırır,
+// dönen sayfa metinlerini ve görsel URL'lerini alır, görselleri cihaza indirip
+// kalıcı bir klasöre kaydeder ve yerel dosya yollarıyla birlikte döndürür.
 
 import 'dart:io';
 
@@ -17,16 +10,18 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-/// Backend'den dönen tek bir masal sayfası.
+import '../presentation/screens/story_request.dart';
+
+/// Backend'den dönen, görseli cihaza indirilmiş tek bir masal sayfası.
 class GeneratedStoryPage {
   final int page;
   final String text;
-  final String localImagePath; // cihazda kaydedilen görselin yolu
+  final String imagePath; // cihazda kaydedilen görselin yolu
 
   GeneratedStoryPage({
     required this.page,
     required this.text,
-    required this.localImagePath,
+    required this.imagePath,
   });
 }
 
@@ -42,36 +37,29 @@ class StoryService {
   final _functions = FirebaseFunctions.instanceFor(region: 'europe-west1');
 
   /// Ana fonksiyon: backend'i çağırır, görselleri indirir, yerel yollarla
-  /// birlikte sayfa listesini döndürür. Bu listeyi Hive'a kaydedebilirsin.
-  Future<List<GeneratedStoryPage>> generateStory({
-    required String childName,
-    required int childAge,
-    required String childGender,
-    required String mekan,
-    required String gorev,
-    required String ders,
-    required String ton,
-    required String mevsim,
-    required String dostKarakter,
-  }) async {
+  /// birlikte sayfa listesini döndürür. Bu listeyi Kütüphane'ye kaydedebilirsin.
+  Future<List<GeneratedStoryPage>> generateStory(StoryRequest request) async {
     try {
       final callable = _functions.httpsCallable(
         'generateStory',
         options: HttpsCallableOptions(
-          timeout: const Duration(seconds: 90),
+          // Backend'de metin + 4 görsel üretimi birkaç dakika sürebiliyor,
+          // bu yüzden backend'deki 300s'lik zaman aşımına yakın bir süre veriyoruz.
+          timeout: const Duration(seconds: 280),
         ),
       );
 
       final result = await callable.call<Map<String, dynamic>>({
-        'childName': childName,
-        'childAge': childAge,
-        'childGender': childGender,
-        'mekan': mekan,
-        'gorev': gorev,
-        'ders': ders,
-        'ton': ton,
-        'mevsim': mevsim,
-        'dostKarakter': dostKarakter,
+        'childName': request.name,
+        'childAge': request.age,
+        'childGender': request.gender,
+        'tema': StoryRequest.clean(request.tema),
+        'mekan': StoryRequest.clean(request.mekan),
+        'gorev': StoryRequest.clean(request.gorev),
+        'ders': StoryRequest.clean(request.ders),
+        'ton': StoryRequest.clean(request.ton),
+        'mevsim': StoryRequest.clean(request.mevsim),
+        'dostKarakter': StoryRequest.clean(request.dostKarakter),
       });
 
       final rawPages = (result.data['pages'] as List).cast<Map<dynamic, dynamic>>();
@@ -87,7 +75,7 @@ class StoryService {
         return GeneratedStoryPage(
           page: pageNumber,
           text: text,
-          localImagePath: localPath,
+          imagePath: localPath,
         );
       }));
 
@@ -123,31 +111,3 @@ class StoryService {
     return file.path;
   }
 }
-
-// ---------------------------------------------------------------------
-// KULLANIM ÖRNEĞİ (bir StatefulWidget içinde):
-// ---------------------------------------------------------------------
-//
-// final storyService = StoryService();
-//
-// Future<void> _createStory() async {
-//   setState(() => _isLoading = true);
-//   try {
-//     final pages = await storyService.generateStory(
-//       childName: 'Ela',
-//       childAge: 6,
-//       childGender: 'kız',
-//       mekan: 'Büyülü Orman',
-//       gorev: 'Kayıp bir yıldızı bulma',
-//       ders: 'Cesaret',
-//       ton: 'Macera dolu',
-//       mevsim: 'Yıldızlı gece',
-//       dostKarakter: 'Konuşan bir tilki',
-//     );
-//     // pages listesini Hive'a kaydet, masal sunumu ekranına geç
-//   } on StoryGenerationException catch (e) {
-//     // e.message'ı kullanıcıya göster (örn. bir SnackBar ile)
-//   } finally {
-//     setState(() => _isLoading = false);
-//   }
-// }
