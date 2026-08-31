@@ -45,7 +45,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(width: 12),
                         Text(
                           'Profiller',
-                          style: GoogleFonts.fredoka(
+                          style: GoogleFonts.berkshireSwash(
                             fontSize: 28,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF4A2B0F),
@@ -126,7 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 24.0),
                     child: Text(
                       'Başarılar',
-                      style: GoogleFonts.fredoka(
+                      style: GoogleFonts.berkshireSwash(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF4A2B0F),
@@ -246,37 +246,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildBackButton(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF9EE), // Açık ahşap/kağıt rengi
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFEAD1B6), width: 2),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
-        ],
-      ),
-      child: BouncingButton(
-        onTap: () {
-          if (Navigator.canPop(context)) {
-            Navigator.of(context).pop();
-          } else {
-            Navigator.of(context).pushReplacement(PageRouteBuilder(
-              pageBuilder: (context, a1, a2) => LoadingAnimationScreen(
-                name: GlobalState.activeProfile.name,
-                age: GlobalState.activeProfile.age,
-                gender: GlobalState.activeProfile.gender,
-              ),
-              transitionsBuilder: (context, anim, a2, child) =>
-                  FadeTransition(opacity: anim, child: child),
-              transitionDuration: const Duration(milliseconds: 500),
-            ));
-          }
-        },
-        child: const Padding(
-          padding: EdgeInsets.all(8.0),
-          child: Icon(Icons.arrow_back_rounded, color: Color(0xFFD36A40), size: 28),
-        ),
-      ),
+    return IconButton(
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(),
+      icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+      onPressed: () {
+        if (Navigator.canPop(context)) {
+          Navigator.of(context).pop();
+        } else {
+          Navigator.of(context).pushReplacement(PageRouteBuilder(
+            pageBuilder: (context, a1, a2) => LoadingAnimationScreen(
+              name: GlobalState.activeProfile.name,
+              age: GlobalState.activeProfile.age,
+              gender: GlobalState.activeProfile.gender,
+            ),
+            transitionsBuilder: (context, anim, a2, child) =>
+                FadeTransition(opacity: anim, child: child),
+            transitionDuration: const Duration(milliseconds: 500),
+          ));
+        }
+      },
     );
   }
 
@@ -312,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Center(
                 child: Text(
                   firstLetter,
-                  style: GoogleFonts.fredoka(
+                  style: GoogleFonts.berkshireSwash(
                     fontSize: 36,
                     fontWeight: FontWeight.w600,
                     color: isActive ? const Color(0xFFD84315) : const Color(0xFF8D6E63),
@@ -338,7 +327,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 8),
         Text(
           name,
-          style: GoogleFonts.nunito(
+          style: GoogleFonts.berkshireSwash(
             fontSize: 15,
             fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
             color: isActive ? const Color(0xFFD84315) : const Color(0xFF5D4037),
@@ -375,8 +364,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Çocuk Ekle',
-            style: GoogleFonts.nunito(
+            'Kahraman Ekle',
+            style: GoogleFonts.berkshireSwash(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: const Color(0xFF8D6E63),
@@ -415,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.nunito(
+                style: GoogleFonts.berkshireSwash(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF5D4037),
@@ -423,7 +412,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Text(
                 value,
-                style: GoogleFonts.fredoka(
+                style: GoogleFonts.berkshireSwash(
                   fontSize: 28,
                   fontWeight: FontWeight.w600,
                   color: valueColor, 
@@ -470,7 +459,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 8),
           Text(
             title,
-            style: GoogleFonts.nunito(
+            style: GoogleFonts.berkshireSwash(
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: isUnlocked ? const Color(0xFF5D4037) : const Color(0xFFA1887F),
@@ -482,7 +471,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Text(
               description,
               textAlign: TextAlign.center,
-              style: GoogleFonts.nunito(
+              style: GoogleFonts.berkshireSwash(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: isUnlocked ? const Color(0xFF8D6E63) : const Color(0xFFBCAAA4),
@@ -535,7 +524,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 16),
               Text(
                 'Profili Sil',
-                style: GoogleFonts.fredoka(
+                style: GoogleFonts.berkshireSwash(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF4A2B0F),
@@ -545,7 +534,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 '$name isimli profili silmek istediğine emin misin? Bu işlem geri alınamaz.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
+                style: GoogleFonts.berkshireSwash(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFF5D4037),
@@ -567,7 +556,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: Text(
                         'İptal',
-                        style: GoogleFonts.nunito(color: const Color(0xFF8D6E63), fontWeight: FontWeight.bold, fontSize: 16),
+                        style: GoogleFonts.berkshireSwash(color: const Color(0xFF8D6E63), fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ),
                   ),
@@ -593,7 +582,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       },
                       child: Text(
                         'Sil',
-                        style: GoogleFonts.nunito(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                        style: GoogleFonts.berkshireSwash(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ),
                   ),

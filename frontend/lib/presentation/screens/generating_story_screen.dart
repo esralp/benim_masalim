@@ -222,26 +222,13 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
           // ─── GERİ BUTONU (Kullanıcı beklerken vazgeçmek isterse) ───
           Positioned(
             top: 16,
-            left: 16,
+            left: 0,
             child: SafeArea(
-              child: ClipOval(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0x66FFF6E4), // Daha şeffaf bir krem rengi (Glassmorphism)
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0x99D9B45C), width: 2),
-                      // BoxShadow'u kaldırdık çünkü BackdropFilter ile birlikte garip görünebiliyor, şeffaflık kendi başına yeterli
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16)),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                  ),
-                ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ),
           ),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:ui';
+import 'dart:math' as math;
 import '../widgets/bouncing_button.dart';
+import '../../utils/sound_helper.dart';
 import 'splash_screen.dart'; // Anasayfaya dönmek için
 import 'story_save_screen.dart'; // Masalı kaydetme ekranı
 
@@ -37,6 +39,11 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
@@ -44,18 +51,20 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
 
   void _nextPage() {
     if (_currentPage < _storyPages.length - 1) {
+      SoundHelper.playPageFlipSound();
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOutCubic,
       );
     }
   }
 
   void _prevPage() {
     if (_currentPage > 0) {
+      SoundHelper.playPageFlipSound();
       _pageController.previousPage(
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOutCubic,
       );
     }
   }
@@ -78,17 +87,21 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
           
           // Geri Dönüş ve Kapatma
           Positioned(
-            top: 40,
-            left: 16,
-            child: IconButton(
-              icon: const Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
-              onPressed: () {
-                // Her şeyi sıfırlayıp ana menüye dön
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (context) => const SplashScreen()),
-                  (Route<dynamic> route) => false,
-                );
-              },
+            top: 16,
+            left: 0,
+            child: SafeArea(
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+                onPressed: () {
+                  // Her şeyi sıfırlayıp ana menüye dön
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (context) => const SplashScreen()),
+                    (Route<dynamic> route) => false,
+                  );
+                },
+              ),
             ),
           ),
 
@@ -98,17 +111,52 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
             bottom: 0,     
             left: 0,       
             right: 0,
-            child: PageView.builder(
-              controller: _pageController,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentPage = index;
-                });
+            child: NotificationListener<ScrollStartNotification>(
+              onNotification: (notification) {
+                if (notification.metrics.axis == Axis.horizontal) {
+                  SoundHelper.playPageFlipSound();
+                }
+                return false;
               },
-              itemCount: _storyPages.length,
-              itemBuilder: (context, index) {
-                return _buildStoryPage(_storyPages[index], w, h, index == 0);
-              },
+              child: PageView.builder(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentPage = index;
+                  });
+                },
+                itemCount: _storyPages.length,
+                itemBuilder: (context, index) {
+                  return AnimatedBuilder(
+                    animation: _pageController,
+                    builder: (context, child) {
+                      double value = 1.0;
+                      if (_pageController.position.haveDimensions) {
+                        value = _pageController.page! - index;
+                      } else {
+                        value = (_currentPage - index).toDouble();
+                      }
+                      
+                      // Kullanıcının özellikle istediği DIŞA DOĞRU açılma efekti (Ekrana çarpma hissiyatı)
+                      final double rotationY = (value * math.pi / 2).clamp(-math.pi / 2, math.pi / 2);
+                      
+                      final double opacity = (1 - value.abs()).clamp(0.0, 1.0);
+
+                      return Transform(
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.001) // 3D perspektifi orijinal güçlü haline geri getirdik
+                          ..rotateY(rotationY),
+                        alignment: value <= 0 ? FractionalOffset.centerRight : FractionalOffset.centerLeft,
+                        child: Opacity(
+                          opacity: opacity,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: _buildStoryPage(_storyPages[index], w, h, index == 0),
+                  );
+                },
+              ),
             ),
           ),
 
@@ -144,7 +192,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
                   alignment: Alignment.center,
                   child: Text(
                     'Sayfa ${_currentPage + 1} / ${_storyPages.length}',
-                    style: GoogleFonts.fredoka(
+                    style: GoogleFonts.berkshireSwash(
                       fontSize: 20, 
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF4A2B0F), // Koyu kahverengi
@@ -230,7 +278,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
                     padding: const EdgeInsets.only(top: 4), // Süslemeden dolayı hafif aşağı ittik
                     child: Text(
                       pageData['title']!,
-                      style: GoogleFonts.fredoka(
+                      style: GoogleFonts.berkshireSwash(
                         fontSize: 24, // Başlık büyük ve okunaklı
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF5C3A16), // Koyu kahverengi
@@ -291,7 +339,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
               child: Text(
                 pageData['text']!,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.fredoka(
+                style: GoogleFonts.berkshireSwash(
                   fontSize: 19, 
                   fontWeight: FontWeight.w600,
                   height: 1.5,

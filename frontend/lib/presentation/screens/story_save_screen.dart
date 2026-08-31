@@ -26,18 +26,19 @@ class StorySaveScreen extends StatelessWidget {
           
           // Kapatma Butonu
           Positioned(
-            top: 40,
-            left: 16,
-            child: BouncingButton(
-              onTap: () {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (context) => const SplashScreen()),
-                  (Route<dynamic> route) => false,
-                );
-              },
-              child: const Padding(
-                padding: EdgeInsets.all(12.0),
-                child: Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
+            top: 16,
+            left: 0,
+            child: SafeArea(
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+                onPressed: () {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (context) => const SplashScreen()),
+                    (Route<dynamic> route) => false,
+                  );
+                },
               ),
             ),
           ),
@@ -51,7 +52,7 @@ class StorySaveScreen extends StatelessWidget {
                   // Tüm içeriği yukarı taşımak için üstteki boşluğu sildik ve alta boşluk ekleyeceğiz
                   Text(
                     "Masalın Sonu!",
-                    style: GoogleFonts.cinzel(
+                    style: GoogleFonts.berkshireSwash(
                       fontSize: 32,
                       fontWeight: FontWeight.w900,
                       color: const Color(0xFF5C3A16),
@@ -60,7 +61,7 @@ class StorySaveScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     "Bu harika macerayı kaydetmek ister misin?",
-                    style: GoogleFonts.ebGaramond(
+                    style: GoogleFonts.berkshireSwash(
                       fontSize: 18,
                       color: const Color(0xFF5C3A16),
                       fontWeight: FontWeight.bold,
@@ -83,9 +84,9 @@ class StorySaveScreen extends StatelessWidget {
                       ),
                       boxShadow: const [
                         BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 12,
-                          offset: Offset(0, 6),
+                          color: Color(0x8C5C3A14),
+                          blurRadius: 16,
+                          offset: Offset(0, 8),
                         ),
                       ],
                     ),
@@ -93,7 +94,7 @@ class StorySaveScreen extends StatelessWidget {
                   
                   const SizedBox(height: 0), // Resme olabildiğince yaklaştırmak için sıfırladık
                   
-                  // Butonları Column içine alıp aralarındaki mesafeyi ayarlıyoruz (Üst üste binip tıklamayı engellememesi için)
+                  // Butonları Column içine alıp aralarındaki mesafeyi ayarlıyoruz
                   Column(
                     children: [
                       // Kaydet Butonu
@@ -101,9 +102,9 @@ class StorySaveScreen extends StatelessWidget {
                         onTap: () {
                           // Kaydetme işlemi
                         },
-                        child: _buildWoodButton('Masalı Kaydet', w * 0.85), // Boyutu biraz ayarladık
+                        child: _buildWoodButton('Masalı Kaydet', w * 1.15), // Boyutu büyüttük (0.95 -> 1.15)
                       ),
-                      const SizedBox(height: 4), // Butonlar arası boşluk
+                      const SizedBox(height: 2), // Kırpılmış hitbox sayesinde bu boşluk butonları görsel olarak birbirine tam yaklaştıracak
                       // Kaydetme Butonu
                       BouncingButton(
                         onTap: () {
@@ -112,7 +113,7 @@ class StorySaveScreen extends StatelessWidget {
                             (Route<dynamic> route) => false,
                           );
                         },
-                        child: _buildWoodButton('Kaydetme', w * 0.85),
+                        child: _buildWoodButton('Kaydetme', w * 1.15),
                       ),
                     ],
                   ),
@@ -128,55 +129,69 @@ class StorySaveScreen extends StatelessWidget {
   }
 
   Widget _buildWoodButton(String text, double width) {
-    final height = width / 2.567; // Orijinal ahşap buton oranı
+    // Sadece sağa-sola genişlemesi için yüksekliği sabitliyoruz
+    const originalHeight = 120.0; // En olarak kalınlaştırdık (84 -> 120)
+    const tightHeight = 60.0; // Hitbox'ı iyice daralttık ki birbirlerine çok yakın dursunlar
+
     return SizedBox(
       width: width,
-      height: height,
+      height: tightHeight,
       child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
-          // GÖLGE KATMANI
-          Transform.translate(
-            offset: const Offset(4, 6),
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-              child: Image.asset(
-                'assets/images/buton_kendi_tema.png',
-                width: width,
-                height: height,
-                fit: BoxFit.fill,
-                color: Colors.black.withOpacity(0.4),
-              ),
-            ),
-          ),
-          // GERÇEK BUTON RESMİ
-          Image.asset(
-            'assets/images/buton_kendi_tema.png',
+          Positioned(
             width: width,
-            height: height,
-            fit: BoxFit.fill,
-          ),
-          // İKON VE YAZI
-          Align(
-            alignment: Alignment.center,
-            child: Padding(
-              padding: EdgeInsets.only(top: height * 0.1), // Hafif aşağı ittik, ahşap bordürlerden kurtarmak için
-              child: Transform.translate(
-                offset: const Offset(2, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      text,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.ebGaramond(
-                        fontSize: 24, // Yazıyı büyüttük
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF4A2B0F),
+            height: originalHeight,
+            child: Stack(
+              children: [
+                // GÖLGE KATMANI
+                Transform.translate(
+                  offset: const Offset(0, 9),
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 9.0, sigmaY: 9.0),
+                    child: Image.asset(
+                      'assets/images/buton_kendi_tema.png',
+                      width: width,
+                      height: originalHeight,
+                      fit: BoxFit.fill,
+                      color: const Color(0x8C5C3A14),
+                      colorBlendMode: BlendMode.srcIn,
+                    ),
+                  ),
+                ),
+                // GERÇEK BUTON RESMİ
+                Image.asset(
+                  'assets/images/buton_kendi_tema.png',
+                  width: width,
+                  height: originalHeight,
+                  fit: BoxFit.fill,
+                ),
+                // İKON VE YAZI
+                Align(
+                  alignment: Alignment.center,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6.0), // Hafif aşağı ittik
+                    child: Transform.translate(
+                      offset: const Offset(2, 0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            text,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.berkshireSwash(
+                              fontSize: 26, // Yazıyı butonla orantılı olarak büyüttük
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF4A2B0F),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],

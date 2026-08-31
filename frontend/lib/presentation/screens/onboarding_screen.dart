@@ -49,7 +49,7 @@ class OnboardingScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   Text(
                     'Merhaba, $name! 🌟',
-                    style: GoogleFonts.fredoka(
+                    style: GoogleFonts.berkshireSwash(
                       fontSize: 32,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF6A1B9A),
@@ -59,7 +59,7 @@ class OnboardingScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     'Muhteşem maceralar seni bekliyor!\nHadi masalını birlikte yazalım ✨',
-                    style: GoogleFonts.nunito(
+                    style: GoogleFonts.berkshireSwash(
                       fontSize: 18,
                       color: const Color(0xFF9575CD),
                       height: 1.5,
@@ -87,7 +87,7 @@ class OnboardingScreen extends StatelessWidget {
                         const SizedBox(height: 12),
                         Text(
                           'Yakında burada\nkişiselleştirilmiş masalların\nolacak!',
-                          style: GoogleFonts.nunito(
+                          style: GoogleFonts.berkshireSwash(
                             fontSize: 16,
                             color: const Color(0xFF9575CD),
                             height: 1.5,

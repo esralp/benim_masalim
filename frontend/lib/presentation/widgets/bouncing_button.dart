@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/sound_helper.dart';
 
 class BouncingButton extends StatefulWidget {
   final Widget child;
@@ -47,6 +48,10 @@ class _BouncingButtonState extends State<BouncingButton>
 
   void _onTapUp(TapUpDetails details) {
     _controller.reverse(); // Bırakınca orijinal boyuta dön
+    
+    // Ahşap vurma sesini çal
+    SoundHelper.playClickSound();
+    
     widget.onTap(); // Gerçek tıklama işlemini tetikle
   }
 

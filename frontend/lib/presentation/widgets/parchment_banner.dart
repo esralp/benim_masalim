@@ -45,7 +45,7 @@ class ParchmentBanner extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: GoogleFonts.fredoka(
+                style: GoogleFonts.berkshireSwash(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF4A2B0F), // Koyu kahverengi mürekkep
@@ -62,7 +62,7 @@ class ParchmentBanner extends StatelessWidget {
               Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: GoogleFonts.nunito(
+              style: GoogleFonts.berkshireSwash(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF6B421A), // Hafif soluk kahverengi

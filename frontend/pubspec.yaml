@@ -18,6 +18,9 @@ dependencies:
   cloud_functions: ^5.1.0
   http: ^1.2.0
   path_provider: ^2.1.0
+  audioplayers: ^5.2.1
+  page_flip_builder: ^0.1.4
+  turnable_page: ^1.0.1
 
 dev_dependencies:
   flutter_test:
@@ -29,3 +32,4 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/sounds/

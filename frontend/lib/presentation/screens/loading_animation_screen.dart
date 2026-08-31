@@ -7,6 +7,7 @@ import 'theme_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/bouncing_button.dart';
+import '../../utils/sound_helper.dart';
 
 class LoadingAnimationScreen extends StatefulWidget {
   final String name;
@@ -119,10 +120,30 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                   ),
                   SizedBox(
                     width: w * 0.55,
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.medium,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        // LOGO İÇİN GÖLGE KATMANI
+                        Transform.translate(
+                          offset: const Offset(0, 6),
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                            child: Image.asset(
+                              'assets/images/logo.png',
+                              fit: BoxFit.contain,
+                              color: const Color(0x735C3A14),
+                              colorBlendMode: BlendMode.srcIn,
+                            ),
+                          ),
+                        ),
+                        // GERÇEK LOGO
+                        Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium,
+                        ),
+                      ],
                     ),
                   ),
                   SizedBox(height: h * 0.035),
@@ -137,16 +158,34 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0xCC3A2208),
                           yaziSolOran: 0.22,
                           onTap: () {
-                            Navigator.of(context).push(PageRouteBuilder(
-                              pageBuilder: (context, a1, a2) => ThemeSelectionScreen(
-                                name: widget.name,
-                                age: widget.age,
-                                gender: widget.gender,
+                            SoundHelper.playClickSound(); // Ahşap buton sesini çal
+                            Navigator.push(
+                              context,
+                              PageRouteBuilder(
+                                pageBuilder: (context, animation, secondaryAnimation) => ThemeSelectionScreen(
+                                  name: widget.name,
+                                  age: widget.age,
+                                  gender: widget.gender,
+                                ),
+                                transitionDuration: const Duration(milliseconds: 600), // Geçiş süresi (masalsı his)
+                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                                  // Ekranın sağından (x: 1.0) başlar, merkezine (x: 0.0) gelir
+                                  const begin = Offset(1.0, 0.0); 
+                                  const end = Offset.zero;
+                                  
+                                  // Geçişin yumuşaklığını ayarlayan eğri (Cubic eğriler daha organik durur)
+                                  const curve = Curves.easeInOutCubic; 
+
+                                  var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                                  var offsetAnimation = animation.drive(tween);
+
+                                  return SlideTransition(
+                                    position: offsetAnimation,
+                                    child: child,
+                                  );
+                                },
                               ),
-                              transitionsBuilder: (context, anim, a2, child) =>
-                                  FadeTransition(opacity: anim, child: child),
-                              transitionDuration: const Duration(milliseconds: 500),
-                            ));
+                            );
                           },
                         ),
                         SizedBox(height: buttonGap),
@@ -157,12 +196,25 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0x88FFFFFF),
                           yaziSolOran: 0.11,
                           onTap: () {
-                            Navigator.of(context).push(PageRouteBuilder(
-                              pageBuilder: (context, a1, a2) => const LibraryScreen(),
-                              transitionsBuilder: (context, anim, a2, child) =>
-                                  FadeTransition(opacity: anim, child: child),
-                              transitionDuration: const Duration(milliseconds: 500),
-                            ));
+                            SoundHelper.playClickSound();
+                            Navigator.push(
+                              context,
+                              PageRouteBuilder(
+                                pageBuilder: (context, animation, secondaryAnimation) => const LibraryScreen(),
+                                transitionDuration: const Duration(milliseconds: 600),
+                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                                  const begin = Offset(1.0, 0.0); 
+                                  const end = Offset.zero;
+                                  const curve = Curves.easeInOutCubic; 
+                                  var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                                  var offsetAnimation = animation.drive(tween);
+                                  return SlideTransition(
+                                    position: offsetAnimation,
+                                    child: child,
+                                  );
+                                },
+                              ),
+                            );
                           },
                         ),
                         SizedBox(height: buttonGap),
@@ -173,12 +225,25 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0xCC241202),
                           yaziSolOran: 0.22,
                           onTap: () {
-                            Navigator.of(context).push(PageRouteBuilder(
-                              pageBuilder: (context, a1, a2) => const ProfileScreen(),
-                              transitionsBuilder: (context, anim, a2, child) =>
-                                  FadeTransition(opacity: anim, child: child),
-                              transitionDuration: const Duration(milliseconds: 500),
-                            ));
+                            SoundHelper.playClickSound();
+                            Navigator.push(
+                              context,
+                              PageRouteBuilder(
+                                pageBuilder: (context, animation, secondaryAnimation) => const ProfileScreen(),
+                                transitionDuration: const Duration(milliseconds: 600),
+                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                                  const begin = Offset(1.0, 0.0); 
+                                  const end = Offset.zero;
+                                  const curve = Curves.easeInOutCubic; 
+                                  var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                                  var offsetAnimation = animation.drive(tween);
+                                  return SlideTransition(
+                                    position: offsetAnimation,
+                                    child: child,
+                                  );
+                                },
+                              ),
+                            );
                           },
                         ),
                       ],
@@ -191,26 +256,13 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
           // ─── GERİ BUTONU ───
           Positioned(
             top: 16,
-            left: 16,
+            left: 0,
             child: SafeArea(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xCCFFF6E4),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x99D9B45C), width: 2),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x33805020), blurRadius: 8, offset: Offset(0, 2)),
-                  ],
-                ),
-                child: BouncingButton(
-                  onTap: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16), size: 24),
-                  ),
-                ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ),
           ),
@@ -284,9 +336,8 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                             yazi,
                             maxLines: 1,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Fredoka',
-                              fontSize: 18,
+                            style: GoogleFonts.berkshireSwash(
+                              fontSize: 22, // Biraz büyüttük çünkü Berkshire Swash daha kıvrımlı
                               fontWeight: FontWeight.w700,
                               color: yaziRengi,
                               shadows: [Shadow(color: golgeRengi,

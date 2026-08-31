@@ -35,7 +35,7 @@ class LibraryScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: const Color(0xFFD9B45C), width: 3),
                 boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3)),
+                  BoxShadow(color: Color(0x8C5C3A14), blurRadius: 12, offset: Offset(0, 8)),
                 ],
                 image: DecorationImage(
                   image: AssetImage(story['image']!),
@@ -52,7 +52,7 @@ class LibraryScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.nunito(
+              style: GoogleFonts.berkshireSwash(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF5C3A16),
@@ -71,14 +71,15 @@ class LibraryScreen extends StatelessWidget {
       children: [
         // ─── GÖLGE KATMANI ───
         Transform.translate(
-          offset: const Offset(4, 6),
+          offset: const Offset(0, 9),
           child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 6.0, sigmaY: 6.0),
+            imageFilter: ImageFilter.blur(sigmaX: 11.0, sigmaY: 11.0),
             child: Image.asset(
               'assets/images/masal_resim_1.png',
               width: w * 0.78,
               fit: BoxFit.contain,
-              color: Colors.black.withOpacity(0.4),
+              color: const Color(0x8C5C3A14),
+              colorBlendMode: BlendMode.srcIn,
             ),
           ),
         ),
@@ -90,7 +91,7 @@ class LibraryScreen extends StatelessWidget {
         ),
         Text(
           'Kütüphanem',
-          style: GoogleFonts.fredoka(
+          style: GoogleFonts.berkshireSwash(
             fontSize: 24,
             fontWeight: FontWeight.w700,
             color: const Color(0xFF4A2B0F),
@@ -140,7 +141,7 @@ class LibraryScreen extends StatelessWidget {
                             child: Text(
                               'Henüz kaydedilmiş bir masalın yok.\nBir macera yarat, burada saklayalım!',
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.nunito(
+                              style: GoogleFonts.berkshireSwash(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF5C3A16),

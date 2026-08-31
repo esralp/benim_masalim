@@ -7,6 +7,7 @@ import '../widgets/parchment_banner.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_trail_overlay.dart';
 import 'location_selection_screen.dart'; // YENİ EKLENDİ
+import 'package:flutter/services.dart';
 
 class ThemeSelectionScreen extends StatefulWidget {
   final String name;
@@ -66,7 +67,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
             ),
             child: Text(
               '${index + 1}',
-              style: GoogleFonts.fredoka(
+              style: GoogleFonts.berkshireSwash(
                 color: isActive ? Colors.white : const Color(0xFF4A2B0F).withValues(alpha: 0.6),
                 fontSize: 16,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
@@ -153,7 +154,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                         theme['name']!,
                         textAlign: TextAlign.center,
                         maxLines: 1, 
-                        style: GoogleFonts.nunito(
+                        style: GoogleFonts.berkshireSwash(
                           fontSize: 12, // Font boyutu ufaltıldı
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFF4A2B0F), 
@@ -205,7 +206,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
           print("${theme['name']} seçildi!");
 
           // Geçiş yapmadan önce 1 saniye bekle
-          await Future.delayed(const Duration(seconds: 1));
+          await Future.delayed(const Duration(milliseconds: 750));
           if (!mounted) return;
           Navigator.push(
                                 context,
@@ -330,7 +331,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                       ), // Yeni eklenen üst paddingin kapanışı
                       // 2. Ayıcık ve Kazan (DragTarget: Sürüklenen objeleri kabul edecek)
                       Positioned(
-                        top: -65, 
+                        top: -75, 
                         left: 0,
                         right: 0,
                         child: Center(
@@ -343,7 +344,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
 
                               // Sonraki ekrana (Karakter Seçimi) büyülü bir geçiş yap
                               // Geçiş yapmadan önce 1 saniye bekle
-                              await Future.delayed(const Duration(seconds: 1));
+                              await Future.delayed(const Duration(milliseconds: 750));
                               if (!mounted) return;
                               Navigator.push(
                                 context,
@@ -381,11 +382,11 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                                     ? (Matrix4.identity()..scale(1.03)) 
                                     : Matrix4.identity(),
                                 transformAlignment: Alignment.bottomCenter,
-                                child: Image.asset(
-                                  'assets/images/ayicik_karistiriyor.gif', 
-                                  width: 380,
+                                child: Transform.flip(flipX: true, child: Image.asset(
+                                  'assets/images/ayicik_karistiriyor.webp', 
+                                  width: 480,
                                   fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                                ),
+                                ),),
                               );
                             },
                           ),
@@ -398,7 +399,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                 
                 // ─── KENDİ TEMANI OLUŞTUR BUTONU ───
                 Transform.translate(
-                  offset: const Offset(0, -60), // Butonu kitaplığa doğru yukarı kaydırdık
+                  offset: const Offset(0, -60), // Butonu kitaplığa doğru yukarı kaydırdık, // Resmin içindeki şeffaf boşluktan dolayı 30 piksel sağa çekildi, // Butonu sağa çekerek optik olarak ortaladık // Butonu kitaplığa doğru yukarı kaydırdık
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 50), // İçerik boyunu uzun tutmak ve alttaki beyazlığı yok etmek için padding geri eklendi
                     child: BouncingButton(
@@ -439,9 +440,9 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                                 child: Text(
                                   'Kendi Temanı Yarat',
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.ebGaramond(
+                                  style: GoogleFonts.berkshireSwash(
                                     fontSize: 18, 
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     color: const Color(0xFF4A2B0F),
                                   ),
                                 ),
@@ -459,16 +460,13 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
               ),
                 // ─── GERİ BUTONU ───
                 Positioned(
-                  left: 16,
-                  top: 30,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFE0B0).withValues(alpha: 0.8),
-                      shape: BoxShape.circle,
-                    ),
+                  top: 16,
+                  left: 0,
+                  child: SafeArea(
                     child: IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new,
-                          color: Color(0xFF263238)),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ),
@@ -518,7 +516,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
               theme['name']!,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: GoogleFonts.nunito(
+              style: GoogleFonts.berkshireSwash(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFFFFF8E1), // Ahşap rafta okunması için açık krem rengi
@@ -542,7 +540,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
         title: Text(
           'Harika Seçim!',
           textAlign: TextAlign.center,
-          style: GoogleFonts.fredoka(
+          style: GoogleFonts.berkshireSwash(
             color: const Color(0xFF263238),
             fontWeight: FontWeight.w600,
           ),
@@ -558,7 +556,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
             Text(
               '${widget.name}, ${theme['name']} macerasına hazır mısın?',
               textAlign: TextAlign.center,
-              style: GoogleFonts.nunito(
+              style: GoogleFonts.berkshireSwash(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF546E7A),
@@ -589,7 +587,7 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
             ),
             child: Text(
               'Maceraya Başla!',
-              style: GoogleFonts.fredoka(
+              style: GoogleFonts.berkshireSwash(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
               ),
@@ -629,38 +627,45 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                         children: [
                           // Üstteki parşömen üzerine yazılacak Başlık
                           Positioned(
-                            top: h * 0.16, // Parşömenin dikey merkezine oturtuldu
-                            left: 0,
+                            top: h * 0.155, // Parşömenin tam ortasına indirildi
+                            left: 4,      // Sağa fazla kaymıştı, hafifçe sola çekildi
                             right: 0,
                             child: Text(
-                              'Masal Dünyam', // Ünlem işareti kaldırıldı
+                              'Masal Dünyam', 
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.macondo(
-                                color: const Color(0xFF5D3A1A), // Koyu parşömen kahverengisi
-                                fontSize: 18, // Tek satır olduğu için tekrar normal boyuta alındı
-                                fontWeight: FontWeight.bold,
+                              style: GoogleFonts.berkshireSwash(
+                                color: const Color(0xFF5D3A1A), 
+                                fontSize: 15, // Parşömenin içine sığması için küçültüldü
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
-                          // Metin Giriş Alanı (Sarı kutunun tam üstüne)
                           Positioned(
                             top: h * 0.44, 
-                            left: w * 0.28, 
-                            right: w * 0.28,
+                            left: w * 0.36, 
+                            right: w * 0.28, // Sağ altın çerçeveye taşmaması için eski sınırına çekildi
                             height: h * 0.15,
-                            child: Center(
-                              child: TextField(
-                                textAlign: TextAlign.center,
-                                decoration: const InputDecoration(
-                                  filled: true,
-                                  fillColor: Colors.transparent, // Arka plan resmin kendi sarı kutusu
-                                  border: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                                style: GoogleFonts.nunito(
-                                  color: const Color(0xFF4A2B0F),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16, 
+                            child: Transform.translate(
+                              offset: const Offset(0, -8), // Padding bug'a girdiği için yazıyı optik olarak doğrudan yukarı itiyoruz
+                              child: Center(
+                                child: TextField(
+                                  maxLength: 30,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(RegExp(r'[a-zA-ZğüşıöçĞÜŞİÖÇ\s]')),
+                                  ],
+                                  textAlign: TextAlign.center,
+                                  decoration: const InputDecoration(
+                                    counterText: '',
+                                    filled: true,
+                                    fillColor: Colors.transparent, 
+                                    border: InputBorder.none,
+                                    contentPadding: EdgeInsets.zero, // Bütün padding'ler sıfırlandı
+                                  ),
+                                  style: GoogleFonts.berkshireSwash(
+                                    color: const Color(0xFF4A2B0F),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 18, 
+                                  ),
                                 ),
                               ),
                             ),
@@ -678,10 +683,10 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                                 alignment: Alignment.center,
                                 child: Text(
                                   'Vazgeç',
-                                  style: GoogleFonts.macondo(
+                                  style: GoogleFonts.berkshireSwash(
                                     color: const Color(0xFFFFE492),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -704,10 +709,10 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
                                 child: Text(
                                   'Ekle', // Sadece Ekle yapıldı
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.macondo(
+                                  style: GoogleFonts.berkshireSwash(
                                     color: const Color(0xFFFFE492),
-                                    fontSize: 15, // Tek satır olduğu için font büyütüldü
-                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16, 
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -726,6 +731,12 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
     );
   }
 }
+
+
+
+
+
+
 
 
 

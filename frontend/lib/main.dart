@@ -2,10 +2,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'presentation/screens/splash_screen.dart';
+import 'utils/sound_helper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await SoundHelper.preloadSounds(); // Sesleri önceden yükle ki gecikme olmasın
   runApp(const BenimMasalimApp());
 }
 

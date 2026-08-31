@@ -192,24 +192,29 @@ class _SplashScreenState extends State<SplashScreen>
                               // BAŞLIK
                               Text(
                                 "Macera Başlasın!",
-                                style: GoogleFonts.cinzel(fontSize: 24, fontWeight: FontWeight.w900, color: const Color(0xFF5C3A16)),
+                                style: GoogleFonts.berkshireSwash(fontSize: 24, fontWeight: FontWeight.w900, color: const Color(0xFF5C3A16)),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 "Kahramanımızı tanıyalım",
-                                style: GoogleFonts.ebGaramond(fontSize: 16, color: const Color(0xFF97785A)),
+                                style: GoogleFonts.berkshireSwash(fontSize: 16, color: const Color(0xFF97785A)),
                               ),
                               const SizedBox(height: 10), // 20'den 10'a düşürüldü
 
                               // İSİM İNPUTU
-                              _baslikliKutu("🌟 Kahraman'ın adı ne?", 
+                              _baslikliKutu("Kahraman'ın adı ne?", "assets/images/tuy_kalem.png", 
                                 TextFormField(
+                                  maxLength: 30,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(RegExp(r'[a-zA-ZğüşıöçĞÜŞİÖÇ\s]')),
+                                  ],
                                   controller: _isimController,
                                   textCapitalization: TextCapitalization.words,
-                                  style: GoogleFonts.ebGaramond(fontWeight: FontWeight.bold, color: const Color(0xFF4A3728)),
+                                  style: GoogleFonts.berkshireSwash(fontWeight: FontWeight.bold, color: const Color(0xFF4A3728)),
                                   decoration: InputDecoration(
+                                    counterText: '',
                                     hintText: "Kahramanın adı...",
-                                    hintStyle: GoogleFonts.ebGaramond(color: Colors.grey.shade400), // Daha silik ve gri
+                                    hintStyle: GoogleFonts.berkshireSwash(color: Colors.grey.shade400), // Daha silik ve gri
                                     border: InputBorder.none,
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                                   ),
@@ -219,7 +224,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 10), // 16'dan 10'a düşürüldü
 
                               // YAŞ SEÇİCİ
-                              _baslikliKutu("🎂 Kaç yaşında?", 
+                              _baslikliKutu("Kaç yaşında?", "assets/images/kum_saati.png", 
                                 Row(
                                   children: [
                                     Expanded(
@@ -237,7 +242,7 @@ class _SplashScreenState extends State<SplashScreen>
                                       child: Center(
                                         child: Text(
                                           "$yas",
-                                          style: GoogleFonts.ebGaramond(fontSize: 28, fontWeight: FontWeight.w900, color: const Color(0xFFD4AF37)), // Altın sarısı ve kalın
+                                          style: GoogleFonts.berkshireSwash(fontSize: 28, fontWeight: FontWeight.w900, color: const Color(0xFF5C3A16)), // Çerçeve rengi ile aynı (Koyu kahve)
                                         ),
                                       ),
                                     ),
@@ -257,34 +262,41 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 10), // 16'dan 10'a düşürüldü
 
                               // CİNSİYET SEÇİMİ
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  "🦋 Kız mı, Erkek mi?",
-                                  style: GoogleFonts.ebGaramond(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF5C3A16)
+                              Row(
+                                children: [
+                                  Image.asset('assets/images/magic_mirror.png', height: 28),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "Kız mı, Erkek mi?",
+                                    style: GoogleFonts.berkshireSwash(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF5C3A16)
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
                               const SizedBox(height: 6), // 10'dan 6'ya düşürüldü
                               Row(
                                 children: [
-                                  Expanded(child: _cinsiyetKarti('Kız', '👧', seciliCinsiyet == 'Kız')),
+                                  Expanded(child: _cinsiyetKarti('Kız', 'assets/images/avatar_kiz_cocuk.jpg', seciliCinsiyet == 'Kız')),
                                   const SizedBox(width: 15),
-                                  Expanded(child: _cinsiyetKarti('Erkek', '👦', seciliCinsiyet == 'Erkek')),
+                                  Expanded(child: _cinsiyetKarti('Erkek', 'assets/images/avatar_erkek_cocuk.jpg', seciliCinsiyet == 'Erkek')),
                                 ],
                               ),
                               
                               const SizedBox(height: 6), // 16'dan 6'ya düşürüldü
 
-                              // BAŞLAT BUTONU
+
+
+                              // KAHRAMAN EKLE BUTONU (GERİ GETİRİLDİ VE ORTALANDI)
                               BouncingButton(
                                 onTap: _submit,
-                                child: Transform.scale(
-                                  scale: 1.55, 
-                                  child: Stack(
+                                child: Transform.translate(
+                                  offset: const Offset(8, 0), // Kullanıcının isteği: TÜM BUTONU sağa çek (göz yanılmasına karşı)
+                                  child: Transform.scale(
+                                    scale: 1.55, 
+                                    child: Stack(
                                     alignment: Alignment.center,
                                     clipBehavior: Clip.none,
                                     children: [
@@ -317,25 +329,23 @@ class _SplashScreenState extends State<SplashScreen>
                                           ),
                                         ),
                                         alignment: Alignment.center,
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(top: 4.0), 
-                                          child: Transform.translate(
-                                            offset: const Offset(2, 0), // İnce ayar: 6'dan 2'ye düşürüp çok hafif sola çektik
-                                            child: Text(
-                                              "Masalımı Başlat", 
-                                              textAlign: TextAlign.center, 
-                                              style: GoogleFonts.ebGaramond(
+                                        child: Transform.translate(
+                                          offset: const Offset(-6, 5), // Optik ortalama: Sola ve aşağı kaydırıldı
+                                          child: Text(
+                                            "Kahraman Ekle", 
+                                            textAlign: TextAlign.center, 
+                                              style: GoogleFonts.berkshireSwash(
                                                 fontSize: 18, 
                                                 fontWeight: FontWeight.w900, 
                                                 color: const Color(0xFF4A2B0F), 
                                               ),
-                                            ),
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
+                              ),
                               ),
                               const SizedBox(height: 20), // Altından normal bir boşluk bırakarak yukarı ittik
                             ],
@@ -355,17 +365,23 @@ class _SplashScreenState extends State<SplashScreen>
 
   // --- ÖZEL WIDGET TASARIMLARI ---
 
-  Widget _baslikliKutu(String baslik, Widget icerik) {
+  Widget _baslikliKutu(String baslik, String iconPath, Widget icerik) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          baslik,
-          style: GoogleFonts.ebGaramond(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF5C3A16)
-          )
+        Row(
+          children: [
+            Image.asset(iconPath, height: 28),
+            const SizedBox(width: 8),
+            Text(
+              baslik,
+              style: GoogleFonts.berkshireSwash(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF5C3A16)
+              )
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Container(
@@ -373,7 +389,7 @@ class _SplashScreenState extends State<SplashScreen>
           decoration: BoxDecoration(
             color: const Color(0xFFFBF3DF),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFD9B45C).withOpacity(0.55), width: 2),
+            border: Border.all(color: const Color(0xFF5C3A16), width: 2), // Çerçeve rengi koyu kahve yapıldı
             boxShadow: const [
               BoxShadow(
                 color: Color(0x8C5C3A14), // Ana ekrandaki gölge rengi (%55 koyu kahve)
@@ -388,7 +404,7 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  Widget _cinsiyetKarti(String baslik, String emoji, bool isSelected) {
+  Widget _cinsiyetKarti(String baslik, String imagePath, bool isSelected) {
     return BouncingButton(
       onTap: () => setState(() => seciliCinsiyet = baslik),
       child: AnimatedContainer(
@@ -411,11 +427,13 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         child: Column(
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 28)), // Emoji boyutu küçültüldü (32 -> 28)
+            ClipOval(
+              child: Image.asset(imagePath, height: 50, width: 50, fit: BoxFit.cover),
+            ),
             const SizedBox(height: 4),
             Text(
               baslik,
-              style: GoogleFonts.ebGaramond(
+              style: GoogleFonts.berkshireSwash(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
                 color: isSelected ? Colors.orange.shade800 : Colors.grey.shade500,
