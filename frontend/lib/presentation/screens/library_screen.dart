@@ -1,29 +1,53 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'global_state.dart';
+import 'saved_stories.dart';
 import 'story_reading_screen.dart';
+import 'story_request.dart';
 
-class LibraryScreen extends StatelessWidget {
+class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
 
-  // TODO: Bu test verisi, gerçek kaydedilmiş masal verisiyle değiştirilecek
-  static final List<Map<String, String>> _testStories = [
-    {'title': 'Uzayda Kayıp Yıldız', 'image': 'assets/images/space_adventure.jpg'},
-    {'title': 'Zamanın İçinde Bir Yolculuk', 'image': 'assets/images/time_travel.jpg'},
-  ];
+  @override
+  State<LibraryScreen> createState() => _LibraryScreenState();
+}
 
+class _LibraryScreenState extends State<LibraryScreen> {
   static const double _captionHeight = 34; // Fotoğrafın altındaki isim alanı için sabit yükseklik
 
-  Widget _buildStoryCard(BuildContext context, Map<String, String> story) {
+  late Future<List<SavedStory>> _storiesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.name);
+  }
+
+  void _openStory(SavedStory story) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => StoryReadingScreen(
+          isSavedStory: true,
+          request: StoryRequest(
+            name: story.childName,
+            age: GlobalState.activeProfile.age,
+            gender: GlobalState.activeProfile.gender,
+          ),
+          pages: story.pages
+              .map((p) => {'page': p.page, 'text': p.text, 'imagePath': p.imagePath})
+              .toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoryCard(SavedStory story) {
     return GestureDetector(
-      onTap: () {
-        // TODO: Test masalı yerine gerçek kaydedilmiş masal verisi açılacak
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const StoryReadingScreen()),
-        );
-      },
+      onTap: () => _openStory(story),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -37,10 +61,12 @@ class LibraryScreen extends StatelessWidget {
                 boxShadow: const [
                   BoxShadow(color: Color(0x8C5C3A14), blurRadius: 12, offset: Offset(0, 8)),
                 ],
-                image: DecorationImage(
-                  image: AssetImage(story['image']!),
-                  fit: BoxFit.cover,
-                ),
+                image: story.coverImagePath.isNotEmpty
+                    ? DecorationImage(
+                        image: FileImage(File(story.coverImagePath)),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
               ),
             ),
           ),
@@ -48,7 +74,7 @@ class LibraryScreen extends StatelessWidget {
           SizedBox(
             height: _captionHeight,
             child: Text(
-              story['title']!,
+              story.title,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -134,8 +160,15 @@ class LibraryScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 _buildBanner(context),
                 Expanded(
-                  child: _testStories.isEmpty
-                      ? Center(
+                  child: FutureBuilder<List<SavedStory>>(
+                    future: _storiesFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final stories = snapshot.data ?? [];
+                      if (stories.isEmpty) {
+                        return Center(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 32),
                             child: Text(
@@ -148,21 +181,24 @@ class LibraryScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                        )
-                      : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(
+                        );
+                      }
+                      return GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(
                             gridHorizontalPadding, 16, gridHorizontalPadding, 24),
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2, // Her satırda en fazla 2 masal
-                            mainAxisSpacing: 20,
-                            crossAxisSpacing: gridCrossSpacing,
-                            childAspectRatio: cardAspectRatio,
-                          ),
-                          itemCount: _testStories.length,
-                          itemBuilder: (context, index) {
-                            return _buildStoryCard(context, _testStories[index]);
-                          },
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2, // Her satırda en fazla 2 masal
+                          mainAxisSpacing: 20,
+                          crossAxisSpacing: gridCrossSpacing,
+                          childAspectRatio: cardAspectRatio,
                         ),
+                        itemCount: stories.length,
+                        itemBuilder: (context, index) {
+                          return _buildStoryCard(stories[index]);
+                        },
+                      );
+                    },
+                  ),
                 ),
               ],
             ),

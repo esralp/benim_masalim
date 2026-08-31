@@ -1,17 +1,77 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../widgets/bouncing_button.dart';
-import 'splash_screen.dart';
+import 'global_state.dart';
+import 'library_screen.dart';
+import 'loading_animation_screen.dart';
+import 'saved_stories.dart';
+import 'story_request.dart';
 
-class StorySaveScreen extends StatelessWidget {
-  const StorySaveScreen({super.key});
+class StorySaveScreen extends StatefulWidget {
+  final StoryRequest request;
+  final List<Map<String, dynamic>> pages;
+
+  const StorySaveScreen({
+    super.key,
+    required this.request,
+    required this.pages,
+  });
+
+  @override
+  State<StorySaveScreen> createState() => _StorySaveScreenState();
+}
+
+class _StorySaveScreenState extends State<StorySaveScreen> {
+  bool _saving = false;
+
+  void _goHome() {
+    final active = GlobalState.activeProfile;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (context) => LoadingAnimationScreen(
+          name: active.name,
+          age: active.age,
+          gender: active.gender,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
+  Future<void> _saveAndGoToLibrary() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+
+    final story = SavedStory(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      childName: widget.request.name,
+      title: widget.request.title,
+      pages: widget.pages
+          .map((p) => SavedStoryPage(
+                page: p['page'] as int,
+                text: p['text'] as String,
+                imagePath: p['imagePath'] as String,
+              ))
+          .toList(),
+      createdAt: DateTime.now(),
+    );
+
+    await SavedStoriesStore.save(story);
+
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LibraryScreen()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final h = MediaQuery.of(context).size.height;
     final w = MediaQuery.of(context).size.width;
+    final coverPath = widget.pages.isNotEmpty ? widget.pages.first['imagePath'] as String : null;
 
     return Scaffold(
       body: Stack(
@@ -23,22 +83,16 @@ class StorySaveScreen extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
-          
-          // Kapatma Butonu
+
+          // Kapatma Butonu -> kaydetmeden Ana Sayfa'ya dön
           Positioned(
-            top: 16,
-            left: 0,
-            child: SafeArea(
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: () {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => const SplashScreen()),
-                    (Route<dynamic> route) => false,
-                  );
-                },
+            top: 40,
+            left: 16,
+            child: BouncingButton(
+              onTap: _saving ? () {} : _goHome,
+              child: const Padding(
+                padding: EdgeInsets.all(12.0),
+                child: Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
               ),
             ),
           ),
@@ -52,7 +106,7 @@ class StorySaveScreen extends StatelessWidget {
                   // Tüm içeriği yukarı taşımak için üstteki boşluğu sildik ve alta boşluk ekleyeceğiz
                   Text(
                     "Masalın Sonu!",
-                    style: GoogleFonts.berkshireSwash(
+                    style: GoogleFonts.cinzel(
                       fontSize: 32,
                       fontWeight: FontWeight.w900,
                       color: const Color(0xFF5C3A16),
@@ -61,7 +115,7 @@ class StorySaveScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     "Bu harika macerayı kaydetmek ister misin?",
-                    style: GoogleFonts.berkshireSwash(
+                    style: GoogleFonts.ebGaramond(
                       fontSize: 18,
                       color: const Color(0xFF5C3A16),
                       fontWeight: FontWeight.bold,
@@ -69,7 +123,7 @@ class StorySaveScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 40),
-                  
+
                   // Kapak Resmi
                   Container(
                     width: w * 0.70,
@@ -78,46 +132,44 @@ class StorySaveScreen extends StatelessWidget {
                       color: const Color(0xFFFDF8EE),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: const Color(0xFFD9B45C), width: 4),
-                      image: const DecorationImage(
-                        image: AssetImage('assets/images/space_adventure.jpg'), // Örnek kapak
-                        fit: BoxFit.cover,
-                      ),
+                      image: coverPath != null
+                          ? DecorationImage(
+                              image: FileImage(File(coverPath)),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x8C5C3A14),
-                          blurRadius: 16,
-                          offset: Offset(0, 8),
+                          color: Colors.black26,
+                          blurRadius: 12,
+                          offset: Offset(0, 6),
                         ),
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: 0), // Resme olabildiğince yaklaştırmak için sıfırladık
-                  
-                  // Butonları Column içine alıp aralarındaki mesafeyi ayarlıyoruz
+
+                  // Butonları Column içine alıp aralarındaki mesafeyi ayarlıyoruz (Üst üste binip tıklamayı engellememesi için)
                   Column(
                     children: [
-                      // Kaydet Butonu
+                      // Kaydet Butonu -> Kütüphane'ye kalıcı kaydet, Kütüphanem'e git
                       BouncingButton(
-                        onTap: () {
-                          // Kaydetme işlemi
-                        },
-                        child: _buildWoodButton('Masalı Kaydet', w * 1.15), // Boyutu büyüttük (0.95 -> 1.15)
+                        onTap: _saving ? () {} : _saveAndGoToLibrary,
+                        child: _buildWoodButton(
+                          _saving ? 'Kaydediliyor...' : 'Masalı Kaydet',
+                          w * 0.85,
+                        ),
                       ),
-                      const SizedBox(height: 2), // Kırpılmış hitbox sayesinde bu boşluk butonları görsel olarak birbirine tam yaklaştıracak
-                      // Kaydetme Butonu
+                      const SizedBox(height: 4), // Butonlar arası boşluk
+                      // Kaydetme Butonu -> Ana Sayfa'ya dön
                       BouncingButton(
-                        onTap: () {
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(builder: (context) => const SplashScreen()),
-                            (Route<dynamic> route) => false,
-                          );
-                        },
-                        child: _buildWoodButton('Kaydetme', w * 1.15),
+                        onTap: _saving ? () {} : _goHome,
+                        child: _buildWoodButton('Kaydetme', w * 0.85),
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 80), // Tüm içeriği yukarı itmek için alt kısıma görünmez bir destek koyduk
                 ],
               ),
@@ -129,69 +181,55 @@ class StorySaveScreen extends StatelessWidget {
   }
 
   Widget _buildWoodButton(String text, double width) {
-    // Sadece sağa-sola genişlemesi için yüksekliği sabitliyoruz
-    const originalHeight = 120.0; // En olarak kalınlaştırdık (84 -> 120)
-    const tightHeight = 60.0; // Hitbox'ı iyice daralttık ki birbirlerine çok yakın dursunlar
-
+    final height = width / 2.567; // Orijinal ahşap buton oranı
     return SizedBox(
       width: width,
-      height: tightHeight,
+      height: height,
       child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
         children: [
-          Positioned(
+          // GÖLGE KATMANI
+          Transform.translate(
+            offset: const Offset(4, 6),
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+              child: Image.asset(
+                'assets/images/buton_kendi_tema.png',
+                width: width,
+                height: height,
+                fit: BoxFit.fill,
+                color: Colors.black.withOpacity(0.4),
+              ),
+            ),
+          ),
+          // GERÇEK BUTON RESMİ
+          Image.asset(
+            'assets/images/buton_kendi_tema.png',
             width: width,
-            height: originalHeight,
-            child: Stack(
-              children: [
-                // GÖLGE KATMANI
-                Transform.translate(
-                  offset: const Offset(0, 9),
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 9.0, sigmaY: 9.0),
-                    child: Image.asset(
-                      'assets/images/buton_kendi_tema.png',
-                      width: width,
-                      height: originalHeight,
-                      fit: BoxFit.fill,
-                      color: const Color(0x8C5C3A14),
-                      colorBlendMode: BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-                // GERÇEK BUTON RESMİ
-                Image.asset(
-                  'assets/images/buton_kendi_tema.png',
-                  width: width,
-                  height: originalHeight,
-                  fit: BoxFit.fill,
-                ),
-                // İKON VE YAZI
-                Align(
-                  alignment: Alignment.center,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 6.0), // Hafif aşağı ittik
-                    child: Transform.translate(
-                      offset: const Offset(2, 0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            text,
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.berkshireSwash(
-                              fontSize: 26, // Yazıyı butonla orantılı olarak büyüttük
-                              fontWeight: FontWeight.w900,
-                              color: const Color(0xFF4A2B0F),
-                            ),
-                          ),
-                        ],
+            height: height,
+            fit: BoxFit.fill,
+          ),
+          // İKON VE YAZI
+          Align(
+            alignment: Alignment.center,
+            child: Padding(
+              padding: EdgeInsets.only(top: height * 0.1), // Hafif aşağı ittik, ahşap bordürlerden kurtarmak için
+              child: Transform.translate(
+                offset: const Offset(2, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.ebGaramond(
+                        fontSize: 24, // Yazıyı büyüttük
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF4A2B0F),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],

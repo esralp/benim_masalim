@@ -6,6 +6,8 @@ import 'onboarding_screen.dart';
 import 'theme_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
+import 'global_state.dart';
+import 'story_request.dart';
 import '../widgets/bouncing_button.dart';
 import '../../utils/sound_helper.dart';
 
@@ -159,26 +161,20 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           yaziSolOran: 0.22,
                           onTap: () {
                             SoundHelper.playClickSound(); // Ahşap buton sesini çal
+                            final active = GlobalState.activeProfile;
                             Navigator.push(
                               context,
                               PageRouteBuilder(
                                 pageBuilder: (context, animation, secondaryAnimation) => ThemeSelectionScreen(
-                                  name: widget.name,
-                                  age: widget.age,
-                                  gender: widget.gender,
+                                  request: StoryRequest(name: active?.name ?? widget.name ?? '', age: active?.age ?? widget.age ?? 0, gender: active?.gender ?? widget.gender ?? ''),
                                 ),
-                                transitionDuration: const Duration(milliseconds: 600), // Geçiş süresi (masalsı his)
+                                transitionDuration: const Duration(milliseconds: 600),
                                 transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                  // Ekranın sağından (x: 1.0) başlar, merkezine (x: 0.0) gelir
                                   const begin = Offset(1.0, 0.0); 
                                   const end = Offset.zero;
-                                  
-                                  // Geçişin yumuşaklığını ayarlayan eğri (Cubic eğriler daha organik durur)
                                   const curve = Curves.easeInOutCubic; 
-
                                   var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
                                   var offsetAnimation = animation.drive(tween);
-
                                   return SlideTransition(
                                     position: offsetAnimation,
                                     child: child,
@@ -266,7 +262,6 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
               ),
             ),
           ),
-          
           // ─── EKRANIN EN ALTINDAKİ SİHİRLİ BULUTLAR ───
           Positioned(
             bottom: -20,

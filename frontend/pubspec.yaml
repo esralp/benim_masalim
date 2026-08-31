@@ -21,6 +21,7 @@ dependencies:
   audioplayers: ^5.2.1
   page_flip_builder: ^0.1.4
   turnable_page: ^1.0.1
+  shared_preferences: ^2.3.3
 
 dev_dependencies:
   flutter_test:

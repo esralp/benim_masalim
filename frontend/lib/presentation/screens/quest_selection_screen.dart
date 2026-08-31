@@ -1,6 +1,7 @@
 import 'dart:ui'; // ImageFilter için eklendi
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'story_request.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../widgets/parchment_banner.dart';
@@ -10,16 +11,9 @@ import 'moral_selection_screen.dart';
 import 'package:flutter/services.dart';
 
 class QuestSelectionScreen extends StatefulWidget {
-  final String name;
-  final int age;
-  final String gender;
+  final StoryRequest request;
 
-  const QuestSelectionScreen({
-    super.key,
-    required this.name,
-    required this.age,
-    required this.gender,
-  });
+  const QuestSelectionScreen({super.key, required this.request});
 
   @override
   State<QuestSelectionScreen> createState() => _QuestSelectionScreenState();
@@ -202,11 +196,7 @@ class _QuestSelectionScreenState extends State<QuestSelectionScreen> {
 Navigator.push(
                                 context,
                                 PageRouteBuilder(
-                                  pageBuilder: (context, animation, secondaryAnimation) => MoralSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
-                                  ),
+                                  pageBuilder: (context, animation, secondaryAnimation) => MoralSelectionScreen(request: widget.request.copyWith(gorev: StoryRequest.clean(theme['name']))),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
                                     const end = Offset.zero;
@@ -339,11 +329,7 @@ Navigator.push(
 Navigator.push(
                                 context,
                                 PageRouteBuilder(
-                                  pageBuilder: (context, animation, secondaryAnimation) => MoralSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
-                                  ),
+                                  pageBuilder: (context, animation, secondaryAnimation) => MoralSelectionScreen(request: widget.request.copyWith(gorev: StoryRequest.clean(theme['name']))),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
                                     const end = Offset.zero;
@@ -545,7 +531,7 @@ Navigator.push(
             ),
             const SizedBox(height: 16),
             Text(
-              '${widget.name}, ${theme['name']} macerasına hazır mısın?',
+              '${widget.request.name}, ${theme['name']} macerasına hazır mısın?',
               textAlign: TextAlign.center,
               style: GoogleFonts.berkshireSwash(
                 fontSize: 18,

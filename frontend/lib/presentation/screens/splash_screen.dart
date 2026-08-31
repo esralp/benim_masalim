@@ -38,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_formKey.currentState!.validate()) {
       // Çocuğu GlobalState'e ekle
       GlobalState.profiles.add(ChildProfile(
@@ -47,6 +47,13 @@ class _SplashScreenState extends State<SplashScreen>
         gender: seciliCinsiyet.toLowerCase(),
       ));
       GlobalState.activeProfileIndex = GlobalState.profiles.length - 1;
+
+      // Cihaza kalıcı olarak kaydet: uygulama kapanıp açılsa da,
+      // hatta telefon yeniden başlatılsa da bu profil burada duracak.
+      // Sadece uygulama silinip yeniden yüklenirse sıfırlanır.
+      await GlobalState.saveProfiles();
+
+      if (!mounted) return;
 
       // Eğer birden fazla çocuk varsa (yani "Çocuk Ekle"den geldiyse) direkt Profil'e dön
       if (GlobalState.profiles.length > 1) {

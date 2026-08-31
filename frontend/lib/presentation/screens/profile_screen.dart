@@ -83,6 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 setState(() {
                                   GlobalState.activeProfileIndex = idx;
                                 });
+                                GlobalState.saveProfiles();
                               },
                               onLongPress: () => _showDeleteDialog(idx, profile.name),
                             ),
@@ -579,6 +580,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             GlobalState.activeProfileIndex -= 1;
                           }
                         });
+                        GlobalState.saveProfiles();
                       },
                       child: Text(
                         'Sil',

@@ -1,6 +1,7 @@
 import 'dart:ui'; // ImageFilter için eklendi
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'story_request.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../widgets/parchment_banner.dart';
@@ -10,16 +11,9 @@ import 'weather_selection_screen.dart';
 import 'package:flutter/services.dart';
 
 class ToneSelectionScreen extends StatefulWidget {
-  final String name;
-  final int age;
-  final String gender;
+  final StoryRequest request;
 
-  const ToneSelectionScreen({
-    super.key,
-    required this.name,
-    required this.age,
-    required this.gender,
-  });
+  const ToneSelectionScreen({super.key, required this.request});
 
   @override
   State<ToneSelectionScreen> createState() => _ToneSelectionScreenState();
@@ -202,11 +196,7 @@ class _ToneSelectionScreenState extends State<ToneSelectionScreen> {
 Navigator.push(
                                 context,
                                 PageRouteBuilder(
-                                  pageBuilder: (context, animation, secondaryAnimation) => WeatherSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
-                                  ),
+                                  pageBuilder: (context, animation, secondaryAnimation) => WeatherSelectionScreen(request: widget.request.copyWith(ton: StoryRequest.clean(theme['name']))),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
                                     const end = Offset.zero;
@@ -339,11 +329,7 @@ Navigator.push(
 Navigator.push(
                                 context,
                                 PageRouteBuilder(
-                                  pageBuilder: (context, animation, secondaryAnimation) => WeatherSelectionScreen(
-                                    name: widget.name,
-                                    age: widget.age,
-                                    gender: widget.gender,
-                                  ),
+                                  pageBuilder: (context, animation, secondaryAnimation) => WeatherSelectionScreen(request: widget.request.copyWith(ton: StoryRequest.clean(theme['name']))),
                                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
                                     const begin = Offset(1.0, 0.0);
                                     const end = Offset.zero;
@@ -545,7 +531,7 @@ Navigator.push(
             ),
             const SizedBox(height: 16),
             Text(
-              '${widget.name}, ${theme['name']} macerasına hazır mısın?',
+              '${widget.request.name}, ${theme['name']} macerasına hazır mısın?',
               textAlign: TextAlign.center,
               style: GoogleFonts.berkshireSwash(
                 fontSize: 18,

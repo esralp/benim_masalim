@@ -3,18 +3,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../services/flutter_story_service.dart';
 import 'story_reading_screen.dart';
+import 'story_request.dart';
 
 class GeneratingStoryScreen extends StatefulWidget {
-  final String name;
-  final int age;
-  final String gender;
+  final StoryRequest request;
 
   const GeneratingStoryScreen({
     super.key,
-    required this.name,
-    required this.age,
-    required this.gender,
+    required this.request,
   });
 
   @override
@@ -31,13 +29,13 @@ class MagicalCloudsPainter extends CustomPainter {
     // Renkli auralar
     paint.color = const Color(0xFFFFCDD2).withOpacity(0.6); // Uçuk pembe
     canvas.drawCircle(Offset(size.width * 0.15, size.height), 100, paint);
-    
+
     paint.color = const Color(0xFFB3E5FC).withOpacity(0.6); // Uçuk mavi
     canvas.drawCircle(Offset(size.width * 0.85, size.height), 120, paint);
 
     paint.color = const Color(0xFFFFF9C4).withOpacity(0.6); // Uçuk sarı
     canvas.drawCircle(Offset(size.width * 0.5, size.height + 20), 140, paint);
-    
+
     // Beyaz, puf puf bulut merkezleri
     paint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 12.0);
     paint.color = Colors.white.withOpacity(0.9);
@@ -53,6 +51,7 @@ class MagicalCloudsPainter extends CustomPainter {
 
 class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  final _storyService = StoryService();
 
   @override
   void initState() {
@@ -61,12 +60,69 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+
+    _generate();
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _generate() async {
+    try {
+      final generated = await _storyService.generateStory(widget.request);
+      if (!mounted) return;
+
+      final pages = generated
+          .map((p) => {'page': p.page, 'text': p.text, 'imagePath': p.imagePath})
+          .toList();
+
+      Navigator.of(context).pushReplacement(PageRouteBuilder(
+        pageBuilder: (context, a1, a2) => StoryReadingScreen(
+          request: widget.request,
+          pages: pages,
+        ),
+        transitionsBuilder: (context, anim, a2, child) =>
+            FadeTransition(opacity: anim, child: child),
+        transitionDuration: const Duration(milliseconds: 500),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      final message = e is StoryGenerationException
+          ? e.message
+          : 'Masal oluşturulurken beklenmedik bir sorun oluştu.';
+      _showErrorDialog(message);
+    }
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Bir şeyler ters gitti 🌧️'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop(); // dialog'u kapat
+              Navigator.of(context).pop(); // seçim ekranına geri dön
+            },
+            child: const Text('Vazgeç'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop(); // dialog'u kapat
+              _generate(); // tekrar dene
+            },
+            child: const Text('Tekrar Dene'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -108,13 +164,13 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                     child: SizedBox(
                       width: w * 0.8,
                       child: Image.asset(
-                        'assets/images/ayicik_dolu.webp',
+                        'assets/images/ayicik_karistiriyor.gif',
                         fit: BoxFit.contain,
                       ),
                     ),
                   ),
                   SizedBox(height: h * 0.05),
-                  
+
                   // "Masalınız oluşturuluyor..." metni
                   AnimatedBuilder(
                     animation: _controller,
@@ -149,7 +205,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                     ),
                   ),
                   SizedBox(height: h * 0.02),
-                  
+
                   // Küçük bir yükleme çubuğu veya sihirli noktalar
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -186,39 +242,11 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                       );
                     }),
                   ),
-                  SizedBox(height: h * 0.05),
-                  
-                  // ─── TEST BUTONU (Geliştirme aşaması için) ───
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const StoryReadingScreen()),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFD9B45C),
-                      foregroundColor: const Color(0xFF5C3A16),
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      elevation: 4,
-                    ),
-                    child: const Text(
-                      'Test: Masalı Oku',
-                      style: TextStyle(
-                        fontFamily: 'Fredoka',
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
-          
+
           // ─── GERİ BUTONU (Kullanıcı beklerken vazgeçmek isterse) ───
           Positioned(
             top: 16,
@@ -232,7 +260,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
               ),
             ),
           ),
-          
+
           // ─── EKRANIN EN ALTINDAKİ SİHİRLİ BULUTLAR ───
           Positioned(
             bottom: -20,
