@@ -20,10 +20,16 @@ class WeatherSelectionScreen extends StatefulWidget {
 }
 
 class _WeatherSelectionScreenState extends State<WeatherSelectionScreen> {
-  final List<Map<String, String>> _themes = [
-    {}, {}, {},
-    {}, {}, {},
-    {}, {}, {},
+    final List<Map<String, String>> _themes = [
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '☀️', 'name': 'Güneşli', 'color': '0xFFFFD54F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌧️', 'name': 'Yağmurlu', 'color': '0xFF64B5F6'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '❄️', 'name': 'Karlı', 'color': '0xFF81D4FA'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '☁️', 'name': 'Bulutlu', 'color': '0xFF90A4AE'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌩️', 'name': 'Fırtınalı', 'color': '0xFF9575CD'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌬️', 'name': 'Rüzgarlı', 'color': '0xFF4DB6AC'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌸', 'name': 'İlkbahar', 'color': '0xFFF06292'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🍂', 'name': 'Sonbahar', 'color': '0xFFFFB74D'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🔥', 'name': 'Sıcak', 'color': '0xFFE57373'},
   ];
 
   String? _droppedTheme;

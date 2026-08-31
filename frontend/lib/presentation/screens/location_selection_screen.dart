@@ -20,10 +20,16 @@ class LocationSelectionScreen extends StatefulWidget {
 }
 
 class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
-  final List<Map<String, String>> _themes = [
-    {}, {}, {},
-    {}, {}, {},
-    {}, {}, {},
+    final List<Map<String, String>> _themes = [
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏰', 'name': 'Büyük Şato', 'color': '0xFFBA68C8'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏕️', 'name': 'Kamp', 'color': '0xFF81C784'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏝️', 'name': 'Issız Ada', 'color': '0xFFFFD54F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '⛰️', 'name': 'Yüce Dağ', 'color': '0xFF90A4AE'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏙️', 'name': 'Şehir', 'color': '0xFF64B5F6'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏜️', 'name': 'Çöl', 'color': '0xFFFFB74D'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌋', 'name': 'Yanardağ', 'color': '0xFFE57373'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏡', 'name': 'Köy Evi', 'color': '0xFFA1887F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏛️', 'name': 'Harabe', 'color': '0xFF7986CB'},
   ];
 
   String? _droppedTheme;

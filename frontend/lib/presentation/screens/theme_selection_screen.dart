@@ -24,12 +24,12 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
     {'name': 'Orman', 'image': 'assets/images/magical_forest.jpg'},
     {'name': 'Uzay', 'image': 'assets/images/space_adventure.jpg'},
     {'name': 'Zaman', 'image': 'assets/images/time_travel.jpg'},
-    {'emoji': '🧜‍♀️', 'name': 'Sualtı', 'color': '0xFF64B5F6'},
-    {'emoji': '🏰', 'name': 'Şato', 'color': '0xFFBA68C8'},
-    {'emoji': '🌷', 'name': 'Bahçe', 'color': '0xFFF06292'},
-    {'emoji': '🐉', 'name': 'Ejderha', 'color': '0xFFFF8A65'},
-    {'emoji': '🗼', 'name': 'Kule', 'color': '0xFF4DB6AC'},
-    {'emoji': '🦉', 'name': 'Hayvanlar', 'color': '0xFFFFD54F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🧜‍♀️', 'name': 'Sualtı', 'color': '0xFF64B5F6'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏰', 'name': 'Şato', 'color': '0xFFBA68C8'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌷', 'name': 'Bahçe', 'color': '0xFFF06292'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🐉', 'name': 'Ejderha', 'color': '0xFFFF8A65'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🗼', 'name': 'Kule', 'color': '0xFF4DB6AC'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🦉', 'name': 'Hayvanlar', 'color': '0xFFFFD54F'},
   ];
 
   String? _droppedTheme;

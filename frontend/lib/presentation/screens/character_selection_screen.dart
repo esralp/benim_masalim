@@ -20,10 +20,16 @@ class CharacterSelectionScreen extends StatefulWidget {
 }
 
 class _CharacterSelectionScreenState extends State<CharacterSelectionScreen> {
-  final List<Map<String, String>> _themes = [
-    {}, {}, {},
-    {}, {}, {},
-    {}, {}, {},
+    final List<Map<String, String>> _themes = [
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🐶', 'name': 'Köpek', 'color': '0xFFA1887F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🐱', 'name': 'Kedi', 'color': '0xFFFFB74D'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🐰', 'name': 'Tavşan', 'color': '0xFFF8BBD0'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🦊', 'name': 'Tilki', 'color': '0xFFFF8A65'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🐻', 'name': 'Ayı', 'color': '0xFF795548'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🦄', 'name': 'Tekboynuz', 'color': '0xFFBA68C8'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🤖', 'name': 'Robot', 'color': '0xFF90A4AE'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '👽', 'name': 'Uzaylı', 'color': '0xFF81C784'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🧙', 'name': 'Büyücü', 'color': '0xFF9575CD'},
   ];
 
   String? _droppedTheme;

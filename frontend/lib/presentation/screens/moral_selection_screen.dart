@@ -20,10 +20,16 @@ class MoralSelectionScreen extends StatefulWidget {
 }
 
 class _MoralSelectionScreenState extends State<MoralSelectionScreen> {
-  final List<Map<String, String>> _themes = [
-    {}, {}, {},
-    {}, {}, {},
-    {}, {}, {},
+    final List<Map<String, String>> _themes = [
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '💖', 'name': 'Sevgi', 'color': '0xFFF06292'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🤝', 'name': 'Dostluk', 'color': '0xFF4DB6AC'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🦁', 'name': 'Cesaret', 'color': '0xFFFFB74D'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '⚖️', 'name': 'Adalet', 'color': '0xFF9575CD'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🧠', 'name': 'Akıl', 'color': '0xFF64B5F6'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🌱', 'name': 'Sabır', 'color': '0xFF81C784'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🤲', 'name': 'Yardımlaşma', 'color': '0xFFFFD54F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '😇', 'name': 'İyilik', 'color': '0xFFE57373'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🎯', 'name': 'Azim', 'color': '0xFF90A4AE'},
   ];
 
   String? _droppedTheme;

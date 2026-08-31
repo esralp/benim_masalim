@@ -20,10 +20,16 @@ class QuestSelectionScreen extends StatefulWidget {
 }
 
 class _QuestSelectionScreenState extends State<QuestSelectionScreen> {
-  final List<Map<String, String>> _themes = [
-    {}, {}, {},
-    {}, {}, {},
-    {}, {}, {},
+    final List<Map<String, String>> _themes = [
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '👑', 'name': 'Kralı Kurtar', 'color': '0xFFFFD54F'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🗺️', 'name': 'Hazine Bul', 'color': '0xFF81C784'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🐉', 'name': 'Ejderhayı Yen', 'color': '0xFFE57373'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🧩', 'name': 'Gizemi Çöz', 'color': '0xFF9575CD'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🏃', 'name': 'Kaçış', 'color': '0xFF64B5F6'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🛡️', 'name': 'Köyü Koru', 'color': '0xFF90A4AE'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '✨', 'name': 'Sihri Bul', 'color': '0xFFF06292'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🤝', 'name': 'Barış Yap', 'color': '0xFF4DB6AC'},
+    {'image': 'assets/images/magical_forest.jpg', 'emoji': '🧭', 'name': 'Yolu Bul', 'color': '0xFFFFB74D'},
   ];
 
   String? _droppedTheme;
