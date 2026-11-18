@@ -27,7 +27,7 @@ class ParchmentBanner extends StatelessWidget {
             child: ImageFiltered(
               imageFilter: ImageFilter.blur(sigmaX: 6.0, sigmaY: 6.0), // Gölgeyi yumuşatıyoruz
               child: Image.asset(
-                'assets/images/arkaplan_tema.png',
+                'assets/images/arkaplan_tema.webp',
                 width: w * 0.75,
                 fit: BoxFit.contain,
                 color: Colors.black.withOpacity(0.4), // Yarı saydam siyah renk
@@ -36,7 +36,7 @@ class ParchmentBanner extends StatelessWidget {
           ),
           // ─── GERÇEK PARŞÖMEN RESMİ ───
           Image.asset(
-            'assets/images/arkaplan_tema.png',
+            'assets/images/arkaplan_tema.webp',
             width: w * 0.75,
             fit: BoxFit.contain,
           ),

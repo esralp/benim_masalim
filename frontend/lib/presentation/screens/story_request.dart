@@ -3,6 +3,7 @@
 /// taşıyan tek bir paket. Her ekran kendi seçimini ekleyip bir sonrakine
 /// devrediyor (copyWith ile).
 class StoryRequest {
+  final String childId;
   final String name;
   final int age;
   final String gender;
@@ -13,8 +14,12 @@ class StoryRequest {
   final String? ton;
   final String? mevsim;
   final String? dostKarakter;
+  /// Kullanıcı herhangi bir adımda "Kendi ... Yarat" ile kendi değerini
+  /// yazdı mı? (Detay Avcısı başarımı için.)
+  final bool usedCustomInput;
 
   const StoryRequest({
+    required this.childId,
     required this.name,
     required this.age,
     required this.gender,
@@ -25,6 +30,7 @@ class StoryRequest {
     this.ton,
     this.mevsim,
     this.dostKarakter,
+    this.usedCustomInput = false,
   });
 
   StoryRequest copyWith({
@@ -35,8 +41,10 @@ class StoryRequest {
     String? ton,
     String? mevsim,
     String? dostKarakter,
+    bool? usedCustomInput,
   }) {
     return StoryRequest(
+      childId: childId,
       name: name,
       age: age,
       gender: gender,
@@ -47,6 +55,7 @@ class StoryRequest {
       ton: ton ?? this.ton,
       mevsim: mevsim ?? this.mevsim,
       dostKarakter: dostKarakter ?? this.dostKarakter,
+      usedCustomInput: usedCustomInput ?? this.usedCustomInput,
     );
   }
 

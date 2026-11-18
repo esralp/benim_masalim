@@ -1,7 +1,7 @@
-import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
 import 'story_reading_screen.dart';
@@ -52,6 +52,7 @@ class MagicalCloudsPainter extends CustomPainter {
 class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   final _storyService = StoryService();
+  bool _isGenerating = false;
 
   @override
   void initState() {
@@ -71,9 +72,11 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
   }
 
   Future<void> _generate() async {
+    _isGenerating = true;
     try {
       final generated = await _storyService.generateStory(widget.request);
       if (!mounted) return;
+      _isGenerating = false;
 
       final pages = generated
           .map((p) => {'page': p.page, 'text': p.text, 'imagePath': p.imagePath})
@@ -90,11 +93,40 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
       ));
     } catch (e) {
       if (!mounted) return;
+      _isGenerating = false;
       final message = e is StoryGenerationException
           ? e.message
           : 'Masal oluşturulurken beklenmedik bir sorun oluştu.';
       _showErrorDialog(message);
     }
+  }
+
+  void _handleBack() {
+    if (_isGenerating) {
+      _confirmLeave();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// Masal hazırlanırken çıkmak isteyene uyarı. Sunucu çıktıktan sonra da
+  /// masalı üretmeye devam eder ve günlük hakkından düşer, masal ise kaybolur.
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Masal hazırlanıyor ✨'),
+        content: const Text(
+          'Şimdi çıkarsan bu masal kaybolacak ve günlük masal hakkından düşülecek. Yine de çıkmak istiyor musun?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Çık')),
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Beklerim')),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
   }
 
   void _showErrorDialog(String message) {
@@ -130,7 +162,13 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
     final h = MediaQuery.of(context).size.height;
     final w = MediaQuery.of(context).size.width;
 
-    return Scaffold(
+    // Android'in sistem geri tuşu da önce uyarı göstersin.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
         children: [
@@ -139,7 +177,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
             child: Container(
               decoration: const BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage('assets/images/arkaplan_iki_bulut.jpg'),
+                  image: AssetImage('assets/images/arkaplan.jpg'),
                   fit: BoxFit.cover,
                 ),
               ),
@@ -149,27 +187,85 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
           // ─── YÜKLENİYOR İÇERİĞİ ───
           SafeArea(
             child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Ayıcık animasyonu (hafifçe zıplama/büyüme efekti)
-                  AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      return Transform.translate(
-                        offset: Offset(0, -10 * math.sin(_controller.value * math.pi)),
-                        child: child,
-                      );
-                    },
+              child: Padding(
+                padding: EdgeInsets.only(top: h * 0.10), // Bütün yapıyı (ayıcık ve kitap) biraz yukarı kaldırdık (0.16'dan 0.10'a düştü)
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                  // Ayıcık resmi ve altındaki yeni görsel (Zıplama efekti kaldırıldı, boyutu büyütüldü)
+                  Transform.scale(
+                    scale: 1.4, // 1.6'dan 1.4'e düşürüldü (ikisi aynı oranda küçüldü)
                     child: SizedBox(
-                      width: w * 0.8,
-                      child: Image.asset(
-                        'assets/images/ayicik_karistiriyor.gif',
-                        fit: BoxFit.contain,
+                      width: w * 0.9, 
+                      child: Stack(
+                        alignment: Alignment.bottomCenter,
+                        clipBehavior: Clip.none,
+                        children: [
+                          // Ayıcığın altına eklenen yeni fotoğraf (Kitaplar)
+                          Positioned(
+                            bottom: -150, // Kitapları daha da aşağı indirdik
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: Image.asset(
+                                'assets/images/yeni_kitap.webp',
+                                width: w * 0.65, // Kitapları biraz küçülttük
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                          // Ana ayıcık görseli ve yanındaki bulut
+                          Transform.translate(
+                            offset: const Offset(0, -10), // Ayıcığı kitaplara oturttuk
+                            child: Stack(
+                              alignment: Alignment.center,
+                              clipBehavior: Clip.none,
+                              children: [
+                                Image.asset(
+                                  'assets/images/ayicik_karistiriyor.webp',
+                                  fit: BoxFit.contain,
+                                ),
+                                // Ayıcığın yanındaki bilgilendirici bulut
+                                Positioned(
+                                  top: -180, // Balonu bayağı bir yukarı kaldırdık
+                                  right: 60, // Sola doğru kaydırdık
+                                  child: SizedBox(
+                                    width: w * 0.60, // Bulut genişliği
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Image.asset(
+                                          'assets/images/dusunce_balonu.webp',
+                                          fit: BoxFit.contain,
+                                        ),
+                                        // Bulut içindeki bilgilendirme yazısı
+                                        Transform.translate(
+                                          offset: const Offset(-10, -145), // Çok az daha yukarı aldık
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                                            child: Text(
+                                              "Sana özel masal\nhazırlıyorum...\nBu sihirli işlem\nbiraz sürebilir.",
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.berkshireSwash(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w900,
+                                                color: const Color(0xFF6D4C41),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  SizedBox(height: h * 0.05),
+                  SizedBox(height: h * 0.24), // Ayıcık yukarı çıktığı için yazıyla arasındaki boşluğu açtık
 
                   // "Masalınız oluşturuluyor..." metni
                   AnimatedBuilder(
@@ -183,8 +279,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                     child: Text(
                       'Masalınız\noluşturuluyor...',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Fredoka',
+                      style: GoogleFonts.fredoka(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
                         height: 1.2,
@@ -246,8 +341,9 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
               ),
             ),
           ),
+        ),
 
-          // ─── GERİ BUTONU (Kullanıcı beklerken vazgeçmek isterse) ───
+        // ─── GERİ BUTONU (Kullanıcı beklerken vazgeçmek isterse) ───
           Positioned(
             top: 16,
             left: 0,
@@ -256,7 +352,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _handleBack,
               ),
             ),
           ),
@@ -275,6 +371,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
             ),
           ),
         ],
+      ),
       ),
     );
   }

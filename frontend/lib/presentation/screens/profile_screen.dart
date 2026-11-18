@@ -6,7 +6,7 @@ import 'splash_screen.dart'; // Yeni çocuk eklemek için
 import 'loading_animation_screen.dart';
 import 'global_state.dart';
 import '../widgets/bouncing_button.dart';
-
+import 'saved_stories.dart';
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -15,6 +15,23 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  int _totalStoriesCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTotalStories();
+  }
+
+  Future<void> _loadTotalStories() async {
+    // Profil değiştiğinde veya sayfa yüklendiğinde çocuğun sahip olduğu masal sayısını buluruz.
+    final stories = await SavedStoriesStore.loadForChild(GlobalState.activeProfile.id);
+    if (mounted) {
+      setState(() {
+        _totalStoriesCount = stories.length;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   GlobalState.activeProfileIndex = idx;
                                 });
                                 GlobalState.saveProfiles();
+                                _loadTotalStories();
                               },
                               onLongPress: () => _showDeleteDialog(idx, profile.name),
                             ),
@@ -105,7 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           icon: Icons.menu_book_rounded,
                           iconColor: const Color(0xFF4FC3F7),
                           title: 'Toplam masal',
-                          value: '12',
+                          value: _totalStoriesCount.toString(),
                           valueColor: const Color(0xFF2CA3BA), // Tasarımdaki mavi sayı rengi
                         ),
                         const SizedBox(height: 16),
@@ -113,7 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           icon: Icons.check_circle_rounded,
                           iconColor: const Color(0xFFFFB300),
                           title: 'Okunan masal',
-                          value: '34',
+                          value: GlobalState.activeProfile.readCount.toString(),
                           valueColor: const Color(0xFFD89C00), // Tasarımdaki altın/hardal rengi
                         ),
                       ],
@@ -146,92 +164,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
                       childAspectRatio: 0.85,
-                      children: [
-                        _buildAchievementCard(
-                          title: 'İlk İlham',
-                          description: 'İlk masalını başarıyla yarattın.',
-                          icon: Icons.auto_awesome_rounded,
-                          color: const Color(0xFFFF8A65), // Turuncu
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Seri Yazar',
-                          description: 'Peş peşe 3 masal yarattın.',
-                          icon: Icons.menu_book_rounded,
-                          color: const Color(0xFFFFD54F), // Sarı
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Konsept Ustası',
-                          description: '5 farklı temada masal oluşturdun.',
-                          icon: Icons.color_lens_rounded,
-                          color: const Color(0xFFBA68C8), // Mor
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Gece Kuşu',
-                          description: 'Gece saatinde masal yarattın.',
-                          icon: Icons.nights_stay_rounded,
-                          color: const Color(0xFF5C6BC0), // Koyu Mavi
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Karakter Mimarı',
-                          description: 'Masalına yeni bir kahraman ekledin.',
-                          icon: Icons.person_add_rounded,
-                          color: const Color(0xFF4DB6AC), // Turkuaz
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Büyük Macera',
-                          description: 'Uzun soluklu, destansı bir masal yarattın.',
-                          icon: Icons.landscape_rounded,
-                          color: const Color(0xFF81C784), // Yeşil
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Detay Avcısı',
-                          description: 'Masal promptuna özel detaylar girdin.',
-                          icon: Icons.saved_search_rounded,
-                          color: const Color(0xFFE57373), // Kırmızımsı
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Tatlı Rüyalar',
-                          description: 'Uyku temalı sakin bir masal oluşturdun.',
-                          icon: Icons.bedtime_rounded,
-                          color: const Color(0xFF9575CD), // Mor-Mavi
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'İlk Favori',
-                          description: 'Bir masalı çok sevip favorilerine ekledin.',
-                          icon: Icons.favorite_rounded,
-                          color: const Color(0xFFF06292), // Pembe
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Kahraman Büyüyor',
-                          description: 'Kendi isminle 5 masalda başrol oldun.',
-                          icon: Icons.emoji_people_rounded,
-                          color: const Color(0xFFA1887F), // Kahve
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Masal Saati',
-                          description: 'Aynı gün içinde 2 farklı masal yarattın.',
-                          icon: Icons.hourglass_bottom_rounded,
-                          color: const Color(0xFF7986CB), // Çivit
-                          isUnlocked: true,
-                        ),
-                        _buildAchievementCard(
-                          title: 'Koleksiyoncu',
-                          description: 'Masallarını kitaplığında biriktirmeye başladın.',
-                          icon: Icons.library_books_rounded,
-                          color: const Color(0xFF4DD0E1), // Turkuaz-Camgöbeği
-                          isUnlocked: true,
-                        ),
-                      ],
+                      children: GlobalState.allAchievements.map((a) {
+                        return _buildAchievementCard(
+                          title: a.title,
+                          description: a.description,
+                          icon: a.icon,
+                          color: a.color,
+                          isUnlocked: GlobalState.unlockedAchievements.contains(a.id),
+                        );
+                      }).toList(),
                     ),
                   ),
                   
@@ -533,7 +474,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                '$name isimli profili silmek istediğine emin misin? Bu işlem geri alınamaz.',
+                '$name isimli profili ve tüm masallarını silmek istediğine emin misin? Bu işlem geri alınamaz.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.berkshireSwash(
                   fontSize: 16,
@@ -572,6 +513,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       onPressed: () {
                         Navigator.of(ctx).pop();
+                        // Profilin masallarını ve resimlerini de sil.
+                        SavedStoriesStore.deleteForChild(GlobalState.profiles[index].id);
                         setState(() {
                           GlobalState.profiles.removeAt(index);
                           if (GlobalState.activeProfileIndex == index) {

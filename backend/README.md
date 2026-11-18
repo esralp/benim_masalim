@@ -1,61 +1,75 @@
-# Masal Uygulaması — Backend Proxy Kurulumu
+# Masal Uygulaması — Backend Kurulumu
+
+Backend iki Cloud Function'dan oluşur:
+
+- `generateStory`: Claude ile masal metnini, fal.ai ile resimleri üretir.
+- `reportStory`: Kullanıcının bildirdiği uygunsuz masalları Firestore'a kaydeder.
+
+İkisi de sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
+(yani Play Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder.
 
 ## Ön koşullar
-- Node.js kurulu olmalı (v20 önerilir)
-- Bir Firebase projesi oluşturulmuş olmalı (console.firebase.google.com)
+- Node.js 22
+- Firebase CLI: `npm install -g firebase-tools` ve sonra `firebase login`
 
-## Kurulum adımları
+## 1. Firebase Console ayarları (bir kere yapılır)
 
-### 1. Firebase CLI kur (bilgisayarında kurulu değilse)
-```
-npm install -g firebase-tools
-firebase login
-```
+Hepsi https://console.firebase.google.com → **masal-app-35811** projesinde:
 
-### 2. Bu klasörü projenle bağla
-Bu `backend` klasörünü kendi bilgisayarına indir, içine gir:
-```
-cd backend
-firebase init functions
-```
-Sorulduğunda:
-- "Use an existing project" → Firebase Console'da oluşturduğun projeyi seç
-- Language → **JavaScript**
-- ESLint → istersen hayır de (kolaylık için)
-- "Overwrite index.js?" → **HAYIR** de (bizim yazdığımız dosya kalsın)
-- "Overwrite package.json?" → **HAYIR** de
+1. **Authentication → Sign-in method → Anonymous → Etkinleştir.**
+   Uygulama kullanıcıdan e-posta istemeden görünmez bir kimlik alır.
+2. **Firestore Database → Veritabanı oluştur** (production mode, bölge: `europe-west1`).
+   Günlük kotalar (`usage`) ve bildirimler (`reports`) burada tutulur.
+3. **App Check → Apps → Android uygulaması → Play Integrity → Kaydet.**
+   - SHA-256 parmak izi istenir. Play Console → Uygulama bütünlüğü → Uygulama imzalama
+     sayfasındaki "App signing key certificate" SHA-256'sını, ayrıca kendi upload
+     anahtarınınkini ekle (`keytool -list -v -keystore upload-keystore.jks`).
+4. **Debug cihazları için:** Uygulamayı `flutter run` ile çalıştırınca logcat'te
+   şöyle bir satır görürsün:
+   `Enter this debug secret into the allow list in the Firebase Console for your project: XXXX-...`
+   Bu kodu **App Check → Apps → ⋮ → Manage debug tokens** kısmına ekle.
+   Eklemezsen debug build'de masal üretimi "Uygulama doğrulanamadı" hatası verir.
+   Bu normal, güvenlik böyle çalışıyor.
 
-### 3. Bağımlılıkları yükle
-```
-cd functions
-npm install
-```
-
-### 4. API anahtarlarını güvenli şekilde tanımla
-Bu komutlar, anahtarları Google Cloud Secret Manager'a kaydeder — kod içinde asla açık yazılmaz:
+## 2. API anahtarları (Secret Manager)
+Anahtarlar kodda değil, Google Cloud Secret Manager'da saklanır:
 ```
 firebase functions:secrets:set CLAUDE_API_KEY
 firebase functions:secrets:set FAL_API_KEY
 ```
-Her komuttan sonra terminalde anahtarı yapıştırman istenecek (Anthropic Console'dan ve fal.ai Dashboard'dan aldığın anahtarlar).
 
-### 5. Deploy et
+## 3. Deploy
 ```
-firebase deploy --only functions
-```
-Bu işlem birkaç dakika sürebilir. Bitince terminalde fonksiyonun URL'si/adı görünecek.
-
-## Test etme
-Deploy sonrası, Firebase Console → Functions sekmesinden `generateStory` fonksiyonunu görebilirsin. Loglara bakmak için:
-```
-firebase functions:log
+cd functions
+npm install
+cd ..
+firebase deploy --only functions,firestore:rules
 ```
 
-## Flutter tarafında kullanım
-`flutter_story_service.dart` dosyasındaki örnek kodu kullan — `cloud_functions` paketini
-projene eklemen yeterli, API anahtarlarıyla hiç uğraşman gerekmiyor.
+## 4. Güvenliği doğrula
+```
+node test_backend.js
+```
+Çıktıda **✅ GÜVENLİ** yazmalı. Script uygulamasız, kimliksiz bir istek atar; bunun
+reddedilmesi gerekir.
 
-## Maliyet notu
-- Firebase Cloud Functions'ın cömert bir ücretsiz katmanı var (aylık 2 milyon çağrı)
-- Asıl maliyet Claude API ve fal.ai kullanımından gelir — bunlar ayrı ayrı faturalandırılır,
-  Firebase Console'dan değil, Anthropic Console ve fal.ai Dashboard'dan takip edilir
+## 5. Harcama sınırları (mutlaka yap)
+- **Google Cloud:** Billing → Budgets & alerts → aylık bütçe (ör. 20 $), %50/%90/%100'de e-posta.
+- **Anthropic Console:** Settings → Limits → aylık harcama limiti.
+- **fal.ai Dashboard:** kredi yüklerken otomatik yüklemeyi (auto top-up) kapalı tut.
+
+## Ayarlanabilir değerler (`functions/index.js`)
+| Sabit | Varsayılan | Anlamı |
+|---|---|---|
+| `DAILY_STORY_LIMIT_PER_USER` | 5 | Bir cihazın günlük masal hakkı |
+| `GLOBAL_DAILY_STORY_LIMIT` | 300 | Tüm uygulamanın günlük üst sınırı (acil fren) |
+| `maxInstances` | 10 | Aynı anda çalışabilecek sunucu sayısı |
+| `CLAUDE_MODEL` | `claude-sonnet-5-5` | Masal metnini yazan model |
+
+## Görselleri açmak
+fal.ai'ye kredi yükledikten sonra `frontend/lib/services/flutter_story_service.dart`
+içindeki `kImagesEnabled` değerini `true` yap. Backend'de değişiklik gerekmez.
+
+## Loglar ve bildirimler
+- Loglar: `firebase functions:log` ya da Console → Functions → Logs
+- Bildirilen masallar: Console → Firestore → `reports` koleksiyonu

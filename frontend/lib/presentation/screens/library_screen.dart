@@ -1,15 +1,25 @@
-import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/flutter_story_service.dart';
 import 'global_state.dart';
+import 'loading_animation_screen.dart';
 import 'saved_stories.dart';
 import 'story_reading_screen.dart';
 import 'story_request.dart';
 
+import '../widgets/achievement_overlay.dart';
+
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key});
+  final bool showAchievementOverlay;
+  final String? achievementIdToShow;
+
+  const LibraryScreen({
+    super.key,
+    this.showAchievementOverlay = false,
+    this.achievementIdToShow,
+  });
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -23,7 +33,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
-    _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.name);
+    _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.id);
+
+    if (widget.showAchievementOverlay && widget.achievementIdToShow != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final achievement = GlobalState.allAchievements.firstWhere((a) => a.id == widget.achievementIdToShow);
+          showAchievementOverlay(context, achievement);
+        }
+      });
+    }
   }
 
   void _openStory(SavedStory story) {
@@ -32,7 +51,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
       MaterialPageRoute(
         builder: (context) => StoryReadingScreen(
           isSavedStory: true,
+          savedTitle: story.title,
           request: StoryRequest(
+            childId: story.childId,
             name: story.childName,
             age: GlobalState.activeProfile.age,
             gender: GlobalState.activeProfile.gender,
@@ -45,9 +66,57 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  /// Masal kaydedildikten sonra kütüphaneye "pushAndRemoveUntil" ile
+  /// geliniyor, yani arkada dönülecek sayfa yok. O durumda pop() siyah
+  /// ekran açıyordu; artık geri dönülecek sayfa yoksa ana sayfaya gidiyoruz.
+  void _goBack() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final active = GlobalState.activeProfile;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (context) => LoadingAnimationScreen(
+          name: active.name,
+          age: active.age,
+          gender: active.gender,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(SavedStory story) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Masalı sil'),
+        content: Text('"${story.title}" kütüphaneden silinsin mi? Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE57373), foregroundColor: Colors.white),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await SavedStoriesStore.delete(story.id);
+    if (!mounted) return;
+    setState(() {
+      _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.id);
+    });
+  }
+
   Widget _buildStoryCard(SavedStory story) {
+    final cover = StoryImages.provider(story.coverImagePath);
     return GestureDetector(
       onTap: () => _openStory(story),
+      onLongPress: () => _confirmDelete(story), // Uzun basınca silme
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -61,12 +130,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 boxShadow: const [
                   BoxShadow(color: Color(0x8C5C3A14), blurRadius: 12, offset: Offset(0, 8)),
                 ],
-                image: story.coverImagePath.isNotEmpty
-                    ? DecorationImage(
-                        image: FileImage(File(story.coverImagePath)),
-                        fit: BoxFit.cover,
-                      )
-                    : null,
+                image: cover != null ? DecorationImage(image: cover, fit: BoxFit.cover) : null,
               ),
             ),
           ),
@@ -101,7 +165,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 11.0, sigmaY: 11.0),
             child: Image.asset(
-              'assets/images/masal_resim_1.png',
+              'assets/images/masal_resim_1.webp',
               width: w * 0.78,
               fit: BoxFit.contain,
               color: const Color(0x8C5C3A14),
@@ -111,7 +175,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         // ─── GERÇEK PLAKA RESMİ ───
         Image.asset(
-          'assets/images/masal_resim_1.png',
+          'assets/images/masal_resim_1.webp',
           width: w * 0.78,
           fit: BoxFit.contain,
         ),
@@ -143,7 +207,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final cellWidth = (screenWidth - gridHorizontalPadding * 2 - gridCrossSpacing) / 2;
     final cardAspectRatio = cellWidth / (cellWidth + 6 + _captionHeight);
 
-    return Scaffold(
+    // Android'in sistem geri tuşu da aynı _goBack mantığını kullansın.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      child: Scaffold(
       body: Stack(
         children: [
           // ─── ARKA PLAN ───
@@ -213,11 +283,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _goBack,
               ),
             ),
           ),
         ],
+      ),
       ),
     );
   }

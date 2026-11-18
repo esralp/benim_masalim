@@ -2,8 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'onboarding_screen.dart';
-import 'theme_selection_screen.dart';
+import 'story_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
 import 'global_state.dart';
@@ -58,6 +57,25 @@ class MagicalCloudsPainter extends CustomPainter {
 }
 
 class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
+  bool _isPrecaching = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isPrecaching) {
+      _isPrecaching = true;
+      // İlerideki sayfalarda (hikaye oluşturma, okuma vb.) kullanılacak
+      // ağır görselleri önceden belleğe yüklüyoruz ki sayfa geçişinde gecikme olmasın.
+      precacheImage(const AssetImage('assets/images/arkaplan.jpg'), context);
+      precacheImage(const AssetImage('assets/images/ayicik_karistiriyor.webp'), context);
+      precacheImage(const AssetImage('assets/images/ayicik_alt_resim2.webp'), context);
+      precacheImage(const AssetImage('assets/images/parsomen_yirtik.webp'), context);
+      precacheImage(const AssetImage('assets/images/buton_ahsap_yeni.webp'), context);
+      precacheImage(const AssetImage('assets/images/buton_gumus_yeni.webp'), context);
+      precacheImage(const AssetImage('assets/images/buton_koyu_yeni.webp'), context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
@@ -102,7 +120,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                             child: ImageFiltered(
                               imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                               child: Image.asset(
-                                'assets/images/kitap.png',
+                                'assets/images/kitap.webp',
                                 fit: BoxFit.contain,
                                 color: const Color(0x735C3A14),
                                 colorBlendMode: BlendMode.srcIn,
@@ -112,7 +130,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
 
                           // KİTAP
                           Image.asset(
-                            'assets/images/kitap.png',
+                            'assets/images/kitap.webp',
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.medium,
                           ),
@@ -132,7 +150,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           child: ImageFiltered(
                             imageFilter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                             child: Image.asset(
-                              'assets/images/logo.png',
+                              'assets/images/logo.webp',
                               fit: BoxFit.contain,
                               color: const Color(0x735C3A14),
                               colorBlendMode: BlendMode.srcIn,
@@ -141,7 +159,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                         ),
                         // GERÇEK LOGO
                         Image.asset(
-                          'assets/images/logo.png',
+                          'assets/images/logo.webp',
                           fit: BoxFit.contain,
                           filterQuality: FilterQuality.medium,
                         ),
@@ -154,7 +172,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                     child: Column(
                       children: [
                         _tabelaButon(
-                          asset: 'assets/images/buton_ahsap_yeni.png',
+                          asset: 'assets/images/buton_ahsap_yeni.webp',
                           yazi: 'Maceramı Başlat',
                           yaziRengi: const Color(0xFFFFF0D0),
                           golgeRengi: const Color(0xCC3A2208),
@@ -165,8 +183,13 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                             Navigator.push(
                               context,
                               PageRouteBuilder(
-                                pageBuilder: (context, animation, secondaryAnimation) => ThemeSelectionScreen(
-                                  request: StoryRequest(name: active?.name ?? widget.name ?? '', age: active?.age ?? widget.age ?? 0, gender: active?.gender ?? widget.gender ?? ''),
+                                pageBuilder: (context, animation, secondaryAnimation) => StorySelectionScreen(
+                                  request: StoryRequest(
+                                    childId: active.id,
+                                    name: active.name,
+                                    age: active.age,
+                                    gender: active.gender,
+                                  ),
                                 ),
                                 transitionDuration: const Duration(milliseconds: 600),
                                 transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -186,7 +209,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                         ),
                         SizedBox(height: buttonGap),
                         _tabelaButon(
-                          asset: 'assets/images/buton_gumus_yeni.png',
+                          asset: 'assets/images/buton_gumus_yeni.webp',
                           yazi: 'Kütüphane',
                           yaziRengi: const Color(0xFF3E4A55),
                           golgeRengi: const Color(0x88FFFFFF),
@@ -215,7 +238,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                         ),
                         SizedBox(height: buttonGap),
                         _tabelaButon(
-                          asset: 'assets/images/buton_koyu_yeni.png',
+                          asset: 'assets/images/buton_koyu_yeni.webp',
                           yazi: 'Profil ve Başarılar',
                           yaziRengi: const Color(0xFFF5D9A8),
                           golgeRengi: const Color(0xCC241202),
@@ -246,19 +269,6 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ),
-          // ─── GERİ BUTONU ───
-          Positioned(
-            top: 16,
-            left: 0,
-            child: SafeArea(
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: () => Navigator.of(context).pop(),
               ),
             ),
           ),

@@ -30,6 +30,22 @@ class _SplashScreenState extends State<SplashScreen>
     _gifController = GifController(vsync: this);
   }
 
+  bool _isPrecaching = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isPrecaching) {
+      _isPrecaching = true;
+      precacheImage(const AssetImage('assets/images/arkaplan_iki_bulut.jpg'), context);
+      precacheImage(const AssetImage('assets/images/kitap.webp'), context);
+      precacheImage(const AssetImage('assets/images/logo.webp'), context);
+      precacheImage(const AssetImage('assets/images/buton_ahsap_yeni.webp'), context);
+      precacheImage(const AssetImage('assets/images/buton_gumus_yeni.webp'), context);
+      precacheImage(const AssetImage('assets/images/buton_koyu_yeni.webp'), context);
+    }
+  }
+
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -39,9 +55,33 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _submit() async {
-    if (_formKey.currentState!.validate()) {
-      // Çocuğu GlobalState'e ekle
+    final name = _isimController.text.trim();
+    if (name.isEmpty || !_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+          'Lütfen tüm bilgileri doldurun',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.berkshireSwash(
+            fontSize: 18,
+            color: Colors.white,
+            letterSpacing: 1.1,
+          ),
+        ),
+        backgroundColor: const Color(0xFF5C3A16), // Koyu ahşap rengi
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Color(0xFFD9B45C), width: 2), // Altın sarısı çerçeve
+        ),
+        margin: const EdgeInsets.all(24),
+        elevation: 8,
+      ));
+      return;
+    }
+
+    // Çocuğu GlobalState'e ekle
       GlobalState.profiles.add(ChildProfile(
+        id: '${DateTime.now().millisecondsSinceEpoch}_${_isimController.text.trim()}',
         name: _isimController.text.trim(),
         age: yas,
         gender: seciliCinsiyet.toLowerCase(),
@@ -79,15 +119,7 @@ class _SplashScreenState extends State<SplashScreen>
           transitionDuration: const Duration(milliseconds: 600),
         ));
       }
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Lütfen tüm bilgileri doldurun 🌟'),
-        backgroundColor: const Color(0xFF7C4DFF),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ));
     }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +163,7 @@ class _SplashScreenState extends State<SplashScreen>
                           right: 0,
                           bottom: -45,
                           child: Image.asset(
-                            'assets/images/cimen.png',
+                            'assets/images/cimen.webp',
                             fit: BoxFit.fitWidth,
                             filterQuality: FilterQuality.medium,
                           ),
@@ -151,7 +183,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   child: ColorFiltered(
                                     colorFilter: const ColorFilter.mode(Color(0x8C5C3A14), BlendMode.srcIn),
                                     child: Gif(
-                                      image: const AssetImage('assets/images/waving_bear.gif'),
+                                      image: const AssetImage('assets/images/waving_bear.webp'),
                                       controller: _gifController,
                                       fps: 24,
                                       autostart: Autostart.loop,
@@ -162,7 +194,7 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                               // GERÇEK AYICIK
                               Gif(
-                                image: const AssetImage('assets/images/waving_bear.gif'),
+                                image: const AssetImage('assets/images/waving_bear.webp'),
                                 controller: _gifController,
                                 fps: 24,
                                 autostart: Autostart.loop,
@@ -194,6 +226,9 @@ class _SplashScreenState extends State<SplashScreen>
                         key: _formKey,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(26, 30, 26, 12), // Taşmayı önlemek için paddingler kısıldı
+                          // Küçük ekranlarda ve klavye açıkken form taşmasın, kaydırılabilsin.
+                          child: SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
                           child: Column(
                             children: [
                               // BAŞLIK
@@ -209,7 +244,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 10), // 20'den 10'a düşürüldü
 
                               // İSİM İNPUTU
-                              _baslikliKutu("Kahraman'ın adı ne?", "assets/images/tuy_kalem.png", 
+                              _baslikliKutu("Kahraman'ın adı ne?", "assets/images/tuy_kalem.webp", 
                                 TextFormField(
                                   maxLength: 30,
                                   inputFormatters: [
@@ -225,13 +260,12 @@ class _SplashScreenState extends State<SplashScreen>
                                     border: InputBorder.none,
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                                   ),
-                                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Bir isim yaz!' : null,
                                 )
                               ),
                               const SizedBox(height: 10), // 16'dan 10'a düşürüldü
 
                               // YAŞ SEÇİCİ
-                              _baslikliKutu("Kaç yaşında?", "assets/images/kum_saati.png", 
+                              _baslikliKutu("Kaç yaşında?", "assets/images/kum_saati.webp", 
                                 Row(
                                   children: [
                                     Expanded(
@@ -256,7 +290,8 @@ class _SplashScreenState extends State<SplashScreen>
                                     Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
                                     Expanded(
                                       child: BouncingButton(
-                                        onTap: () => setState(() => yas++),
+                                        // Backend 1-14 yaş arasını kabul ediyor; uygulama çocuklar için 12'de sınırlıyor.
+                                        onTap: () => setState(() { if (yas < 12) yas++; }),
                                         child: const Padding(
                                           padding: EdgeInsets.all(8.0),
                                           child: Icon(Icons.add, color: Color(0xFF6D4C41), size: 32),
@@ -271,7 +306,7 @@ class _SplashScreenState extends State<SplashScreen>
                               // CİNSİYET SEÇİMİ
                               Row(
                                 children: [
-                                  Image.asset('assets/images/magic_mirror.png', height: 28),
+                                  Image.asset('assets/images/magic_mirror.webp', height: 28),
                                   const SizedBox(width: 8),
                                   Text(
                                     "Kız mı, Erkek mi?",
@@ -286,9 +321,9 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 6), // 10'dan 6'ya düşürüldü
                               Row(
                                 children: [
-                                  Expanded(child: _cinsiyetKarti('Kız', 'assets/images/avatar_kiz_cocuk.jpg', seciliCinsiyet == 'Kız')),
+                                  Expanded(child: _cinsiyetKarti('Kız', 'assets/images/avatar_kiz_cocuk.webp', seciliCinsiyet == 'Kız')),
                                   const SizedBox(width: 15),
-                                  Expanded(child: _cinsiyetKarti('Erkek', 'assets/images/avatar_erkek_cocuk.jpg', seciliCinsiyet == 'Erkek')),
+                                  Expanded(child: _cinsiyetKarti('Erkek', 'assets/images/avatar_erkek_cocuk.webp', seciliCinsiyet == 'Erkek')),
                                 ],
                               ),
                               
@@ -317,7 +352,7 @@ class _SplashScreenState extends State<SplashScreen>
                                             height: 100, 
                                             decoration: const BoxDecoration(
                                               image: DecorationImage(
-                                                image: AssetImage('assets/images/buton_kendi_tema.png'),
+                                                image: AssetImage('assets/images/buton_kendi_tema.webp'),
                                                 fit: BoxFit.fill,
                                                 colorFilter: ColorFilter.mode(Color(0x8C5C3A14), BlendMode.srcIn), 
                                               ),
@@ -331,7 +366,7 @@ class _SplashScreenState extends State<SplashScreen>
                                         height: 100, 
                                         decoration: const BoxDecoration(
                                           image: DecorationImage(
-                                            image: AssetImage('assets/images/buton_kendi_tema.png'),
+                                            image: AssetImage('assets/images/buton_kendi_tema.webp'),
                                             fit: BoxFit.fill, 
                                           ),
                                         ),
@@ -357,6 +392,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 20), // Altından normal bir boşluk bırakarak yukarı ittik
                             ],
                           ),
+                          ),
                         ),
                       ),
                     ),
@@ -380,13 +416,16 @@ class _SplashScreenState extends State<SplashScreen>
           children: [
             Image.asset(iconPath, height: 28),
             const SizedBox(width: 8),
-            Text(
-              baslik,
-              style: GoogleFonts.berkshireSwash(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF5C3A16)
-              )
+            Flexible(
+              child: Text(
+                baslik,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.berkshireSwash(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF5C3A16)
+                )
+              ),
             ),
           ],
         ),

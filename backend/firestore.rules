@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Uygulama Firestore'a doğrudan hiç erişmiyor. Kotalar (usage) ve
+// bildirimler (reports) sadece Cloud Functions tarafından, yönetici yetkisiyle
+// (Admin SDK) yazılıyor ve Admin SDK bu kurallara takılmıyor.
+// Bu yüzden istemciden gelen tüm okuma/yazmaları kapatıyoruz: biri kendi
+// kotasını sıfırlamaya ya da başkasının bildirimlerini okumaya çalışamaz.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

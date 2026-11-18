@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../services/flutter_story_service.dart';
 import '../../utils/sound_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:ui';
@@ -16,12 +16,14 @@ class StoryReadingScreen extends StatefulWidget {
   // true ise: Kütüphane'den açılmış, zaten kaydedilmiş bir masal okunuyor demektir
   // (sonunda tekrar "Kaydet mi?" sorulmaz, sadece geri dönülür).
   final bool isSavedStory;
+  final String? savedTitle; // Kütüphaneden gelen başlık
 
   const StoryReadingScreen({
     super.key,
     required this.request,
     required this.pages,
     this.isSavedStory = false,
+    this.savedTitle,
   });
 
   @override
@@ -31,6 +33,14 @@ class StoryReadingScreen extends StatefulWidget {
 class _StoryReadingScreenState extends State<StoryReadingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Masal okunduğunda sayacı artır ve kaydet
+    GlobalState.activeProfile.readCount++;
+    GlobalState.saveProfiles();
+  }
 
   @override
   void dispose() {
@@ -194,13 +204,75 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
               ],
             ),
           ),
+
+          // ─── İÇERİĞİ BİLDİR (Google Play yapay zekâ içerik politikası şartı) ───
+          Positioned(
+            top: 0,
+            right: 4,
+            child: SafeArea(
+              child: IconButton(
+                tooltip: 'Bu masalı bildir',
+                icon: const Icon(Icons.flag_outlined, color: Color(0xFF5C3A16), size: 26),
+                onPressed: _showReportDialog,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
+  Future<void> _showReportDialog() async {
+    final reasonController = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Bu masalı bildir'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Masalda çocuğa uygun olmayan bir şey mi gördünüz? '
+              'Bize bildirin, inceleyelim.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              maxLength: 300,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Neyi uygunsuz buldunuz? (isteğe bağlı)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Bildir')),
+        ],
+      ),
+    );
+    final reason = reasonController.text.trim();
+    reasonController.dispose();
+    if (send != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await StoryService().reportStory(
+        title: widget.savedTitle ?? widget.request.title,
+        pages: widget.pages.map((p) => p['text'] as String).toList(),
+        reason: reason,
+      );
+      messenger.showSnackBar(const SnackBar(content: Text('Teşekkürler, bildiriminiz bize ulaştı.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   Widget _buildStoryPage(Map<String, dynamic> pageData, double w, double h, bool isFirstPage) {
-    final imagePath = pageData['imagePath'] as String;
+    final image = StoryImages.provider(pageData['imagePath'] as String);
     final text = pageData['text'] as String;
 
     return Column(
@@ -223,7 +295,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
                   child: ImageFiltered(
                     imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0), // Yumuşak gölge
                     child: Image.asset(
-                      'assets/images/masal_resim_1.png',
+                      'assets/images/masal_resim_1.webp',
                       width: w * 0.72,
                       fit: BoxFit.contain,
                       color: Colors.black.withOpacity(0.3), // Yarı saydam siyah
@@ -232,14 +304,14 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
                 ),
                 // ─── GERÇEK RESİM ───
                 Image.asset(
-                  'assets/images/masal_resim_1.png',
+                  'assets/images/masal_resim_1.webp',
                   width: w * 0.72,
                   fit: BoxFit.contain,
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4), // Süslemeden dolayı hafif aşağı ittik
                   child: Text(
-                    widget.request.title,
+                    widget.savedTitle ?? widget.request.title,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.fredoka(
                       fontSize: 20, // Başlık büyük ve okunaklı
@@ -255,26 +327,65 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
             ),
           ),
 
-        // Resim Alanı (Üstte)
-        Container(
-          width: w * 0.72,
-          height: w * 0.72,
-          margin: const EdgeInsets.only(bottom: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFDF8EE), // Resim yüklenene kadar görünen renk
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFD9B45C), width: 4),
-            image: DecorationImage(
-              image: FileImage(File(imagePath)),
-              fit: BoxFit.cover,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black26,
-                blurRadius: 12,
-                offset: Offset(0, 6),
+        // Resim Alanı (Üstte) - Tıklanınca büyüme özelliği eklendi
+        GestureDetector(
+          onTap: () {
+            if (image == null) return; // Büyütülecek resim yok
+            showDialog(
+              context: context,
+              builder: (context) => Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: const EdgeInsets.all(16),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Yakınlaştırılabilir resim alanı
+                    InteractiveViewer(
+                      panEnabled: true,
+                      minScale: 1.0,
+                      maxScale: 4.0,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Image(image: image, fit: BoxFit.contain),
+                      ),
+                    ),
+                    // Kapatma butonu
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.5),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            );
+          },
+          child: Container(
+            width: w * 0.72,
+            height: w * 0.72,
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFDF8EE), // Resim yüklenene kadar görünen renk
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFD9B45C), width: 4),
+              image: image != null ? DecorationImage(image: image, fit: BoxFit.cover) : null,
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 12,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
           ),
         ),
 

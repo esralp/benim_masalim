@@ -1,10 +1,12 @@
-// test_backend.js
+// test_backend.js — GÜVENLİK TESTİ
 //
-// Bu dosyayı backend klasörünün İÇİNE (functions'ın değil, bir üst
-// klasöre, README.md ile aynı yere) koy ve şu komutla çalıştır:
+// Bu script, uygulamayı kullanmadan fonksiyonu doğrudan çağırmaya çalışır
+// (yani bir saldırganın yapacağı şeyi yapar). Çalıştır:
 //   node test_backend.js
 //
-// Not: Görsel üretimi dahil olduğu için 20-40 saniye sürebilir, sabırlı ol.
+// BEKLENEN SONUÇ: HTTP 401 veya 403 ve "unauthenticated" hatası.
+// Eğer bir masal dönerse backend hâlâ herkese açık demektir: deploy'u ve
+// Firebase Console > App Check ayarlarını kontrol et.
 
 const FUNCTION_URL =
   "https://europe-west1-masal-app-35811.cloudfunctions.net/generateStory";
@@ -14,32 +16,34 @@ const payload = {
     childName: "Ela",
     childAge: 6,
     childGender: "kız",
-    mekan: "Büyülü Orman",
-    gorev: "Kayıp bir yıldızı bulma",
+    tema: "Uzay",
+    mekan: "Büyük Şato",
+    gorev: "Hazine Bul",
     ders: "Cesaret",
-    ton: "Macera dolu",
-    mevsim: "Yıldızlı gece",
-    dostKarakter: "Konuşan bir tilki",
-    skipImages: false, // önce sadece metni test edelim - hızlı ve ücretsiz
+    ton: "Komik",
+    skipImages: true,
   },
 };
 
 async function main() {
-  console.log("İstek gönderiliyor, lütfen bekleyin (20-40 saniye sürebilir)...\n");
-
-  const startTime = Date.now();
+  console.log("Uygulama olmadan, kimliksiz istek gönderiliyor...\n");
 
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+  const json = await res.json().catch(() => ({}));
 
-  const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-  const json = await res.json();
-
-  console.log(`Yanıt geldi (${elapsed} saniye sürdü), HTTP durum: ${res.status}\n`);
+  console.log(`HTTP durum: ${res.status}`);
   console.log(JSON.stringify(json, null, 2));
+
+  if (res.status === 401 || res.status === 403) {
+    console.log("\n✅ GÜVENLİ: Kimliksiz istek reddedildi.");
+  } else if (res.ok) {
+    console.log("\n❌ AÇIK: Fonksiyon kimliksiz isteğe yanıt verdi!");
+    process.exitCode = 1;
+  }
 }
 
 main().catch((err) => {
