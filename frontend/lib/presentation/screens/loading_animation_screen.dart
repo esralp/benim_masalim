@@ -1,59 +1,28 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'about_screen.dart';
 import 'story_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
 import 'global_state.dart';
 import 'story_request.dart';
 import '../widgets/bouncing_button.dart';
-import '../../utils/sound_helper.dart';
+import '../widgets/magical_clouds.dart';
+import '../widgets/parental_notice.dart';
+import '../widgets/routes.dart';
 
+/// Ana menü (Maceramı Başlat / Kütüphane / Profil ve Başarılar).
+///
+/// Çocuk bilgisi her zaman [GlobalState.activeProfile]'dan okunur; bu yüzden
+/// ekranın kendi parametresi yok (eskiden ad/yaş/cinsiyet alıp hiç kullanmıyordu).
 class LoadingAnimationScreen extends StatefulWidget {
-  final String name;
-  final int age;
-  final String gender;
-
-  const LoadingAnimationScreen({
-    super.key,
-    required this.name,
-    required this.age,
-    required this.gender,
-  });
+  const LoadingAnimationScreen({super.key});
 
   @override
   State<LoadingAnimationScreen> createState() => _LoadingAnimationScreenState();
-}
-
-// ─── EKRANIN ALTINDAKİ SİHİRLİ BULUTLAR ───
-class MagicalCloudsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24.0);
-
-    // Renkli auralar
-    paint.color = const Color(0xFFFFCDD2).withOpacity(0.6); // Uçuk pembe
-    canvas.drawCircle(Offset(size.width * 0.15, size.height), 100, paint);
-    
-    paint.color = const Color(0xFFB3E5FC).withOpacity(0.6); // Uçuk mavi
-    canvas.drawCircle(Offset(size.width * 0.85, size.height), 120, paint);
-
-    paint.color = const Color(0xFFFFF9C4).withOpacity(0.6); // Uçuk sarı
-    canvas.drawCircle(Offset(size.width * 0.5, size.height + 20), 140, paint);
-    
-    // Beyaz, puf puf bulut merkezleri
-    paint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 12.0);
-    paint.color = Colors.white.withOpacity(0.9);
-    canvas.drawCircle(Offset(size.width * 0.15, size.height + 20), 70, paint);
-    canvas.drawCircle(Offset(size.width * 0.4, size.height + 40), 90, paint);
-    canvas.drawCircle(Offset(size.width * 0.6, size.height + 30), 80, paint);
-    canvas.drawCircle(Offset(size.width * 0.85, size.height + 30), 90, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
@@ -76,10 +45,36 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
     }
   }
 
+  /// "Maceramı Başlat": ilk seferde ebeveyne kısa bir bilgilendirme gösterir
+  /// (çocuğun bilgileri masal yazılırken bir yapay zekâ hizmetine gider),
+  /// onaydan sonra sihirbazı açar.
+  Future<void> _startAdventure() async {
+    if (!await ParentalNotice.ensureAccepted(context)) return;
+    if (!mounted) return;
+    final active = GlobalState.activeProfile;
+    Navigator.push(
+      context,
+      AppRoutes.slide(
+        StorySelectionScreen(
+          request: StoryRequest(
+            childId: active.id,
+            name: active.name,
+            age: active.age,
+            gender: active.gender,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
-    final w = MediaQuery.of(context).size.width;
+    // İçerik genişliği 9:16'lık bir telefonun genişliğini aşmaz. Telefonlarda
+    // (zaten 9:16 ya da daha uzun) bu değer ekran genişliğine eşittir: görünüm
+    // değişmez. Tabletlerde ise kitap ve butonlar devasa olup ekrandan taşıyordu
+    // ve alttaki "Profil ve Başarılar" butonuna ulaşılamıyordu.
+    final w = math.min(MediaQuery.of(context).size.width, h * 0.5625);
     final buttonWidth = w * 0.70;
     final buttonGap = h * 0.013;
 
@@ -103,7 +98,11 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
           // ─── KİTAP, LOGO VE BUTONLAR ───
           SafeArea(
             child: Center(
-              child: Column(
+              // Çok kısa ekranlarda ya da büyük yazı ayarında içerik sığmazsa
+              // kaydırılabilsin (alttaki butonlar erişilemez kalmasın).
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   SizedBox(height: h * 0.12),
@@ -177,35 +176,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           yaziRengi: const Color(0xFFFFF0D0),
                           golgeRengi: const Color(0xCC3A2208),
                           yaziSolOran: 0.22,
-                          onTap: () {
-                            SoundHelper.playClickSound(); // Ahşap buton sesini çal
-                            final active = GlobalState.activeProfile;
-                            Navigator.push(
-                              context,
-                              PageRouteBuilder(
-                                pageBuilder: (context, animation, secondaryAnimation) => StorySelectionScreen(
-                                  request: StoryRequest(
-                                    childId: active.id,
-                                    name: active.name,
-                                    age: active.age,
-                                    gender: active.gender,
-                                  ),
-                                ),
-                                transitionDuration: const Duration(milliseconds: 600),
-                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                  const begin = Offset(1.0, 0.0); 
-                                  const end = Offset.zero;
-                                  const curve = Curves.easeInOutCubic; 
-                                  var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-                                  var offsetAnimation = animation.drive(tween);
-                                  return SlideTransition(
-                                    position: offsetAnimation,
-                                    child: child,
-                                  );
-                                },
-                              ),
-                            );
-                          },
+                          onTap: _startAdventure,
                         ),
                         SizedBox(height: buttonGap),
                         _tabelaButon(
@@ -215,25 +186,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0x88FFFFFF),
                           yaziSolOran: 0.11,
                           onTap: () {
-                            SoundHelper.playClickSound();
-                            Navigator.push(
-                              context,
-                              PageRouteBuilder(
-                                pageBuilder: (context, animation, secondaryAnimation) => const LibraryScreen(),
-                                transitionDuration: const Duration(milliseconds: 600),
-                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                  const begin = Offset(1.0, 0.0); 
-                                  const end = Offset.zero;
-                                  const curve = Curves.easeInOutCubic; 
-                                  var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-                                  var offsetAnimation = animation.drive(tween);
-                                  return SlideTransition(
-                                    position: offsetAnimation,
-                                    child: child,
-                                  );
-                                },
-                              ),
-                            );
+                            Navigator.push(context, AppRoutes.slide(const LibraryScreen()));
                           },
                         ),
                         SizedBox(height: buttonGap),
@@ -244,25 +197,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                           golgeRengi: const Color(0xCC241202),
                           yaziSolOran: 0.22,
                           onTap: () {
-                            SoundHelper.playClickSound();
-                            Navigator.push(
-                              context,
-                              PageRouteBuilder(
-                                pageBuilder: (context, animation, secondaryAnimation) => const ProfileScreen(),
-                                transitionDuration: const Duration(milliseconds: 600),
-                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                  const begin = Offset(1.0, 0.0); 
-                                  const end = Offset.zero;
-                                  const curve = Curves.easeInOutCubic; 
-                                  var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-                                  var offsetAnimation = animation.drive(tween);
-                                  return SlideTransition(
-                                    position: offsetAnimation,
-                                    child: child,
-                                  );
-                                },
-                              ),
-                            );
+                            Navigator.push(context, AppRoutes.slide(const ProfileScreen()));
                           },
                         ),
                       ],
@@ -270,8 +205,32 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                   ),
                 ],
               ),
+              ),
             ),
           ),
+
+          // ─── HAKKINDA VE GİZLİLİK ───
+          Positioned(
+            top: 0,
+            right: 8,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    tooltip: 'Hakkında ve gizlilik',
+                    icon: const Icon(Icons.info_outline_rounded, color: Color(0xFF5C3A16), size: 26),
+                    onPressed: () => Navigator.push(context, AppRoutes.slide(const AboutScreen())),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // ─── EKRANIN EN ALTINDAKİ SİHİRLİ BULUTLAR ───
           Positioned(
             bottom: -20,
@@ -337,16 +296,22 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                         top: 0,
                         bottom: 0,
                         child: Center(
-                          child: Text(
-                            yazi,
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.berkshireSwash(
-                              fontSize: 22, // Biraz büyüttük çünkü Berkshire Swash daha kıvrımlı
-                              fontWeight: FontWeight.w700,
-                              color: yaziRengi,
-                              shadows: [Shadow(color: golgeRengi,
-                                               offset: const Offset(0,1.5), blurRadius: 3)],
+                          // Yazı tabelaya sığmazsa (dar ekran ya da büyük yazı ayarı)
+                          // kırpılmak yerine küçülür.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              yazi,
+                              maxLines: 1,
+                              softWrap: false,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.berkshireSwash(
+                                fontSize: 22, // Biraz büyüttük çünkü Berkshire Swash daha kıvrımlı
+                                fontWeight: FontWeight.w700,
+                                color: yaziRengi,
+                                shadows: [Shadow(color: golgeRengi,
+                                                 offset: const Offset(0,1.5), blurRadius: 3)],
+                              ),
                             ),
                           ),
                         ),

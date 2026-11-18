@@ -4,9 +4,13 @@
 // (yani bir saldırganın yapacağı şeyi yapar). Çalıştır:
 //   node test_backend.js
 //
-// BEKLENEN SONUÇ: HTTP 401 veya 403 ve "unauthenticated" hatası.
-// Eğer bir masal dönerse backend hâlâ herkese açık demektir: deploy'u ve
-// Firebase Console > App Check ayarlarını kontrol et.
+// BEKLENEN SONUÇ: HTTP 401 veya 403 (kimliksiz istek reddedilmeli).
+//
+// Çıkış kodları (CI / script'lerde kullanılabilir):
+//   0 = GÜVENLİ    (401/403: istek reddedildi)
+//   1 = AÇIK       (istek kabul edildi, masal döndü!)
+//   2 = BELİRSİZ   (başka bir cevap geldi: fonksiyon deploy edilmemiş, bozuk
+//                   ya da ağ sorunu olabilir. Güvenli OLDUĞU anlamına gelmez.)
 
 const FUNCTION_URL =
   "https://europe-west1-masal-app-35811.cloudfunctions.net/generateStory";
@@ -43,9 +47,19 @@ async function main() {
   } else if (res.ok) {
     console.log("\n❌ AÇIK: Fonksiyon kimliksiz isteğe yanıt verdi!");
     process.exitCode = 1;
+  } else {
+    // 404 (deploy edilmemiş), 5xx (fonksiyon çöküyor), 400 (istek biçimi) vb.
+    // Bu cevaplar "güvenli" anlamına GELMEZ: sessizce geçmeyelim.
+    console.log(
+      `\n⚠️ BELİRSİZ: Beklenen 401/403 yerine ${res.status} geldi. ` +
+        "Fonksiyon deploy edilmiş mi? (firebase deploy --only functions) " +
+        "Sonra testi tekrar çalıştır."
+    );
+    process.exitCode = 2;
   }
 }
 
 main().catch((err) => {
-  console.error("Bir hata oluştu:", err);
+  console.error("Bir hata oluştu (ağ bağlantısı?):", err);
+  process.exitCode = 2;
 });

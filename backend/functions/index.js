@@ -3,8 +3,11 @@ const { defineSecret } = require("firebase-functions/params");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { Anthropic } = require("@anthropic-ai/sdk");
+const { validateStoryInput } = require("./validation");
+const { dayKey } = require("./time");
+const { fetchWithRetry } = require("./retry");
 
 initializeApp();
 const db = getFirestore();
@@ -14,9 +17,13 @@ const db = getFirestore();
 const claudeApiKey = defineSecret("CLAUDE_API_KEY");
 const falApiKey = defineSecret("FAL_API_KEY");
 
+// Fonksiyonun Google tarafındaki zaman aşımı. Aşağıdaki REQUEST_DEADLINE_MS
+// bundan KÜÇÜK olmak zorunda (bkz. generateStory).
+const FUNCTION_TIMEOUT_SECONDS = 300;
+
 setGlobalOptions({
   region: "europe-west1",
-  timeoutSeconds: 300,
+  timeoutSeconds: FUNCTION_TIMEOUT_SECONDS,
   memory: "512MiB",
   // Aynı anda en fazla bu kadar sunucu kopyası çalışır. Biri saldırı
   // amaçlı binlerce istek atsa bile maliyet ve paralel çağrı sınırlı kalır.
@@ -31,58 +38,19 @@ const DAILY_STORY_LIMIT_PER_USER = 5;
 // Tüm uygulamada günde en fazla kaç masal üretilebilir. Bu bir "acil fren":
 // kotalar bir şekilde aşılsa bile günlük faturanın üst sınırını belirler.
 const GLOBAL_DAILY_STORY_LIMIT = 300;
+// Bir kullanıcının günde en fazla kaç masalı bildirebileceği (spam koruması).
+const DAILY_REPORT_LIMIT_PER_USER = 10;
+// Kota belgeleri bu kadar gün sonra silinebilir (Firestore TTL ilkesi açılırsa).
+const USAGE_TTL_DAYS = 8;
 
-// ─── GİRDİ DOĞRULAMA ───
-// Uygulamadaki giriş kutularıyla aynı kural: sadece Türkçe harfler ve boşluk.
-// Uygulamadaki kısıtlama tek başına yetmez, çünkü biri uygulamayı atlayıp
-// sunucuya doğrudan istek atabilir. Asıl kontrol burada yapılmalı.
-const SAFE_TEXT = /^[a-zA-ZğüşıöçĞÜŞİÖÇâîûÂÎÛ ]+$/;
-const ALLOWED_GENDERS = ["kız", "erkek"];
-
-function cleanText(value, field, { required = true, maxLen = 40 } = {}) {
-  if (value === undefined || value === null || value === "") {
-    if (required) throw new HttpsError("invalid-argument", `Eksik alan: ${field}`);
-    return "";
-  }
-  if (typeof value !== "string") {
-    throw new HttpsError("invalid-argument", `Geçersiz alan: ${field}`);
-  }
-  const text = value.replace(/\s+/g, " ").trim().normalize("NFC");
-  if (text.length === 0 && required) {
-    throw new HttpsError("invalid-argument", `Eksik alan: ${field}`);
-  }
-  if (text.length > maxLen || (text.length > 0 && !SAFE_TEXT.test(text))) {
-    throw new HttpsError("invalid-argument", `Geçersiz alan: ${field}`);
-  }
-  return text;
-}
-
-function validateStoryInput(data) {
-  if (!data || typeof data !== "object") {
-    throw new HttpsError("invalid-argument", "Geçersiz istek.");
-  }
-  const childAge = Number(data.childAge);
-  if (!Number.isInteger(childAge) || childAge < 1 || childAge > 14) {
-    throw new HttpsError("invalid-argument", "Geçersiz alan: childAge");
-  }
-  const childGender = String(data.childGender ?? "").toLowerCase();
-  if (!ALLOWED_GENDERS.includes(childGender)) {
-    throw new HttpsError("invalid-argument", "Geçersiz alan: childGender");
-  }
-  return {
-    childName: cleanText(data.childName, "childName", { maxLen: 30 }),
-    childAge,
-    childGender,
-    tema: cleanText(data.tema, "tema"),
-    mekan: cleanText(data.mekan, "mekan"),
-    gorev: cleanText(data.gorev, "gorev"),
-    ders: cleanText(data.ders, "ders"),
-    ton: cleanText(data.ton, "ton"),
-    mevsim: cleanText(data.mevsim, "mevsim", { required: false }) || "Güneşli",
-    dostKarakter: cleanText(data.dostKarakter, "dostKarakter", { required: false }) || "Sevimli bir tilki",
-    skipImages: data.skipImages === true,
-  };
-}
+// ─── ZAMAN AŞIMLARI ───
+// Bir istek ne olursa olsun bu süreden uzun sürmez. Süre dolunca tüm dış
+// çağrılar iptal edilir, kota geri verilir ve kullanıcıya hata döner.
+// Google fonksiyonu 300 sn'de sert biçimde öldürür; o durumda kota iadesi
+// çalışamazdı. Bu yüzden kendi sınırımızı 30 sn önce koyuyoruz.
+const REQUEST_DEADLINE_MS = (FUNCTION_TIMEOUT_SECONDS - 30) * 1000;
+const CLAUDE_TIMEOUT_MS = 100_000;
+const FAL_TIMEOUT_MS = 60_000;
 
 /** Giriş yapmamış (Firebase Auth kimliği olmayan) istekleri reddeder. */
 function requireUser(request) {
@@ -92,13 +60,17 @@ function requireUser(request) {
   return request.auth.uid;
 }
 
+function expireAtTimestamp() {
+  return Timestamp.fromMillis(Date.now() + USAGE_TTL_DAYS * 24 * 60 * 60 * 1000);
+}
+
 /**
  * Kullanıcının bugünkü masal hakkından 1 tane düşer. Hak kalmadıysa hata
  * fırlatır. Üretim başarısız olursa hakkı geri vermek için bir fonksiyon döner.
  * Transaction kullanıyoruz ki aynı anda gelen iki istek sayacı bozmasın.
  */
 async function reserveQuota(uid) {
-  const day = new Date().toISOString().slice(0, 10); // UTC tarih, ör: 2026-10-18
+  const day = dayKey();
   const globalRef = db.doc(`usage/${day}`);
   const userRef = db.doc(`usage/${day}/users/${uid}`);
 
@@ -118,11 +90,15 @@ async function reserveQuota(uid) {
       throw new HttpsError("resource-exhausted", "Masal ustamız bugün çok yoruldu, lütfen yarın tekrar dene.");
     }
 
-    tx.set(userRef, { count: userCount + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    tx.set(globalRef, { count: globalCount + 1 }, { merge: true });
+    const expireAt = expireAtTimestamp();
+    tx.set(userRef, { count: userCount + 1, updatedAt: FieldValue.serverTimestamp(), expireAt }, { merge: true });
+    tx.set(globalRef, { count: globalCount + 1, expireAt }, { merge: true });
   });
 
+  let refunded = false;
   return async function refund() {
+    if (refunded) return; // Aynı hak iki kez iade edilmesin.
+    refunded = true;
     try {
       await Promise.all([
         userRef.set({ count: FieldValue.increment(-1) }, { merge: true }),
@@ -132,6 +108,19 @@ async function reserveQuota(uid) {
       logger.error("Kota iadesi başarısız", e);
     }
   };
+}
+
+/** Rapor spam'ini önlemek için günlük rapor hakkından 1 düşer. */
+async function reserveReportQuota(uid) {
+  const ref = db.doc(`usage/${dayKey()}/reportUsers/${uid}`);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const count = snap.exists ? snap.get("count") || 0 : 0;
+    if (count >= DAILY_REPORT_LIMIT_PER_USER) {
+      throw new HttpsError("resource-exhausted", "Bugün çok fazla bildirim gönderdin. Yarın tekrar deneyebilirsin.");
+    }
+    tx.set(ref, { count: count + 1, expireAt: expireAtTimestamp() }, { merge: true });
+  });
 }
 
 // ─── CLAUDE ───
@@ -209,26 +198,35 @@ const STORY_SCHEMA = {
   additionalProperties: false,
 };
 
-async function callClaude(input, apiKey) {
-  const client = new Anthropic({ apiKey });
+async function callClaude(input, apiKey, signal) {
+  // SDK'nın varsayılanı 10 dk zaman aşımı ve 2 yeniden deneme: bu, fonksiyonun
+  // 300 sn'lik sınırını aşıp kota iadesini engellerdi. Kısa tutuyoruz.
+  const client = new Anthropic({ apiKey, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 });
 
   let response;
   try {
-    response = await client.beta.messages.create({
-      model: CLAUDE_MODEL,
-      max_tokens: 16000,
-      // Güvenlik filtresi isteği reddederse Anthropic aynı isteği otomatik
-      // olarak uygun bir yedek modelle tekrar dener.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: {
-        effort: "medium",
-        format: { type: "json_schema", schema: STORY_SCHEMA },
+    response = await client.beta.messages.create(
+      {
+        model: CLAUDE_MODEL,
+        max_tokens: 16000,
+        // Güvenlik filtresi isteği reddederse Anthropic aynı isteği otomatik
+        // olarak uygun bir yedek modelle tekrar dener.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: {
+          effort: "medium",
+          format: { type: "json_schema", schema: STORY_SCHEMA },
+        },
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: buildUserPrompt(input) }],
       },
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildUserPrompt(input) }],
-    });
+      { signal }
+    );
   } catch (error) {
+    if (signal?.aborted) {
+      logger.error("Claude çağrısı süre sınırında iptal edildi");
+      throw new HttpsError("deadline-exceeded", "Masal çok uzun sürdü. Lütfen tekrar dene.");
+    }
     if (error instanceof Anthropic.APIError) {
       logger.error("Claude API hatası", { status: error.status, message: error.message });
     } else {
@@ -279,37 +277,24 @@ const STYLE_SUFFIX =
   "Flat vector illustration, children's storybook style, soft rounded " +
   "shapes, thick clean outlines, warm inviting color palette, no text, no watermark.";
 
-/**
- * fal.ai ara sıra "downstream_service_unavailable" gibi geçici hatalar
- * dönebiliyor. Bu durumda kısa bir bekleme sonrası bir kez daha deniyoruz.
- */
-async function fetchFalWithRetry(url, options, { retries = 1, delayMs = 2000 } = {}) {
-  let lastErrText = "";
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const res = await fetch(url, options);
-    if (res.ok) return res;
-
-    lastErrText = await res.text();
-    if (attempt < retries) {
-      logger.warn(
-        `fal.ai geçici hata, ${delayMs}ms sonra tekrar denenecek (deneme ${attempt + 1}/${retries + 1})`,
-        lastErrText
-      );
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-    }
-  }
-  throw new Error(lastErrText);
-}
-
-async function callFal(url, body, apiKey) {
+async function callFal(url, body, apiKey, signal) {
   let res;
   try {
-    res = await fetchFalWithRetry(url, {
-      method: "POST",
-      headers: { Authorization: `Key ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    // fal.ai ara sıra "downstream_service_unavailable" gibi geçici hatalar
+    // dönebiliyor; yeniden deneme kuralları retry.js içinde.
+    res = await fetchWithRetry(
+      url,
+      {
+        method: "POST",
+        headers: { Authorization: `Key ${apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      { signal, timeoutMs: FAL_TIMEOUT_MS }
+    );
   } catch (e) {
+    if (signal?.aborted) {
+      throw new HttpsError("deadline-exceeded", "Masal resimleri çok uzun sürdü. Lütfen tekrar dene.");
+    }
     logger.error("fal.ai hatası", { url, message: e.message });
     throw new HttpsError("unavailable", "Masal resimleri şu an çizilemedi. Lütfen biraz sonra tekrar dene.");
   }
@@ -327,11 +312,12 @@ async function callFal(url, body, apiKey) {
  * 1. sayfa için: karakterin "referans" görselini sıfırdan üretir.
  * Bu görsel, sonraki sayfalar için tutarlılık referansı olacak.
  */
-function generateReferenceImage(characterDescription, scenePrompt, apiKey) {
+function generateReferenceImage(characterDescription, scenePrompt, apiKey, signal) {
   return callFal(
     "https://fal.run/fal-ai/flux-pro/kontext/text-to-image",
     { prompt: `${characterDescription}. ${scenePrompt}. ${STYLE_SUFFIX}` },
-    apiKey
+    apiKey,
+    signal
   );
 }
 
@@ -339,7 +325,7 @@ function generateReferenceImage(characterDescription, scenePrompt, apiKey) {
  * 2, 3, 4. sayfalar için: referans görseldeki karakteri koruyarak
  * sadece sahneyi/pozu değiştirir (karakter tutarlılığı buradan geliyor).
  */
-function editSceneKeepingCharacter(referenceImageUrl, scenePrompt, apiKey) {
+function editSceneKeepingCharacter(referenceImageUrl, scenePrompt, apiKey, signal) {
   const editPrompt =
     `Keep the exact same character - same face, same colors, same outfit, ` +
     `same art style - as shown in the reference image. Only change the scene, ` +
@@ -347,7 +333,8 @@ function editSceneKeepingCharacter(referenceImageUrl, scenePrompt, apiKey) {
   return callFal(
     "https://fal.run/fal-ai/flux-pro/kontext",
     { prompt: editPrompt, image_url: referenceImageUrl },
-    apiKey
+    apiKey,
+    signal
   );
 }
 
@@ -368,9 +355,15 @@ exports.generateStory = onCall(
     const refund = await reserveQuota(uid);
     logger.info("Masal üretimi başladı", { uid, skipImages: input.skipImages });
 
+    // Tüm dış çağrılar (Claude, fal.ai) bu sinyali paylaşır. Süre dolunca ya
+    // da bir çağrı hata verince iptal edilir; böylece hâlâ süren çağrılar
+    // için ücret ödemeyiz ve kota iadesi her durumda çalışabilir.
+    const abort = new AbortController();
+    const deadline = setTimeout(() => abort.abort(new Error("deadline")), REQUEST_DEADLINE_MS);
+
     try {
       // 1. Claude'dan masal metnini al
-      const story = await callClaude(input, claudeApiKey.value());
+      const story = await callClaude(input, claudeApiKey.value(), abort.signal);
 
       // Görsel üretimi kapalıysa (fal.ai kredisi yokken) sadece metni döndür.
       if (input.skipImages) {
@@ -387,13 +380,14 @@ exports.generateStory = onCall(
       const referenceImageUrl = await generateReferenceImage(
         story.character_description,
         firstPage.scene_prompt,
-        fk
+        fk,
+        abort.signal
       );
 
       // 3. Diğer sayfaları paralel üret. Hepsi AYNI referansa bakıyor
       // (birbirine değil), bu da karakterin zamanla değişmesini engelliyor.
       const restImageUrls = await Promise.all(
-        restPages.map((page) => editSceneKeepingCharacter(referenceImageUrl, page.scene_prompt, fk))
+        restPages.map((page) => editSceneKeepingCharacter(referenceImageUrl, page.scene_prompt, fk, abort.signal))
       );
 
       logger.info("Masal üretimi tamamlandı", { uid });
@@ -404,14 +398,41 @@ exports.generateStory = onCall(
         ],
       };
     } catch (error) {
-      // Masal üretilemediyse kullanıcının hakkını geri ver.
+      // Hâlâ süren kardeş istekleri durdur, sonra kullanıcının hakkını geri ver.
+      abort.abort();
       await refund();
       if (error instanceof HttpsError) throw error;
       logger.error("Beklenmeyen hata", error);
       throw new HttpsError("internal", "Masal oluşturulurken bir sorun oldu. Lütfen tekrar dene.");
+    } finally {
+      clearTimeout(deadline);
     }
   }
 );
+
+/**
+ * Kullanıcının bugünkü kalan masal hakkını söyler. Uygulama, kullanıcı 7
+ * adımı doldurduktan sonra "hakkın bitmiş" demek yerine en başta kontrol eder.
+ * Hak DÜŞMEZ; sadece okur.
+ */
+exports.getQuota = onCall({ enforceAppCheck: true }, async (request) => {
+  const uid = requireUser(request);
+  const day = dayKey();
+  const [userSnap, globalSnap] = await Promise.all([
+    db.doc(`usage/${day}/users/${uid}`).get(),
+    db.doc(`usage/${day}`).get(),
+  ]);
+  const userUsed = userSnap.exists ? userSnap.get("count") || 0 : 0;
+  const globalUsed = globalSnap.exists ? globalSnap.get("count") || 0 : 0;
+
+  const userRemaining = Math.max(0, DAILY_STORY_LIMIT_PER_USER - userUsed);
+  const globalRemaining = Math.max(0, GLOBAL_DAILY_STORY_LIMIT - globalUsed);
+  return {
+    limit: DAILY_STORY_LIMIT_PER_USER,
+    remaining: Math.min(userRemaining, globalRemaining),
+    globalExhausted: globalRemaining === 0,
+  };
+});
 
 /**
  * Google Play, yapay zekâ içerik üreten uygulamalarda kullanıcının uygunsuz
@@ -423,10 +444,17 @@ exports.reportStory = onCall({ enforceAppCheck: true }, async (request) => {
   const data = request.data || {};
 
   const asString = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
-  const pages = Array.isArray(data.pages) ? data.pages.slice(0, 4).map((p) => asString(p, 3000)) : [];
+  const pages = Array.isArray(data.pages)
+    ? data.pages
+        .slice(0, 4)
+        .map((p) => asString(p, 3000))
+        .filter((p) => p.length > 0)
+    : [];
   if (pages.length === 0) {
     throw new HttpsError("invalid-argument", "Bildirilecek masal bulunamadı.");
   }
+
+  await reserveReportQuota(uid);
 
   await db.collection("reports").add({
     uid,

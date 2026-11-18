@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/flutter_story_service.dart';
@@ -8,7 +12,7 @@ import '../../services/flutter_story_service.dart';
 class SavedStoryPage {
   final int page;
   final String text;
-  final String imagePath; // cihazdaki yerel dosya yolu
+  final String imagePath; // cihazdaki yerel dosya adı (resim yoksa boş)
 
   SavedStoryPage({required this.page, required this.text, required this.imagePath});
 
@@ -64,16 +68,121 @@ class SavedStory {
 
 /// Kütüphanedeki masalların cihaz üzerinde kalıcı saklanması.
 /// (Uygulama silinip yeniden yüklenirse bu liste de sıfırlanır.)
+///
+/// Masallar uygulamanın belgeler klasöründeki tek bir JSON dosyasında durur.
+/// Eskiden hepsi SharedPreferences içinde tek bir listeydi: her kayıtta tüm
+/// liste yeniden yazılıyor ve Android bunu uygulama açılırken topluca
+/// yüklüyordu; masal sayısı arttıkça yavaşlardı.
+///
+/// - Yazma işlemleri sıraya sokulur (iki işlem birbirinin verisini ezmez).
+/// - Dosya önce geçici dosyaya yazılıp yerine taşınır (yarıda kesilirse bozulmaz).
+/// - Okunamayan tek bir kayıt diğer masalları gizlemez.
+/// - Eski SharedPreferences verisi ilk açılışta kayıpsız taşınır.
 class SavedStoriesStore {
-  static const _key = 'saved_stories';
+  static const _legacyKey = 'saved_stories';
+  static const _fileName = 'saved_stories.json';
 
-  static Future<List<SavedStory>> loadAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_key) ?? [];
-    return raw
-        .map((item) => SavedStory.fromJson(jsonDecode(item) as Map<String, dynamic>))
-        .toList();
+  static Directory? _directoryOverride;
+  static Future<void> _lock = Future.value();
+
+  /// Testlerde gerçek belgeler klasörü yerine geçici klasör kullanmak için.
+  /// Kuyruğu da sıfırlar: önceki bir testten yarım kalmış bir işlem, sonraki
+  /// testin kilidini sonsuza dek tutmasın.
+  @visibleForTesting
+  static void useDirectory(Directory? directory) {
+    _directoryOverride = directory;
+    _lock = Future.value();
   }
+
+  static Future<File> _file() async {
+    final dir = _directoryOverride ?? await getApplicationDocumentsDirectory();
+    return File('${dir.path}/$_fileName');
+  }
+
+  /// İşlemleri tek tek, sırayla çalıştırır (okuma-değiştirme-yazma yarışını önler).
+  static Future<T> _synchronized<T>(Future<T> Function() action) {
+    final result = Completer<T>();
+    final previous = _lock;
+    _lock = result.future.then<void>((_) {}, onError: (_) {});
+    previous.then((_) async {
+      try {
+        result.complete(await action());
+      } catch (e, s) {
+        result.completeError(e, s);
+      }
+    });
+    return result.future;
+  }
+
+  /// Dosyadaki ham kayıtları döner. Dosya yoksa eski depodan taşır.
+  /// Dosya tamamen bozuksa yedeğini alıp [FormatException] fırlatır.
+  static Future<List<Map<String, dynamic>>> _readRaw() async {
+    final file = await _file();
+    if (!await file.exists()) return _migrateLegacy(file);
+
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! List) throw const FormatException('Kayıt dosyası liste değil');
+      return decoded.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    } on FormatException {
+      try {
+        await file.copy('${file.path}.bozuk'); // Silmeden önce yedeğini sakla.
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  static Future<void> _writeRaw(List<Map<String, dynamic>> entries) async {
+    final file = await _file();
+    await file.parent.create(recursive: true);
+    final temp = File('${file.path}.tmp');
+    await temp.writeAsString(jsonEncode(entries), flush: true);
+    await temp.rename(file.path);
+  }
+
+  /// Eski SharedPreferences listesini dosyaya taşır. Eski anahtar ANCAK yeni
+  /// dosya başarıyla yazıldıktan sonra silinir.
+  static Future<List<Map<String, dynamic>>> _migrateLegacy(File file) async {
+    final prefs = await SharedPreferences.getInstance();
+    final legacy = prefs.getStringList(_legacyKey);
+    if (legacy == null) return [];
+
+    final entries = <Map<String, dynamic>>[];
+    for (final item in legacy) {
+      try {
+        final decoded = jsonDecode(item);
+        if (decoded is Map) entries.add(Map<String, dynamic>.from(decoded));
+      } catch (e) {
+        debugPrint('Eski bozuk masal kaydı atlandı: $e');
+      }
+    }
+    await _writeRaw(entries);
+    await prefs.remove(_legacyKey);
+    return entries;
+  }
+
+  /// Bozuk dosya durumunda boş liste sayar (uygulama yine çalışır).
+  static Future<List<Map<String, dynamic>>> _readRawOrEmpty() async {
+    try {
+      return await _readRaw();
+    } on FormatException {
+      return [];
+    }
+  }
+
+  static SavedStory? _tryParse(Map<String, dynamic> raw) {
+    try {
+      return SavedStory.fromJson(raw);
+    } catch (e) {
+      debugPrint('Okunamayan masal kaydı atlandı: $e');
+      return null;
+    }
+  }
+
+  static Future<List<SavedStory>> loadAll() => _synchronized(() async {
+        final raw = await _readRawOrEmpty();
+        return raw.map(_tryParse).whereType<SavedStory>().toList();
+      });
 
   /// Sadece belirli bir çocuğa ait masalları getirir (en yeni en üstte).
   static Future<List<SavedStory>> loadForChild(String childId) async {
@@ -83,12 +192,11 @@ class SavedStoriesStore {
     return mine;
   }
 
-  static Future<void> save(SavedStory story) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_key) ?? [];
-    raw.add(jsonEncode(story.toJson()));
-    await prefs.setStringList(_key, raw);
-  }
+  static Future<void> save(SavedStory story) => _synchronized(() async {
+        final raw = await _readRawOrEmpty();
+        raw.add(story.toJson());
+        await _writeRaw(raw);
+      });
 
   /// Masalı ve cihazdaki resim dosyalarını siler.
   static Future<void> delete(String id) => _deleteWhere((s) => s.id == id);
@@ -98,11 +206,65 @@ class SavedStoriesStore {
   static Future<void> deleteForChild(String childId) => _deleteWhere((s) => s.childId == childId);
 
   static Future<void> _deleteWhere(bool Function(SavedStory) test) async {
-    final prefs = await SharedPreferences.getInstance();
-    final all = await loadAll();
-    final removed = all.where(test).toList();
-    all.removeWhere(test);
-    await prefs.setStringList(_key, all.map((s) => jsonEncode(s.toJson())).toList());
+    final removed = await _synchronized(() async {
+      final raw = await _readRawOrEmpty();
+      final kept = <Map<String, dynamic>>[];
+      final removed = <SavedStory>[];
+      for (final entry in raw) {
+        final story = _tryParse(entry);
+        // Okunamayan kayıtlara dokunma: silinecekler arasında olmadığını
+        // bilemeyiz, veriyi kaybetmeyelim.
+        if (story != null && test(story)) {
+          removed.add(story);
+        } else {
+          kept.add(entry);
+        }
+      }
+      if (removed.isNotEmpty) await _writeRaw(kept);
+      return removed;
+    });
     await StoryImages.deleteAll(removed.expand((s) => s.pages.map((p) => p.imagePath)));
+  }
+
+  /// Hiçbir masala bağlı olmayan resim dosyalarını siler (ör. üretilip de
+  /// kaydedilmeyen masalların resimleri). Uygulama açılışında çağrılır.
+  ///
+  /// Güvenlik önlemleri: kayıt dosyası okunamıyorsa HİÇBİR ŞEY silmez;
+  /// okunamayan kayıtların resimlerini de korur (ham veriden tarar); yakın
+  /// zamanda oluşturulmuş dosyalara ([minAge]) dokunmaz. Silinen dosya sayısını döner.
+  static Future<int> cleanupOrphanImages({Duration minAge = const Duration(days: 1)}) async {
+    try {
+      final raw = await _synchronized(_readRaw); // Bozuksa burada fırlatır → iptal.
+
+      final referenced = <String>{};
+      for (final entry in raw) {
+        final pages = entry['pages'];
+        if (pages is! List) continue;
+        for (final page in pages) {
+          if (page is Map && page['imagePath'] is String) {
+            final name = (page['imagePath'] as String).split(RegExp(r'[/\\]')).last;
+            if (name.isNotEmpty) referenced.add(name);
+          }
+        }
+      }
+
+      final cutoff = DateTime.now().subtract(minAge);
+      var deleted = 0;
+      for (final file in await StoryImages.listFiles()) {
+        final name = file.uri.pathSegments.last;
+        if (referenced.contains(name)) continue;
+        try {
+          if (file.lastModifiedSync().isAfter(cutoff)) continue;
+          await file.delete();
+          deleted++;
+        } catch (_) {
+          // Silinemeyen dosya yüzünden temizliği bırakmayalım.
+        }
+      }
+      return deleted;
+    } catch (e) {
+      debugPrint('Yetim resim temizliği atlandı: $e');
+      return 0;
+    }
   }
 }

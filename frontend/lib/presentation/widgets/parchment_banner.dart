@@ -30,7 +30,7 @@ class ParchmentBanner extends StatelessWidget {
                 'assets/images/arkaplan_tema.webp',
                 width: w * 0.75,
                 fit: BoxFit.contain,
-                color: Colors.black.withOpacity(0.4), // Yarı saydam siyah renk
+                color: Colors.black.withValues(alpha: 0.4), // Yarı saydam siyah renk
               ),
             ),
           ),

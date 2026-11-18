@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:gif/gif.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/routes.dart';
 import '../screens/loading_animation_screen.dart';
-import '../screens/profile_screen.dart';
 import 'global_state.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -21,7 +21,13 @@ class _SplashScreenState extends State<SplashScreen>
   int yas = 5;
   String seciliCinsiyet = 'Erkek';
   final TextEditingController _isimController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+
+  /// "Kahraman Ekle"ye art arda basılınca aynı çocuk iki kez eklenmesin.
+  bool _submitting = false;
+
+  /// Başka bir çocuk ekleniyorsa (yani Profil ekranından gelindiyse) vazgeçip
+  /// geri dönülebilmeli. İlk kurulumda geri dönülecek bir yer yok.
+  bool get _canCancel => GlobalState.profiles.isNotEmpty && Navigator.canPop(context);
 
   @override
   void initState() {
@@ -51,12 +57,31 @@ class _SplashScreenState extends State<SplashScreen>
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _gifController.dispose();
     _isimController.dispose();
+    _releaseGifMemory();
     super.dispose();
   }
 
+  /// `gif` paketi animasyonun TÜM karelerini çözüp uygulama kapanana kadar
+  /// önbellekte tutar (waving_bear: 100 kare, tahminen ~140 MB). Bu ekrandan
+  /// çıkınca bellekten bırakıyoruz. (Alt widget'lar bu noktada zaten
+  /// kaldırılmış olduğu için kareler artık çizilmiyor.)
+  void _releaseGifMemory() {
+    try {
+      for (final info in Gif.cache.caches.values) {
+        for (final frame in info.frames) {
+          frame.dispose();
+        }
+      }
+      Gif.cache.clear();
+    } catch (_) {
+      // Bellek temizliği başarısız olursa uygulamayı etkilemesin.
+    }
+  }
+
   Future<void> _submit() async {
+    if (_submitting) return;
     final name = _isimController.text.trim();
-    if (name.isEmpty || !_formKey.currentState!.validate()) {
+    if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
           'Lütfen tüm bilgileri doldurun',
@@ -79,47 +104,55 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
 
-    // Çocuğu GlobalState'e ekle
-      GlobalState.profiles.add(ChildProfile(
-        id: '${DateTime.now().millisecondsSinceEpoch}_${_isimController.text.trim()}',
-        name: _isimController.text.trim(),
-        age: yas,
-        gender: seciliCinsiyet.toLowerCase(),
-      ));
-      GlobalState.activeProfileIndex = GlobalState.profiles.length - 1;
+    _submitting = true;
+    final cameFromProfile = _canCancel; // Başka bir çocuk ekleniyor mu?
 
+    // Çocuğu GlobalState'e ekle
+    final profile = ChildProfile(
+      id: '${DateTime.now().millisecondsSinceEpoch}_$name',
+      name: name,
+      age: yas,
+      gender: seciliCinsiyet.toLowerCase(),
+    );
+    final previousIndex = GlobalState.activeProfileIndex;
+    GlobalState.profiles.add(profile);
+    GlobalState.activeProfileIndex = GlobalState.profiles.length - 1;
+
+    try {
       // Cihaza kalıcı olarak kaydet: uygulama kapanıp açılsa da,
       // hatta telefon yeniden başlatılsa da bu profil burada duracak.
       // Sadece uygulama silinip yeniden yüklenirse sıfırlanır.
       await GlobalState.saveProfiles();
-
-      if (!mounted) return;
-
-      // Eğer birden fazla çocuk varsa (yani "Çocuk Ekle"den geldiyse) direkt Profil'e dön
-      if (GlobalState.profiles.length > 1) {
-        Navigator.of(context).pushAndRemoveUntil(
-          PageRouteBuilder(
-            pageBuilder: (context, a1, a2) => const ProfileScreen(),
-            transitionsBuilder: (context, anim, a2, child) =>
-                FadeTransition(opacity: anim, child: child),
-            transitionDuration: const Duration(milliseconds: 600),
-          ),
-          (route) => false,
+    } catch (e) {
+      // Kayıt başarısız olursa yarım kalan profili (nesne kimliğiyle: aynı
+      // adlı başka bir çocuğa dokunmadan) listeden çıkar, tekrar denemeye izin ver.
+      GlobalState.profiles.remove(profile);
+      GlobalState.activeProfileIndex = previousIndex;
+      _submitting = false;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kahraman kaydedilemedi. Lütfen tekrar dene.')),
         );
-      } else {
-        // İlk defa giriyorsa Loading ekranına (Ana menüye) git
-        Navigator.of(context).push(PageRouteBuilder(
-          pageBuilder: (context, a1, a2) => LoadingAnimationScreen(
-            name: _isimController.text.trim(),
-            age: yas,
-            gender: seciliCinsiyet.toLowerCase(),
-          ),
-          transitionsBuilder: (context, anim, a2, child) =>
-              FadeTransition(opacity: anim, child: child),
-          transitionDuration: const Duration(milliseconds: 600),
-        ));
       }
+      return;
     }
+
+    if (!mounted) return;
+
+    if (cameFromProfile) {
+      // "Kahraman Ekle"den gelindiyse Profil ekranına geri dön. (pop ile
+      // dönüyoruz; yığındaki diğer sayfaları silmek ana menüyü de kaldırıp
+      // Android geri tuşunun uygulamadan çıkmasına yol açıyordu.)
+      Navigator.of(context).pop();
+    } else {
+      // İlk kurulum: kayıt formunu yığından KALDIR. (Eskiden menü formun
+      // üstüne açılıyordu; geri tuşu forma dönüp ikinci bir çocuk eklettiriyordu.)
+      Navigator.of(context).pushAndRemoveUntil(
+        AppRoutes.fade(const LoadingAnimationScreen()),
+        (route) => false,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +162,9 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       resizeToAvoidBottomInset: true,
       // 1. Tam ekran yumuşak sarı degrade arka plan (Loading ekranı ile aynı)
-      body: Container(
+      body: Stack(
+        children: [
+      Container(
         height: size.height,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -222,9 +257,7 @@ class _SplashScreenState extends State<SplashScreen>
                           colorFilter: ColorFilter.mode(Color(0x3DFFD98A), BlendMode.srcATop),
                         ),
                       ),
-                      child: Form(
-                        key: _formKey,
-                        child: Padding(
+                      child: Padding(
                           padding: const EdgeInsets.fromLTRB(26, 30, 26, 12), // Taşmayı önlemek için paddingler kısıldı
                           // Küçük ekranlarda ve klavye açıkken form taşmasın, kaydırılabilsin.
                           child: SingleChildScrollView(
@@ -270,6 +303,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   children: [
                                     Expanded(
                                       child: BouncingButton(
+                                        semanticLabel: 'Yaşı azalt',
                                         onTap: () => setState(() { if (yas > 1) yas--; }),
                                         child: const Padding(
                                           padding: EdgeInsets.all(8.0),
@@ -277,7 +311,7 @@ class _SplashScreenState extends State<SplashScreen>
                                         ),
                                       ),
                                     ),
-                                    Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
+                                    Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withValues(alpha: 0.45)), // Dikey ince çizgi
                                     Expanded(
                                       flex: 2,
                                       child: Center(
@@ -287,9 +321,10 @@ class _SplashScreenState extends State<SplashScreen>
                                         ),
                                       ),
                                     ),
-                                    Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withOpacity(0.45)), // Dikey ince çizgi
+                                    Container(width: 1, height: 24, color: const Color(0xFFD9B45C).withValues(alpha: 0.45)), // Dikey ince çizgi
                                     Expanded(
                                       child: BouncingButton(
+                                        semanticLabel: 'Yaşı artır',
                                         // Backend 1-14 yaş arasını kabul ediyor; uygulama çocuklar için 12'de sınırlıyor.
                                         onTap: () => setState(() { if (yas < 12) yas++; }),
                                         child: const Padding(
@@ -396,12 +431,25 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
           ),
         ),
+      ),
+          // Başka bir çocuk ekleniyorsa vazgeçip Profil ekranına dönebilmek için.
+          // (İlk kurulumda geri dönülecek bir yer olmadığı için görünmez.)
+          if (_canCancel)
+            Positioned(
+              top: topPadding + 4,
+              left: 4,
+              child: IconButton(
+                tooltip: 'Vazgeç',
+                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -460,7 +508,7 @@ class _SplashScreenState extends State<SplashScreen>
           color: isSelected ? const Color(0xFFFFF0CC) : const Color(0xFFFBF3DF),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? const Color(0xFFDFA324) : const Color(0xFFD9B45C).withOpacity(0.40),
+            color: isSelected ? const Color(0xFFDFA324) : const Color(0xFFD9B45C).withValues(alpha: 0.40),
             width: isSelected ? 2.5 : 1.5,
           ),
           boxShadow: const [

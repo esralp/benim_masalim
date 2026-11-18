@@ -1,12 +1,19 @@
 # Masal Uygulaması — Backend Kurulumu
 
-Backend iki Cloud Function'dan oluşur:
+Backend üç Cloud Function'dan oluşur:
 
 - `generateStory`: Claude ile masal metnini, fal.ai ile resimleri üretir.
-- `reportStory`: Kullanıcının bildirdiği uygunsuz masalları Firestore'a kaydeder.
+- `getQuota`: Kullanıcının bugünkü kalan masal hakkını söyler (hak DÜŞMEZ).
+  Uygulama bunu masal sihirbazının en başında çağırır; hakkı bitmiş kullanıcı
+  7 adımı doldurmadan haberdar olur.
+- `reportStory`: Kullanıcının bildirdiği uygunsuz masalları Firestore'a kaydeder
+  (kullanıcı başına günde en fazla 10 bildirim).
 
-İkisi de sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
+Hepsi sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
 (yani Play Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder.
+
+> **Yeni fonksiyon:** `getQuota` deploy edilene kadar uygulama kota ön kontrolünü
+> sessizce atlar (masal üretimi yine çalışır). Deploy edince otomatik devreye girer.
 
 ## Ön koşullar
 - Node.js 22
@@ -38,10 +45,36 @@ firebase functions:secrets:set CLAUDE_API_KEY
 firebase functions:secrets:set FAL_API_KEY
 ```
 
+### Kota atlatmaya karşı Console ayarları (önemli)
+Günlük hak kullanıcı kimliğine (anonim `uid`) bağlı. Uygulamayı silip yeniden
+kuran biri yeni bir `uid` ve yeni hak alır. Bunu kodla tamamen engellemek mümkün
+değil; asıl koruma aşağıdaki ayarlar. Hangisinin açık olduğunu kontrol et:
+
+1. **App Check → Authentication → Enforce.** Böylece gerçek uygulamamız dışında
+   biri REST ile sınırsız anonim hesap açamaz. (Uygulamayı Play Store sürümüyle
+   test ettikten sonra aç; debug cihazların debug jetonu eklenmiş olmalı.)
+2. **Google Cloud Console → APIs & Services → Credentials → Android API anahtarı →
+   Application restrictions: Android apps.** Paket adı (`com.benimmasalim.benim_masalim`)
+   ve imza SHA-1 parmak izini ekle. Anahtar repoda görünür (normal), ama
+   kısıtlanmazsa başkası kendi uygulamasında kullanabilir.
+3. `GLOBAL_DAILY_STORY_LIMIT` zaten günlük faturanın üst sınırını belirler
+   (aşağıdaki tabloya bak). Bu limit dolarsa herkes o gün masal üretemez; bu
+   bilinçli bir "acil fren" tercihi.
+
+### Eski kota kayıtlarını otomatik silmek (isteğe bağlı)
+Kota belgelerine `expireAt` alanı yazılır. Firestore'un TTL ilkesini bir kere
+açarsan 8 günden eski kayıtlar kendiliğinden silinir:
+```
+gcloud firestore fields ttls update expireAt --collection-group=usage --enable-ttl --project=masal-app-35811
+gcloud firestore fields ttls update expireAt --collection-group=users --enable-ttl --project=masal-app-35811
+gcloud firestore fields ttls update expireAt --collection-group=reportUsers --enable-ttl --project=masal-app-35811
+```
+
 ## 3. Deploy
 ```
 cd functions
 npm install
+npm test          # birim testleri (doğrulama, filtre, yeniden deneme)
 cd ..
 firebase deploy --only functions,firestore:rules
 ```
@@ -50,8 +83,9 @@ firebase deploy --only functions,firestore:rules
 ```
 node test_backend.js
 ```
-Çıktıda **✅ GÜVENLİ** yazmalı. Script uygulamasız, kimliksiz bir istek atar; bunun
-reddedilmesi gerekir.
+Çıktıda **✅ GÜVENLİ** yazmalı (çıkış kodu 0). Script uygulamasız, kimliksiz bir istek
+atar; bunun reddedilmesi gerekir. **⚠️ BELİRSİZ** (çıkış kodu 2) yazarsa fonksiyon
+deploy edilmemiş ya da bozuk olabilir; bu "güvenli" anlamına gelmez.
 
 ## 5. Harcama sınırları (mutlaka yap)
 - **Google Cloud:** Billing → Budgets & alerts → aylık bütçe (ör. 20 $), %50/%90/%100'de e-posta.
@@ -63,8 +97,30 @@ reddedilmesi gerekir.
 |---|---|---|
 | `DAILY_STORY_LIMIT_PER_USER` | 5 | Bir cihazın günlük masal hakkı |
 | `GLOBAL_DAILY_STORY_LIMIT` | 300 | Tüm uygulamanın günlük üst sınırı (acil fren) |
+| `DAILY_REPORT_LIMIT_PER_USER` | 10 | Bir cihazın günlük bildirim hakkı |
 | `maxInstances` | 10 | Aynı anda çalışabilecek sunucu sayısı |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Masal metnini yazan model |
+| `REQUEST_DEADLINE_MS` | 270 sn | Bir masal isteği en çok bu kadar sürer; dolunca dış çağrılar iptal edilir ve hak iade edilir |
+| `CLAUDE_TIMEOUT_MS` / `FAL_TIMEOUT_MS` | 100 sn / 60 sn | Tek bir Claude / fal.ai denemesinin süre sınırı |
+
+Günlük kota "günü" **Türkiye saatine** göre (gece yarısı sıfırlanır).
+
+## Zaman aşımı ve hak iadesi nasıl çalışır?
+Masal üretilemezse (Claude/fal.ai hatası, süre dolması) kullanıcının günlük hakkı
+geri verilir. Google fonksiyonu 300 sn'de sert biçimde öldürdüğü için iade o anda
+çalışamaz; bu yüzden kendi sınırımız (270 sn) daha kısa. Süre dolunca ya da bir
+görsel isteği hata verince diğer görsel istekleri de iptal edilir, böylece iade
+edilmiş bir masal için fal.ai'ye boşuna ücret ödenmez. fal.ai çağrıları yalnızca
+geçici hatalarda (ağ, 408, 429, 5xx) bir kez tekrar denenir; 401/402/422 gibi
+kalıcı hatalarda denenmez.
+
+## Çocuğa uygun olmayan girdiler
+"Kendi ... Yarat" kutuları serbest metin alır. `functions/validation.js` içinde
+talimat benzeri ifadeler ve açıkça uygunsuz sözcükler (tam eşleşmeyle) reddedilir.
+Liste bilerek kısa: "kan", "savaş", "silah" gibi masallarda meşru geçebilen
+sözcükleri system prompt yönetir. Listeyi büyütmek istersen `BLOCKED_WORDS` ve
+`BLOCKED_PHRASES`'ı düzenle ve `npm test` ile "meşru sözcükler engellenmiyor"
+testinin geçtiğinden emin ol.
 
 ## Görselleri açmak
 fal.ai'ye kredi yükledikten sonra `frontend/lib/services/flutter_story_service.dart`

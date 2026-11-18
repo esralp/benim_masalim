@@ -34,32 +34,46 @@ class _MagicTrailOverlayState extends State<MagicTrailOverlay>
   @override
   void initState() {
     super.initState();
+    // Zamanlayıcı sürekli çalışmaz: sadece ekranda parçacık varken döner.
+    // (Eskiden ekran açık kaldığı sürece boşta bile her karede uyanıyordu.)
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
     )..addListener(() {
         _updateParticles();
       });
-    _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant MagicTrailOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _stopIfIdle();
+  }
+
+  /// Sürükleme bitti ve ekranda parçacık kalmadıysa zamanlayıcıyı durdur.
+  void _stopIfIdle() {
+    if (_particles.isEmpty && !widget.enabled && _controller.isAnimating) {
+      _controller.stop();
+    }
   }
 
   void _updateParticles() {
     final now = DateTime.now();
-    bool needsRepaint = false;
 
     // Yarı ömrünü doldurmuş veya çok eskimiş parçacıkları temizle
-    final int originalCount = _particles.length;
     _particles.removeWhere((p) {
       final age = now.difference(p.birthTime).inMilliseconds;
       return age > 1200; // 1200ms yaşar (daha uzun ömürlü)
     });
 
-    if (_particles.isNotEmpty || originalCount != _particles.length) {
-      setState(() {});
-    }
+    // Son parçacık da bittiyse bir kez daha çiz (ekran temizlensin), sonra dur.
+    setState(() {});
+    _stopIfIdle();
   }
 
   void _addParticle(Offset position) {
+    if (!_controller.isAnimating) _controller.repeat();
+
     // Sürükleme noktasının etrafına rastgele saçılma efekti
     final randomOffset = Offset(
       (_random.nextDouble() - 0.5) * 40,
@@ -133,7 +147,7 @@ class _MagicTrailPainter extends CustomPainter {
       final double opacity = age < 800 ? 1.0 : (1.0 - ((age - 800) / 400)).clamp(0.0, 1.0);
       
       final paint = Paint()
-        ..color = particle.color.withOpacity(opacity)
+        ..color = particle.color.withValues(alpha: opacity)
         ..style = PaintingStyle.fill;
         // Blur filtresi kaldırıldı, böylece "silik" görünmek yerine parlak yıldızlar gibi görünecek.
 

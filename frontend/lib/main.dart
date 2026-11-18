@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kReleaseMode, LicenseRegistry, LicenseEntryWithLineBreaks;
+import 'package:flutter/foundation.dart' show kReleaseMode, LicenseRegistry, LicenseEntryWithLineBreaks, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'firebase_options.dart';
 import 'presentation/screens/global_state.dart';
 import 'presentation/screens/loading_animation_screen.dart';
+import 'presentation/screens/saved_stories.dart';
 import 'presentation/screens/splash_screen.dart';
 import 'services/flutter_story_service.dart';
 import 'utils/sound_helper.dart';
@@ -28,6 +31,18 @@ void _registerFontLicenses() {
   });
 }
 
+/// Başlatma adımlarından biri hata verirse uygulama AÇILMAMAZLIK etmesin:
+/// hatayı kaydedip devam ederiz. Ör. Firebase ayarı eksik bir platformda
+/// kütüphane ve profil ekranları yine çalışır, sadece masal üretimi
+/// "bu cihazda kullanılamıyor" der.
+Future<void> _safely(String what, Future<void> Function() step) async {
+  try {
+    await step();
+  } catch (e, s) {
+    debugPrint('Başlatma adımı başarısız ($what): $e\n$s');
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -38,28 +53,36 @@ void main() async {
   // kapatıyoruz: ilk açılışta ve internetsiz ortamda da doğru font görünür.
   GoogleFonts.config.allowRuntimeFetching = false;
   _registerFontLicenses();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  // App Check: backend'e giden her isteğe "bu istek gerçek Benim Masalım
-  // uygulamasından geliyor" diyen bir jeton ekler. Release'te Google Play
-  // Integrity kullanılır; debug'da ise konsola yazılan debug jetonu
-  // (Firebase Console > App Check'e eklenmesi gerekir) kullanılır.
-  await FirebaseAppCheck.instance.activate(
-    androidProvider: kReleaseMode ? AndroidProvider.playIntegrity : AndroidProvider.debug,
-    appleProvider: kReleaseMode ? AppleProvider.appAttestWithDeviceCheckFallback : AppleProvider.debug,
-  );
+  // Firebase yalnızca yapılandırılmış platformlarda (şu an Android) başlar.
+  // iOS/macOS için `flutterfire configure` çalıştırılana kadar
+  // DefaultFirebaseOptions hata fırlatır; bunu yakalayıp uygulamayı yine açıyoruz.
+  await _safely('Firebase', () async {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  await SoundHelper.preloadSounds(); // Sesleri önceden yükle ki gecikme olmasın
-  await StoryImages.init(); // Masal resimlerinin klasörünü hazırla
+    // App Check: backend'e giden her isteğe "bu istek gerçek Benim Masalım
+    // uygulamasından geliyor" diyen bir jeton ekler. Release'te Google Play
+    // Integrity kullanılır; debug'da ise konsola yazılan debug jetonu
+    // (Firebase Console > App Check'e eklenmesi gerekir) kullanılır.
+    await FirebaseAppCheck.instance.activate(
+      androidProvider: kReleaseMode ? AndroidProvider.playIntegrity : AndroidProvider.debug,
+      appleProvider: kReleaseMode ? AppleProvider.appAttestWithDeviceCheckFallback : AppleProvider.debug,
+    );
+  });
+
+  await _safely('sesler', SoundHelper.preloadSounds); // Sesleri önceden yükle ki gecikme olmasın
+  await _safely('resim klasörü', StoryImages.init); // Masal resimlerinin klasörünü hazırla
 
   // Cihazda daha önce kaydedilmiş çocuk profili var mı diye bak.
   // Varsa splash/tanışma ekranı bir daha gösterilmeyecek (uygulama silinip
-  // yeniden yüklenmediği sürece).
-  await GlobalState.loadProfiles();
-  await GlobalState.loadAchievements();
+  // yeniden yüklenmediği sürece). Başarımlar da profillerin içinde yüklenir.
+  await _safely('profiller', GlobalState.loadProfiles);
 
   runApp(BenimMasalimApp(hasExistingProfile: GlobalState.profiles.isNotEmpty));
 
+  // Kaydedilmemiş masallardan kalan resimleri sessizce temizle (ilk karenin
+  // çizilmesini geciktirmemek için uygulama açıldıktan sonra).
+  unawaited(SavedStoriesStore.cleanupOrphanImages());
 }
 
 class BenimMasalimApp extends StatelessWidget {
@@ -79,13 +102,7 @@ class BenimMasalimApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: hasExistingProfile
-          ? LoadingAnimationScreen(
-              name: GlobalState.activeProfile.name,
-              age: GlobalState.activeProfile.age,
-              gender: GlobalState.activeProfile.gender,
-            )
-          : const SplashScreen(),
+      home: hasExistingProfile ? const LoadingAnimationScreen() : const SplashScreen(),
     );
   }
 }

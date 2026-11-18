@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- allowBackup=false: çocuk adı/yaşı ve masallar Google Drive'a yedeklenmesin
+         (çocuklara yönelik uygulamada gizlilik için). Telefon değiştirince veriler
+         yeni telefona taşınmaz; istenirse true yapılabilir. -->
     <application
+        android:allowBackup="false"
         android:label="Benim Masalım"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

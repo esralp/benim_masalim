@@ -1,10 +1,13 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/achievement_service.dart';
 import '../../services/flutter_story_service.dart';
 import '../widgets/bouncing_button.dart';
-import 'global_state.dart';
+import '../widgets/routes.dart';
+import '../widgets/story_cover.dart';
 import 'library_screen.dart';
 import 'loading_animation_screen.dart';
 import 'saved_stories.dart';
@@ -27,16 +30,15 @@ class StorySaveScreen extends StatefulWidget {
 class _StorySaveScreenState extends State<StorySaveScreen> {
   bool _saving = false;
 
-  void _goHome() {
-    final active = GlobalState.activeProfile;
+  /// Masalı KAYDETMEDEN ana sayfaya döner. Masal kaybolacağı için indirilen
+  /// resimleri de siler (yoksa diskte sahipsiz kalıyorlardı).
+  Future<void> _discardAndGoHome() async {
+    if (_saving) return;
+    setState(() => _saving = true); // Art arda basılmasın.
+    await StoryImages.deleteAll(widget.pages.map((p) => p['imagePath'] as String));
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (context) => LoadingAnimationScreen(
-          name: active.name,
-          age: active.age,
-          gender: active.gender,
-        ),
-      ),
+      AppRoutes.fade(const LoadingAnimationScreen()),
       (route) => false,
     );
   }
@@ -45,129 +47,71 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     if (_saving) return;
     setState(() => _saving = true);
 
+    final story = SavedStory(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      childId: widget.request.childId,
+      childName: widget.request.name,
+      title: widget.request.title,
+      pages: widget.pages
+          .map((p) => SavedStoryPage(
+                page: p['page'] as int,
+                text: p['text'] as String,
+                imagePath: p['imagePath'] as String,
+              ))
+          .toList(),
+      createdAt: DateTime.now(),
+    );
+
+    // 1) Masalı kaydet. Burası başarısız olursa kullanıcıya hata göster, tekrar denesin.
     try {
-      final story = SavedStory(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        childId: widget.request.childId,
-        childName: widget.request.name,
-        title: widget.request.title,
-        pages: widget.pages
-            .map((p) => SavedStoryPage(
-                  page: p['page'] as int,
-                  text: p['text'] as String,
-                  imagePath: p['imagePath'] as String,
-                ))
-            .toList(),
-        createdAt: DateTime.now(),
-      );
-
       await SavedStoriesStore.save(story);
-    
-    // Oturum (peş peşe) masal sayacını artır
-    GlobalState.sessionStoryCount++;
-
-    // Tema takibi
-    final themeName = widget.request.tema ?? 'Bilinmeyen';
-    if (!GlobalState.activeProfile.usedThemes.contains(themeName)) {
-      GlobalState.activeProfile.usedThemes.add(themeName);
-      await GlobalState.saveProfiles();
-    }
-
-    // Başarım kontrolleri
-    final isFirstStoryUnlocked = await GlobalState.unlockAchievement('first_story');
-    
-    bool isSerialWriterUnlocked = false;
-    if (GlobalState.sessionStoryCount >= 3) {
-      isSerialWriterUnlocked = await GlobalState.unlockAchievement('serial_writer');
-    }
-
-    bool isConceptMasterUnlocked = false;
-    if (GlobalState.activeProfile.usedThemes.length >= 5) {
-      isConceptMasterUnlocked = await GlobalState.unlockAchievement('concept_master');
-    }
-
-    bool isNightOwlUnlocked = false;
-    final nowHour = DateTime.now().hour;
-    if (nowHour >= 20 || nowHour < 6) { // Akşam 8'den sabah 6'ya kadar
-      isNightOwlUnlocked = await GlobalState.unlockAchievement('night_owl');
-    }
-
-    bool isSweetDreamsUnlocked = false;
-    if (widget.request.ton == 'Sakin') {
-      isSweetDreamsUnlocked = await GlobalState.unlockAchievement('sweet_dreams');
-    }
-
-    bool isDetailHunterUnlocked = false;
-    if (widget.request.usedCustomInput) {
-      isDetailHunterUnlocked = await GlobalState.unlockAchievement('detail_hunter');
-    }
-    
-    // YENİ BAŞARIMLAR İÇİN KONTROLLER
-    final childStories = await SavedStoriesStore.loadForChild(widget.request.childId);
-    final totalStoriesCount = childStories.length;
-    
-    bool isCollectorUnlocked = false;
-    if (totalStoriesCount >= 7) { // 7. masalda koleksiyonculuk başlıyor
-      isCollectorUnlocked = await GlobalState.unlockAchievement('collector');
-    }
-
-    bool isHeroGrowingUnlocked = false;
-    if (totalStoriesCount >= 5) {
-      isHeroGrowingUnlocked = await GlobalState.unlockAchievement('hero_growing');
-    }
-
-    bool isStoryTimeUnlocked = false;
-    final now = DateTime.now();
-    final storiesToday = childStories.where((s) => s.createdAt.year == now.year && s.createdAt.month == now.month && s.createdAt.day == now.day).length;
-    if (storiesToday >= 2) { // Aynı gün içinde 2 masal yaratıldı
-      isStoryTimeUnlocked = await GlobalState.unlockAchievement('story_time');
-    }
-
-    // Hangi başarımı göstereceğimizi seçiyoruz (aynı anda birden fazla olursa en son çıkanı önceliklendiriyoruz)
-    final achievementToShow = isStoryTimeUnlocked
-        ? 'story_time'
-        : (isHeroGrowingUnlocked
-            ? 'hero_growing'
-            : (isCollectorUnlocked
-                ? 'collector'
-                : (isDetailHunterUnlocked
-                    ? 'detail_hunter'
-                    : (isSweetDreamsUnlocked
-                        ? 'sweet_dreams'
-                        : (isNightOwlUnlocked
-                            ? 'night_owl'
-                            : (isConceptMasterUnlocked 
-                                ? 'concept_master' 
-                                : (isSerialWriterUnlocked ? 'serial_writer' : (isFirstStoryUnlocked ? 'first_story' : null))))))));
-
-      if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (context) => LibraryScreen(
-            showAchievementOverlay: achievementToShow != null,
-            achievementIdToShow: achievementToShow,
-          ),
-        ),
-        (route) => false,
-      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Kaydederken bir hata oluştu: $e')),
       );
+      return;
     }
+
+    // 2) Başarımlar. Masal ARTIK KAYITLI; başarım hesabında bir sorun çıkarsa
+    // kullanıcıya "kaydedilemedi" deyip aynı masalı ikinci kez kaydettirmeyelim.
+    var unlocked = <String>[];
+    try {
+      final childStories = await SavedStoriesStore.loadForChild(widget.request.childId);
+      unlocked = await AchievementService.awardForSavedStory(
+        request: widget.request,
+        childStories: childStories,
+      );
+    } catch (e) {
+      debugPrint('Başarım hesabı başarısız (masal kaydedildi): $e');
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => LibraryScreen(achievementIdsToShow: unlocked)),
+      (route) => false,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
-    // Resimsiz masalda (imagePath boş) kapak alanı sadece çerçeve olarak görünür.
+    final h = MediaQuery.of(context).size.height;
+    // Kapak, kısa ekranlarda küçülür (eskiden her ekranda ekran genişliğinin %70'iydi
+    // ve 320x568 gibi ekranlarda içerik taşıyordu).
+    final coverSide = math.min(w * 0.70, math.max(140.0, h * 0.30));
+    // Resimsiz masalda (imagePath boş) kapak alanında kitap simgeli yer tutucu görünür.
     final cover = widget.pages.isNotEmpty
         ? StoryImages.provider(widget.pages.first['imagePath'] as String)
         : null;
 
-    return Scaffold(
+    // Kayıt sürerken geri tuşu/kaydırma ile ekrandan çıkılamaz. Aksi halde masal
+    // kaydedilmiş olduğu hâlde kullanıcı okuma ekranına döner, "bitir"e basıp
+    // aynı masalı ikinci kez kaydedebilirdi.
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
       body: Stack(
         children: [
           // Arka Plan (Bulutlu arkaplan)
@@ -183,7 +127,8 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
             top: 40,
             left: 16,
             child: BouncingButton(
-              onTap: _saving ? () {} : _goHome,
+              semanticLabel: 'Kaydetmeden çık',
+              onTap: _saving ? () {} : _discardAndGoHome,
               child: const Padding(
                 padding: EdgeInsets.all(12.0),
                 child: Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
@@ -193,9 +138,15 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
 
           // Ana İçerik
           SafeArea(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+            // Küçük ekran ya da büyük yazı ayarında içerik sığmazsa kaydırılabilir;
+            // sığıyorsa eskisi gibi ortalanır.
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(
+                    child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   // Tüm içeriği yukarı taşımak için üstteki boşluğu sildik ve alta boşluk ekleyeceğiz
                   Text(
@@ -216,17 +167,17 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 40),
+                  SizedBox(height: math.min(40.0, h * 0.04)),
 
                   // Kapak Resmi
-                  Container(
-                    width: w * 0.70,
-                    height: w * 0.70,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFDF8EE),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFD9B45C), width: 4),
-                      image: cover != null ? DecorationImage(image: cover, fit: BoxFit.cover) : null,
+                  SizedBox(
+                    width: coverSide,
+                    height: coverSide,
+                    child: StoryCoverFrame(
+                      image: cover,
+                      borderRadius: 24,
+                      borderWidth: 4,
+                      placeholderIconSize: 72,
                       boxShadow: const [
                         BoxShadow(
                           color: Colors.black26,
@@ -236,12 +187,12 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: 10),
-                  
+
                   Column(
                     children: [
-                      // Kaydet Butonu 
+                      // Kaydet Butonu
                       Transform.translate(
                         offset: const Offset(0, -10), // Resme yakınlık
                         child: BouncingButton(
@@ -252,11 +203,11 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                           ),
                         ),
                       ),
-                      // Kaydetme Butonu 
+                      // Kaydetme Butonu
                       Transform.translate(
                         offset: const Offset(0, -55), // Butonlar arası mesafeyi ayarladık
                         child: BouncingButton(
-                          onTap: _saving ? () {} : _goHome,
+                          onTap: _saving ? () {} : _discardAndGoHome,
                           child: _buildWoodButton('Kaydetme', w * 0.95), // Genişliği artırdık
                         ),
                       ),
@@ -264,9 +215,13 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                   ),
                 ],
               ),
+                  ),
+                ),
+              ),
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -288,7 +243,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                 width: width,
                 height: height,
                 fit: BoxFit.fill,
-                color: Colors.black.withOpacity(0.4),
+                color: Colors.black.withValues(alpha: 0.4),
               ),
             ),
           ),

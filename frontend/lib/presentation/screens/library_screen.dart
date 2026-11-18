@@ -10,15 +10,17 @@ import 'story_reading_screen.dart';
 import 'story_request.dart';
 
 import '../widgets/achievement_overlay.dart';
+import '../widgets/routes.dart';
+import '../widgets/story_cover.dart';
 
 class LibraryScreen extends StatefulWidget {
-  final bool showAchievementOverlay;
-  final String? achievementIdToShow;
+  /// Masal kaydedildikten sonra gelindiyse, o masalla yeni kazanılan başarımlar
+  /// (kazanılma sırasıyla). Hepsi sırayla gösterilir.
+  final List<String> achievementIdsToShow;
 
   const LibraryScreen({
     super.key,
-    this.showAchievementOverlay = false,
-    this.achievementIdToShow,
+    this.achievementIdsToShow = const [],
   });
 
   @override
@@ -26,7 +28,8 @@ class LibraryScreen extends StatefulWidget {
 }
 
 class _LibraryScreenState extends State<LibraryScreen> {
-  static const double _captionHeight = 34; // Fotoğrafın altındaki isim alanı için sabit yükseklik
+  // Fotoğrafın altındaki isim (en çok 2 satır) ve tarih alanı için sabit yükseklik
+  static const double _captionHeight = 52;
 
   late Future<List<SavedStory>> _storiesFuture;
 
@@ -35,17 +38,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.initState();
     _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.id);
 
-    if (widget.showAchievementOverlay && widget.achievementIdToShow != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final achievement = GlobalState.allAchievements.firstWhere((a) => a.id == widget.achievementIdToShow);
-          showAchievementOverlay(context, achievement);
-        }
-      });
+    if (widget.achievementIdsToShow.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showAchievements());
     }
   }
 
+  /// Yeni kazanılan başarımları sırayla, üst üste binmeden gösterir.
+  Future<void> _showAchievements() async {
+    for (final id in widget.achievementIdsToShow) {
+      if (!mounted) return;
+      final matches = GlobalState.allAchievements.where((a) => a.id == id);
+      if (matches.isEmpty) continue;
+      await showAchievementOverlay(context, matches.first);
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.id);
+    });
+  }
+
   void _openStory(SavedStory story) {
+    final owner = GlobalState.profileFor(story.childId);
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -55,8 +70,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           request: StoryRequest(
             childId: story.childId,
             name: story.childName,
-            age: GlobalState.activeProfile.age,
-            gender: GlobalState.activeProfile.gender,
+            age: owner.age,
+            gender: owner.gender,
           ),
           pages: story.pages
               .map((p) => {'page': p.page, 'text': p.text, 'imagePath': p.imagePath})
@@ -74,16 +89,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       Navigator.of(context).pop();
       return;
     }
-    final active = GlobalState.activeProfile;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (context) => LoadingAnimationScreen(
-          name: active.name,
-          age: active.age,
-          gender: active.gender,
-        ),
-      ),
-    );
+    Navigator.of(context).pushReplacement(AppRoutes.fade(const LoadingAnimationScreen()));
   }
 
   Future<void> _confirmDelete(SavedStory story) async {
@@ -107,49 +113,59 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     await SavedStoriesStore.delete(story.id);
     if (!mounted) return;
-    setState(() {
-      _storiesFuture = SavedStoriesStore.loadForChild(GlobalState.activeProfile.id);
-    });
+    _reload();
   }
+
+  /// "18.11.2026" biçiminde kısa tarih. Aynı başlıklı masalları ayırt etmeye yarar.
+  String _formatDate(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
 
   Widget _buildStoryCard(SavedStory story) {
     final cover = StoryImages.provider(story.coverImagePath);
-    return GestureDetector(
-      onTap: () => _openStory(story),
-      onLongPress: () => _confirmDelete(story), // Uzun basınca silme
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Fotoğraflar her zaman kare
-          AspectRatio(
-            aspectRatio: 1,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFD9B45C), width: 3),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x8C5C3A14), blurRadius: 12, offset: Offset(0, 8)),
+    return Semantics(
+      button: true,
+      label: '${story.title}, ${_formatDate(story.createdAt)}. Silmek için uzun bas.',
+      child: GestureDetector(
+        onTap: () => _openStory(story),
+        onLongPress: () => _confirmDelete(story), // Uzun basınca silme
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Fotoğraflar her zaman kare (resim yoksa kitap simgeli yer tutucu)
+            AspectRatio(
+              aspectRatio: 1,
+              child: StoryCoverFrame(image: cover),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: _captionHeight,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Text(
+                      story.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.berkshireSwash(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF5C3A16),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _formatDate(story.createdAt),
+                    style: GoogleFonts.berkshireSwash(
+                      fontSize: 11,
+                      color: const Color(0xFF8D6E63),
+                    ),
+                  ),
                 ],
-                image: cover != null ? DecorationImage(image: cover, fit: BoxFit.cover) : null,
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: _captionHeight,
-            child: Text(
-              story.title,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.berkshireSwash(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF5C3A16),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -198,6 +214,51 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  /// Silme yalnızca uzun basışla yapıldığı için keşfedilemiyordu: listenin üstünde
+  /// küçük bir ipucu gösterir.
+  Widget _withHint(Widget grid) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+          child: Text(
+            'Bir masalı silmek için üzerine uzun bas.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.berkshireSwash(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF6D4C41),
+            ),
+          ),
+        ),
+        Expanded(child: grid),
+      ],
+    );
+  }
+
+  Widget _buildMessage(String text, {Widget? action}) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.berkshireSwash(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF5C3A16),
+              ),
+            ),
+            if (action != null) ...[const SizedBox(height: 16), action],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Grid hücresinin oranını, fotoğraf tam kare kalacak şekilde ekran genişliğine göre hesaplıyoruz
@@ -214,81 +275,79 @@ class _LibraryScreenState extends State<LibraryScreen> {
         if (!didPop) _goBack();
       },
       child: Scaffold(
-      body: Stack(
-        children: [
-          // ─── ARKA PLAN ───
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/arkaplan_iki_bulut.jpg',
-              fit: BoxFit.cover,
-            ),
-          ),
-
-          SafeArea(
-            child: Column(
-              children: [
-                const SizedBox(height: 10),
-                _buildBanner(context),
-                Expanded(
-                  child: FutureBuilder<List<SavedStory>>(
-                    future: _storiesFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState != ConnectionState.done) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      final stories = snapshot.data ?? [];
-                      if (stories.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 32),
-                            child: Text(
-                              'Henüz kaydedilmiş bir masalın yok.\nBir macera yarat, burada saklayalım!',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.berkshireSwash(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF5C3A16),
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-                      return GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(
-                            gridHorizontalPadding, 16, gridHorizontalPadding, 24),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2, // Her satırda en fazla 2 masal
-                          mainAxisSpacing: 20,
-                          crossAxisSpacing: gridCrossSpacing,
-                          childAspectRatio: cardAspectRatio,
-                        ),
-                        itemCount: stories.length,
-                        itemBuilder: (context, index) {
-                          return _buildStoryCard(stories[index]);
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ─── GERİ BUTONU ───
-          Positioned(
-            top: 16,
-            left: 0, // Kütüphanem yazısıyla iç içe girmesin diye iyice sola yaslandı
-            child: SafeArea(
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: _goBack,
+        body: Stack(
+          children: [
+            // ─── ARKA PLAN ───
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/arkaplan_iki_bulut.jpg',
+                fit: BoxFit.cover,
               ),
             ),
-          ),
-        ],
-      ),
+
+            SafeArea(
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+                  _buildBanner(context),
+                  Expanded(
+                    child: FutureBuilder<List<SavedStory>>(
+                      future: _storiesFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        // Okuma başarısız olduysa "masalın yok" DEME: kullanıcı
+                        // masallarının silindiğini sanıp telaşlanır.
+                        if (snapshot.hasError) {
+                          return _buildMessage(
+                            'Masallar şu an yüklenemedi.',
+                            action: ElevatedButton(onPressed: _reload, child: const Text('Tekrar dene')),
+                          );
+                        }
+                        final stories = snapshot.data ?? [];
+                        if (stories.isEmpty) {
+                          return _buildMessage(
+                            'Henüz kaydedilmiş bir masalın yok.\nBir macera yarat, burada saklayalım!',
+                          );
+                        }
+                        return _withHint(GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(
+                              gridHorizontalPadding, 16, gridHorizontalPadding, 24),
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2, // Her satırda en fazla 2 masal
+                            mainAxisSpacing: 20,
+                            crossAxisSpacing: gridCrossSpacing,
+                            childAspectRatio: cardAspectRatio,
+                          ),
+                          itemCount: stories.length,
+                          itemBuilder: (context, index) {
+                            return _buildStoryCard(stories[index]);
+                          },
+                        ));
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ─── GERİ BUTONU ───
+            Positioned(
+              top: 16,
+              left: 0, // Kütüphanem yazısıyla iç içe girmesin diye iyice sola yaslandı
+              child: SafeArea(
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Geri',
+                  icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
+                  onPressed: _goBack,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,11 +1,15 @@
+import 'dart:math' as math;
 import 'dart:ui'; // ImageFilter için
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/flutter_story_service.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_trail_overlay.dart';
 import '../widgets/parchment_banner.dart';
+import '../widgets/routes.dart';
+import '../widgets/shrunk_hit_area.dart';
 import 'generating_story_screen.dart';
 import 'story_request.dart';
 import 'story_steps.dart';
@@ -17,7 +21,12 @@ class StorySelectionScreen extends StatefulWidget {
   final StoryRequest request;
   final int stepIndex;
 
-  const StorySelectionScreen({super.key, required this.request, this.stepIndex = 0});
+  /// İlk adımda günlük hakkı sorgulayan fonksiyon. Normalde null (gerçek servis
+  /// kullanılır); testlerde sahte bir cevap vermek için.
+  @visibleForTesting
+  final Future<QuotaStatus?> Function()? quotaLookup;
+
+  const StorySelectionScreen({super.key, required this.request, this.stepIndex = 0, this.quotaLookup});
 
   @override
   State<StorySelectionScreen> createState() => _StorySelectionScreenState();
@@ -37,12 +46,48 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
   String? _droppedOption;
   bool _isGlobalDragging = false; // Kullanıcının şu an bir seçeneği sürükleyip sürüklemediğini takip eder
 
+  /// Bir seçim yapılıp sıradaki sayfa açılırken true olur. Bu sürede başka bir
+  /// kutuya dokunulursa ya da popup açılırsa yok sayılır; yoksa (özellikle ilk
+  /// adımdaki 750 ms beklemede) iki sayfa üst üste açılabiliyordu.
+  bool _navigating = false;
+
   SelectionStep get _step => storySteps[widget.stepIndex];
 
   // İlk adımın (Tema) orijinal tasarımı diğerlerinden biraz farklı:
   // seçimden sonra 750 ms bekleyip 1 saniyelik bir geçişle ilerliyor ve
   // popup yazıları biraz daha küçük.
   bool get _isFirstStep => widget.stepIndex == 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Günlük masal hakkı bitmişse, kullanıcı 7 adımı doldurup sonunda öğrenmesin:
+    // en başta söyle. (Hak durumu alınamazsa sessizce devam edilir; asıl kontrol
+    // zaten masal üretilirken backend'de yapılıyor.)
+    if (_isFirstStep) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkQuota());
+    }
+  }
+
+  Future<void> _checkQuota() async {
+    final quota = await (widget.quotaLookup ?? StoryService().fetchQuota)();
+    if (!mounted || quota == null || !quota.isExhausted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Bugünlük bu kadar ✨'),
+        content: Text(quota.exhaustedMessage),
+        actions: [
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tamam')),
+        ],
+      ),
+    );
+    // Kullanıcı bu sırada ilerlemiş olabilir; hangi adımda olursa olsun ana menüye dön.
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 
   /// Seçilen değeri isteğe yazıp sıradaki adıma (ya da son adımdan sonra
   /// masal üretim ekranına) geçer.
@@ -57,14 +102,10 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
 
     await Navigator.push(
       context,
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => next,
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final tween = Tween(begin: const Offset(1.0, 0.0), end: Offset.zero)
-              .chain(CurveTween(curve: Curves.easeInOut));
-          return SlideTransition(position: animation.drive(tween), child: child);
-        },
-        transitionDuration: _isFirstStep ? const Duration(seconds: 1) : const Duration(milliseconds: 500),
+      AppRoutes.slide(
+        next,
+        curve: Curves.easeInOut,
+        duration: _isFirstStep ? const Duration(seconds: 1) : const Duration(milliseconds: 500),
       ),
     );
     // Geri dönülünce seçilen kutu rafta tekrar görünsün.
@@ -73,13 +114,19 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
 
   /// Kutuya dokununca ya da kazana fırlatınca çağrılır.
   Future<void> _select(SelectionOption option) async {
+    if (_navigating) return; // Zaten bir seçim işleniyor.
+    _navigating = true;
     setState(() => _droppedOption = option.name);
-    if (_isFirstStep) {
-      // Geçiş yapmadan önce kısa bir bekleme
-      await Future.delayed(const Duration(milliseconds: 750));
-      if (!mounted) return;
+    try {
+      if (_isFirstStep) {
+        // Geçiş yapmadan önce kısa bir bekleme
+        await Future.delayed(const Duration(milliseconds: 750));
+        if (!mounted) return;
+      }
+      await _goNext(option.name);
+    } finally {
+      _navigating = false;
     }
-    await _goNext(option.name);
   }
 
   Widget _buildProgressIndicator(int totalSteps, int currentStep) {
@@ -121,7 +168,7 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
     );
   }
 
-  Widget _buildOptionItem(SelectionOption option) {
+  Widget _buildOptionItem(SelectionOption option, double hitSide) {
     // Sadece Çerçeve, Tabela ve Yazı (110x110 sabit raf kutusu üzerine oturtulur)
     Widget itemWidget = _droppedOption == option.name ? const SizedBox(width: 110, height: 110) : SizedBox(
       width: 110, // Rafın FractionalOffset değerlerini bozmamak için zorunlu 110!
@@ -208,7 +255,14 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
       ),
     );
 
-    return Draggable<SelectionOption>(
+    // Ekran okuyucu (TalkBack/VoiceOver) kullanan biri de seçim yapabilsin: kutu, adıyla
+    // okunan ve çift dokunuşla seçilen bir düğme olarak tanıtılır.
+    return Semantics(
+      button: true,
+      label: option.name,
+      excludeSemantics: true,
+      onTap: () => _select(option),
+      child: Draggable<SelectionOption>(
       data: option,
       onDragStarted: () => setState(() => _isGlobalDragging = true),
       onDragEnd: (details) => setState(() => _isGlobalDragging = false),
@@ -224,9 +278,14 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
         opacity: 0.4,
         child: itemWidget,
       ),
-      child: GestureDetector(
-        onTap: () => _select(option),
-        child: itemWidget,
+      // Dokunma alanı, görünümü bozmadan komşu kutularla çakışmayacak kadar daraltılır.
+      child: ShrunkHitArea(
+        hitSize: Size(hitSide, hitSide),
+        child: GestureDetector(
+          onTap: () => _select(option),
+          child: itemWidget,
+        ),
+      ),
       ),
     );
   }
@@ -252,7 +311,10 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
             child: Stack(
               children: [
                 SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(), // Sayfanın kaymasını engellemek için eklendi
+                  // İçerik ekrana sığıyorsa sayfa hiç kaymaz (eskisiyle aynı). Kısa
+                  // ekranlarda ya da büyük yazı tipinde sığmazsa kaydırılabilir; yoksa
+                  // alttaki "Kendi ... Yarat" butonuna ulaşmak imkânsız oluyordu.
+                  physics: const ClampingScrollPhysics(),
                   child: Column(
                     children: [
                       // ─── BAŞLIK (PARŞÖMEN) ───
@@ -298,11 +360,22 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                             ),
                             // ─── RAFLARDAKİ EŞYALAR ───
                             Positioned.fill(
-                              child: Stack(
-                                children: [
-                                  for (var i = 0; i < _shelfSlots.length && i < options.length; i++)
-                                    Align(alignment: _shelfSlots[i], child: _buildOptionItem(options[i])),
-                                ],
+                              child: LayoutBuilder(
+                                builder: (context, shelf) {
+                                  // Kutular Align(FractionalOffset) ile yerleşir: komşu merkezler
+                                  // yatayda 0.34*(W-110), dikeyde 0.36*(H-110) kadar ayrık. Dokunma
+                                  // alanı bundan büyük olursa komşu kutuların alanları çakışır.
+                                  final hit = math.max(
+                                    56.0,
+                                    math.min(110.0, math.min(0.34 * (shelf.maxWidth - 110), 0.36 * (shelf.maxHeight - 110)) - 2),
+                                  );
+                                  return Stack(
+                                    children: [
+                                      for (var i = 0; i < _shelfSlots.length && i < options.length; i++)
+                                        Align(alignment: _shelfSlots[i], child: _buildOptionItem(options[i], hit)),
+                                    ],
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -406,6 +479,7 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
+                      tooltip: 'Geri',
                       icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -424,143 +498,189 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
   /// "Kendi ... Yarat" butonuna basınca açılan, kullanıcının kendi
   /// değerini yazdığı popup.
   Future<void> _showCustomOptionPopup() async {
-    final customInputController = TextEditingController();
+    if (_navigating) return;
     // Popup kapanınca girilen metni döndürür (Vazgeç'te null).
     final text = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: EdgeInsets.zero, // Padding'i sıfırladık ki büyüyebilsin
-          child: Transform.scale(
-            scale: 1.35, // Görseli %35 daha büyük gösteriyoruz (şeffaf boşlukları telafi etmek için)
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Arka plan görseli
-                Image.asset(
-                  'assets/images/popup_kendi_tema.webp',
-                  fit: BoxFit.contain,
-                  width: MediaQuery.of(dialogContext).size.width * 0.95,
-                ),
-                // Görselin üzerine binen görünmez/şeffaf etkileşim alanları
-                Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final h = constraints.maxHeight;
-                      final w = constraints.maxWidth;
-                      return Stack(
-                        children: [
-                          // Üstteki parşömen üzerine yazılacak Başlık
-                          Positioned(
-                            top: h * 0.155, // Parşömenin tam ortasına indirildi
-                            left: 4,      // Sağa fazla kaymıştı, hafifçe sola çekildi
-                            right: 0,
-                            child: Text(
-                              'Masal Dünyam',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.berkshireSwash(
-                                color: const Color(0xFF5D3A1A),
-                                fontSize: _isFirstStep ? 15 : 18,
-                                fontWeight: _isFirstStep ? FontWeight.w600 : FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          // Metin Giriş Alanı (Sarı kutunun tam üstüne)
-                          Positioned(
-                            top: h * 0.44,
-                            left: w * 0.36,
-                            right: w * 0.28, // Sağ altın çerçeveye taşmaması için
-                            height: h * 0.15,
-                            child: Transform.translate(
-                              offset: const Offset(0, -8), // Yazıyı optik olarak yukarı itiyoruz
-                              child: Center(
-                                child: TextField(
-                                  controller: customInputController,
-                                  maxLength: 30,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.allow(RegExp(r'[a-zA-ZğüşıöçĞÜŞİÖÇ\s]')),
-                                  ],
-                                  textAlign: TextAlign.center,
-                                  decoration: const InputDecoration(
-                                    counterText: '',
-                                    filled: true,
-                                    fillColor: Colors.transparent,
-                                    border: InputBorder.none,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  style: GoogleFonts.berkshireSwash(
-                                    color: const Color(0xFF4A2B0F),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 18,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          // İptal Butonu (Kırmızı, sol alt)
-                          Positioned(
-                            top: h * 0.74, // Butonun tam ortasına oturması için düzeltildi
-                            left: w * 0.25,
-                            width: w * 0.25,
-                            height: h * 0.12,
-                            child: BouncingButton(
-                              onTap: () => Navigator.of(dialogContext).pop(),
-                              child: Container(
-                                color: Colors.transparent,
-                                alignment: Alignment.center,
-                                child: Text(
-                                  'Vazgeç',
-                                  style: GoogleFonts.berkshireSwash(
-                                    color: const Color(0xFFFFE492),
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Onay Butonu (Yeşil, sağ alt)
-                          Positioned(
-                            top: h * 0.74, // Butonun tam ortasına oturması için düzeltildi
-                            right: w * 0.25,
-                            width: w * 0.25,
-                            height: h * 0.12,
-                            child: BouncingButton(
-                              onTap: () {
-                                final value = customInputController.text.trim();
-                                if (value.isNotEmpty) Navigator.of(dialogContext).pop(value);
-                              },
-                              child: Container(
-                                color: Colors.transparent,
-                                alignment: Alignment.center,
-                                child: Text(
-                                  'Ekle',
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.berkshireSwash(
-                                    color: const Color(0xFFFFE492),
-                                    fontSize: _isFirstStep ? 16 : 15,
-                                    fontWeight: _isFirstStep ? FontWeight.w600 : FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (dialogContext) => _CustomOptionDialog(isFirstStep: _isFirstStep),
     );
-    customInputController.dispose();
 
     // Yeni sayfayı kapanmış popup'ın değil, bu ekranın context'iyle açıyoruz.
-    if (text != null && mounted) await _goNext(text, custom: true);
+    if (text == null || !mounted || _navigating) return;
+    _navigating = true;
+    try {
+      await _goNext(text, custom: true);
+    } finally {
+      _navigating = false;
+    }
+  }
+}
+
+/// "Kendi ... Yarat" popup'ının içeriği.
+///
+/// Metin kutusunun controller'ını kendisi yönetir: controller, popup'ın kapanış
+/// animasyonu BİTTİKTEN sonra (widget kaldırılırken) dispose edilir. Eskiden
+/// `showDialog` döner dönmez dispose ediliyordu; kapanış animasyonu sürerken
+/// TextField hâlâ kullandığı için debug modda "used after being disposed"
+/// hatası verebiliyordu.
+class _CustomOptionDialog extends StatefulWidget {
+  final bool isFirstStep;
+
+  const _CustomOptionDialog({required this.isFirstStep});
+
+  @override
+  State<_CustomOptionDialog> createState() => _CustomOptionDialogState();
+}
+
+class _CustomOptionDialogState extends State<_CustomOptionDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isNotEmpty) Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isFirstStep = widget.isFirstStep;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: EdgeInsets.zero, // Padding'i sıfırladık ki büyüyebilsin
+      child: Transform.scale(
+        scale: 1.35, // Görseli %35 daha büyük gösteriyoruz (şeffaf boşlukları telafi etmek için)
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Arka plan görseli
+            Image.asset(
+              'assets/images/popup_kendi_tema.webp',
+              fit: BoxFit.contain,
+              width: MediaQuery.of(context).size.width * 0.95,
+            ),
+            // Görselin üzerine binen görünmez/şeffaf etkileşim alanları
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final h = constraints.maxHeight;
+                  final w = constraints.maxWidth;
+                  return Stack(
+                    children: [
+                      // Üstteki parşömen üzerine yazılacak Başlık
+                      Positioned(
+                        top: h * 0.155, // Parşömenin tam ortasına indirildi
+                        left: 4, // Sağa fazla kaymıştı, hafifçe sola çekildi
+                        right: 0,
+                        child: Text(
+                          'Masal Dünyam',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.berkshireSwash(
+                            color: const Color(0xFF5D3A1A),
+                            fontSize: isFirstStep ? 15 : 18,
+                            fontWeight: isFirstStep ? FontWeight.w600 : FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      // Metin Giriş Alanı (Sarı kutunun tam üstüne)
+                      Positioned(
+                        top: h * 0.44,
+                        left: w * 0.36,
+                        right: w * 0.28, // Sağ altın çerçeveye taşmaması için
+                        height: h * 0.15,
+                        child: Transform.translate(
+                          offset: const Offset(0, -8), // Yazıyı optik olarak yukarı itiyoruz
+                          child: Center(
+                            child: TextField(
+                              controller: _controller,
+                              maxLength: 30,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'[a-zA-ZğüşıöçĞÜŞİÖÇ\s]')),
+                              ],
+                              textAlign: TextAlign.center,
+                              onSubmitted: (_) => _submit(),
+                              decoration: const InputDecoration(
+                                counterText: '',
+                                filled: true,
+                                fillColor: Colors.transparent,
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              style: GoogleFonts.berkshireSwash(
+                                color: const Color(0xFF4A2B0F),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // İptal Butonu (Kırmızı, sol alt)
+                      Positioned(
+                        top: h * 0.74, // Butonun tam ortasına oturması için düzeltildi
+                        left: w * 0.25,
+                        width: w * 0.25,
+                        height: h * 0.12,
+                        child: BouncingButton(
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            color: Colors.transparent,
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Vazgeç',
+                              style: GoogleFonts.berkshireSwash(
+                                color: const Color(0xFFFFE492),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Onay Butonu (Yeşil, sağ alt). Metin boşken soluk görünür:
+                      // eskiden boşken basınca hiçbir şey olmuyordu ve nedeni anlaşılmıyordu.
+                      Positioned(
+                        top: h * 0.74, // Butonun tam ortasına oturması için düzeltildi
+                        right: w * 0.25,
+                        width: w * 0.25,
+                        height: h * 0.12,
+                        child: BouncingButton(
+                          onTap: _submit,
+                          child: Container(
+                            color: Colors.transparent,
+                            alignment: Alignment.center,
+                            child: ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _controller,
+                              builder: (context, value, child) => Opacity(
+                                opacity: value.text.trim().isEmpty ? 0.45 : 1.0,
+                                child: child,
+                              ),
+                              child: Text(
+                                'Ekle',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.berkshireSwash(
+                                  color: const Color(0xFFFFE492),
+                                  fontSize: isFirstStep ? 16 : 15,
+                                  fontWeight: isFirstStep ? FontWeight.w600 : FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

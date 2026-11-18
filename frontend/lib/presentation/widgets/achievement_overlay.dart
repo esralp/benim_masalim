@@ -1,33 +1,55 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../screens/global_state.dart'; // To get the Achievement model
 
-void showAchievementOverlay(BuildContext context, Achievement achievement) {
+/// Başarım bildirimini ekranın üstünde gösterir. Bildirim kapandığında
+/// (kendiliğinden ya da ekran kapanınca) tamamlanan bir [Future] döner; böylece
+/// birden çok başarım sırayla, üst üste binmeden gösterilebilir.
+Future<void> showAchievementOverlay(BuildContext context, Achievement achievement) {
   final overlay = Overlay.of(context);
+  final done = Completer<void>();
   late OverlayEntry entry;
+  var removed = false;
 
   entry = OverlayEntry(
     builder: (context) {
       return _AchievementBanner(
         achievement: achievement,
-        onDismiss: () => entry.remove(),
+        // Bant süresi dolunca girişi kaldırır. Flutter bir girişin yalnızca
+        // BİR KEZ kaldırılmasına izin verir; `OverlayEntry.mounted` kaldırıldıktan
+        // sonra da (widget gerçekten sökülene kadar) true kalır, bu yüzden
+        // kendi bayrağımızı kullanıyoruz.
+        onDismiss: () {
+          if (removed) return;
+          removed = true;
+          entry.remove();
+        },
+        // Bant ağaçtan söküldüğünde (kendiliğinden ya da ekran/overlay kapanınca)
+        // sıradaki başarımın gösterilebilmesi için bekleyen Future'ı tamamla.
+        onDisposed: () {
+          if (!done.isCompleted) done.complete();
+        },
       );
     },
   );
 
   overlay.insert(entry);
+  return done.future;
 }
 
 class _AchievementBanner extends StatefulWidget {
   final Achievement achievement;
   final VoidCallback onDismiss;
+  final VoidCallback onDisposed;
 
   const _AchievementBanner({
-    Key? key,
     required this.achievement,
     required this.onDismiss,
-  }) : super(key: key);
+    required this.onDisposed,
+  });
 
   @override
   State<_AchievementBanner> createState() => _AchievementBannerState();
@@ -37,6 +59,7 @@ class _AchievementBannerState extends State<_AchievementBanner>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<Offset> _offsetAnimation;
+  Timer? _dismissTimer;
 
   @override
   void initState() {
@@ -59,17 +82,20 @@ class _AchievementBannerState extends State<_AchievementBanner>
     _controller.forward();
 
     // 3.5 saniye sonra geri çık ve sil
-    Future.delayed(const Duration(seconds: 3, milliseconds: 500), () async {
-      if (mounted) {
-        await _controller.reverse();
-        widget.onDismiss();
-      }
-    });
+    _dismissTimer = Timer(const Duration(seconds: 3, milliseconds: 500), _dismiss);
+  }
+
+  Future<void> _dismiss() async {
+    if (!mounted) return;
+    await _controller.reverse();
+    widget.onDismiss();
   }
 
   @override
   void dispose() {
+    _dismissTimer?.cancel();
     _controller.dispose();
+    widget.onDisposed();
     super.dispose();
   }
 
@@ -91,7 +117,7 @@ class _AchievementBannerState extends State<_AchievementBanner>
               border: Border.all(color: const Color(0xFFD9B45C), width: 3), // Kalın altın sarısı çerçeve
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   blurRadius: 15,
                   offset: const Offset(0, 8),
                 ),

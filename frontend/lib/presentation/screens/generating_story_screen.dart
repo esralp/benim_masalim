@@ -4,54 +4,31 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
+import '../widgets/magical_clouds.dart';
+import '../widgets/routes.dart';
 import 'story_reading_screen.dart';
 import 'story_request.dart';
 
 class GeneratingStoryScreen extends StatefulWidget {
   final StoryRequest request;
 
+  /// Normalde null (gerçek servis kullanılır). Testlerde sahte bir servis vermek için.
+  @visibleForTesting
+  final StoryService? service;
+
   const GeneratingStoryScreen({
     super.key,
     required this.request,
+    this.service,
   });
 
   @override
   State<GeneratingStoryScreen> createState() => _GeneratingStoryScreenState();
 }
 
-// ─── EKRANIN ALTINDAKİ SİHİRLİ BULUTLAR ───
-class MagicalCloudsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24.0);
-
-    // Renkli auralar
-    paint.color = const Color(0xFFFFCDD2).withOpacity(0.6); // Uçuk pembe
-    canvas.drawCircle(Offset(size.width * 0.15, size.height), 100, paint);
-
-    paint.color = const Color(0xFFB3E5FC).withOpacity(0.6); // Uçuk mavi
-    canvas.drawCircle(Offset(size.width * 0.85, size.height), 120, paint);
-
-    paint.color = const Color(0xFFFFF9C4).withOpacity(0.6); // Uçuk sarı
-    canvas.drawCircle(Offset(size.width * 0.5, size.height + 20), 140, paint);
-
-    // Beyaz, puf puf bulut merkezleri
-    paint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 12.0);
-    paint.color = Colors.white.withOpacity(0.9);
-    canvas.drawCircle(Offset(size.width * 0.15, size.height + 20), 70, paint);
-    canvas.drawCircle(Offset(size.width * 0.4, size.height + 40), 90, paint);
-    canvas.drawCircle(Offset(size.width * 0.6, size.height + 30), 80, paint);
-    canvas.drawCircle(Offset(size.width * 0.85, size.height + 30), 90, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  final _storyService = StoryService();
+  late final StoryService _storyService = widget.service ?? StoryService();
   bool _isGenerating = false;
 
   @override
@@ -75,29 +52,30 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
     _isGenerating = true;
     try {
       final generated = await _storyService.generateStory(widget.request);
-      if (!mounted) return;
+      if (!mounted) {
+        // Kullanıcı beklerken "Çık" demişti: masal hiçbir yerde gösterilmeyecek,
+        // indirilen resimler diskte yetim kalmasın.
+        await StoryImages.deleteAll(generated.map((p) => p.imagePath));
+        return;
+      }
       _isGenerating = false;
 
       final pages = generated
           .map((p) => {'page': p.page, 'text': p.text, 'imagePath': p.imagePath})
           .toList();
 
-      Navigator.of(context).pushReplacement(PageRouteBuilder(
-        pageBuilder: (context, a1, a2) => StoryReadingScreen(
-          request: widget.request,
-          pages: pages,
-        ),
-        transitionsBuilder: (context, anim, a2, child) =>
-            FadeTransition(opacity: anim, child: child),
-        transitionDuration: const Duration(milliseconds: 500),
+      Navigator.of(context).pushReplacement(AppRoutes.fade(
+        StoryReadingScreen(request: widget.request, pages: pages),
+        duration: const Duration(milliseconds: 500),
       ));
     } catch (e) {
       if (!mounted) return;
       _isGenerating = false;
-      final message = e is StoryGenerationException
-          ? e.message
-          : 'Masal oluşturulurken beklenmedik bir sorun oluştu.';
-      _showErrorDialog(message);
+      _showErrorDialog(
+        e is StoryGenerationException
+            ? e
+            : StoryGenerationException('Masal oluşturulurken beklenmedik bir sorun oluştu.'),
+      );
     }
   }
 
@@ -129,38 +107,84 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
     if (leave == true && mounted) Navigator.of(context).pop();
   }
 
-  void _showErrorDialog(String message) {
+  /// Hata penceresi, hatanın türüne göre farklı yollar sunar. "Tekrar Dene"
+  /// yalnızca geçici sorunlarda anlamlıdır; hak bittiğinde ya da seçimler
+  /// reddedildiğinde aynı isteği yeniden göndermek aynı hatayı verir.
+  void _showErrorDialog(StoryGenerationException error) {
+    final String title;
+    final List<Widget> Function(BuildContext ctx) actions;
+
+    switch (error.kind) {
+      case GenerationFailure.quotaExhausted:
+        title = 'Bugünlük bu kadar ✨';
+        actions = (ctx) => [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop(); // dialog'u kapat
+                  // Bugün yeni masal yok: tüm sihirbazı kapatıp ana menüye dön.
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                },
+                child: const Text('Tamam'),
+              ),
+            ];
+      case GenerationFailure.changeChoices:
+        title = 'Seçimlerini değiştirelim 🌈';
+        actions = (ctx) => [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop(); // dialog'u kapat
+                  Navigator.of(context).pop(); // seçim ekranına geri dön
+                },
+                child: const Text('Seçimlere dön'),
+              ),
+            ];
+      case GenerationFailure.transient:
+        title = 'Bir şeyler ters gitti 🌧️';
+        actions = (ctx) => [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop(); // dialog'u kapat
+                  Navigator.of(context).pop(); // seçim ekranına geri dön
+                },
+                child: const Text('Vazgeç'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop(); // dialog'u kapat
+                  _generate(); // tekrar dene
+                },
+                child: const Text('Tekrar Dene'),
+              ),
+            ];
+    }
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Bir şeyler ters gitti 🌧️'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop(); // dialog'u kapat
-              Navigator.of(context).pop(); // seçim ekranına geri dön
-            },
-            child: const Text('Vazgeç'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop(); // dialog'u kapat
-              _generate(); // tekrar dene
-            },
-            child: const Text('Tekrar Dene'),
-          ),
-        ],
+        title: Text(title),
+        content: Text(error.message),
+        actions: actions(ctx),
       ),
     );
   }
 
+  // İçerik (ayıcık, kitaplar, düşünce balonu, yazılar) 390x844'lük bir ekrana
+  // (iPhone 14) göre elle ayarlanmış mutlak konumlarla yerleştirilmişti. Bu
+  // yüzden daha kısa ekranlarda (iPhone SE/8, 360x640/720/780...) balon yazısı
+  // ekranın üstünden taşıyordu. Artık içerik bu "tasarım tuvali"nde kurulup
+  // ekrana sığacak şekilde orantılı küçültülüyor: 390x844'te görünüm birebir
+  // aynı, küçük ekranlarda her şey aynı oranda küçülüyor.
+  static const double _designW = 390;
+  static const double _designH = 844;
+  // 844 - tipik üst (47) ve alt (34) güvenli alan payı.
+  static const double _canvasH = 763;
+
   @override
   Widget build(BuildContext context) {
-    final h = MediaQuery.of(context).size.height;
-    final w = MediaQuery.of(context).size.width;
+    const h = _designH;
+    const w = _designW;
 
     // Android'in sistem geri tuşu da önce uyarı göstersin.
     return PopScope(
@@ -187,8 +211,14 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
           // ─── YÜKLENİYOR İÇERİĞİ ───
           SafeArea(
             child: Center(
-              child: Padding(
-                padding: EdgeInsets.only(top: h * 0.10), // Bütün yapıyı (ayıcık ve kitap) biraz yukarı kaldırdık (0.16'dan 0.10'a düştü)
+              child: FittedBox(
+                // Ekran tuvalden küçükse orantılı küçült; büyükse olduğu gibi bırak.
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: _designW,
+                  height: _canvasH,
+                  child: Padding(
+                padding: const EdgeInsets.only(top: h * 0.10 + 14), // (+14: bulutun üst kenarı durum çubuğuna girmesin) Bütün yapıyı (ayıcık ve kitap) biraz yukarı kaldırdık (0.16'dan 0.10'a düştü)
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -286,7 +316,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                         color: const Color(0xFF5C3A16),
                         shadows: [
                           Shadow(
-                            color: Colors.white.withOpacity(0.8),
+                            color: Colors.white.withValues(alpha: 0.8),
                             offset: const Offset(0, 2),
                             blurRadius: 4,
                           ),
@@ -340,6 +370,8 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                 ],
               ),
             ),
+                ),
+              ),
           ),
         ),
 
@@ -351,6 +383,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
               child: IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
+                tooltip: 'Geri',
                 icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
                 onPressed: _handleBack,
               ),

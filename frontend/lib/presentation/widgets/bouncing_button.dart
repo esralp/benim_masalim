@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
-import '../../utils/sound_helper.dart';
 
 class BouncingButton extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
+  /// Ekran okuyucular (TalkBack/VoiceOver) için buton adı. İçinde yazı olan
+  /// butonlarda gerekmez (yazı otomatik okunur); sadece simgeli butonlarda
+  /// (geri, ileri, +, − gibi) verilmeli.
+  final String? semanticLabel;
+
   const BouncingButton({
     super.key,
     required this.child,
     required this.onTap,
     this.onLongPress,
+    this.semanticLabel,
   });
 
   @override
@@ -48,10 +53,6 @@ class _BouncingButtonState extends State<BouncingButton>
 
   void _onTapUp(TapUpDetails details) {
     _controller.reverse(); // Bırakınca orijinal boyuta dön
-    
-    // Ahşap vurma sesini çal
-    SoundHelper.playClickSound();
-    
     widget.onTap(); // Gerçek tıklama işlemini tetikle
   }
 
@@ -61,14 +62,20 @@ class _BouncingButtonState extends State<BouncingButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
+    return Semantics(
+      button: true,
+      label: widget.semanticLabel,
+      onTap: widget.onTap,
       onLongPress: widget.onLongPress,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: widget.child,
+      child: GestureDetector(
+        onTapDown: _onTapDown,
+        onTapUp: _onTapUp,
+        onTapCancel: _onTapCancel,
+        onLongPress: widget.onLongPress,
+        child: ScaleTransition(
+          scale: _scaleAnimation,
+          child: widget.child,
+        ),
       ),
     );
   }

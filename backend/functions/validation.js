@@ -1,0 +1,108 @@
+// Girdi doğrulama. Firebase'e bağımlı olmayan saf fonksiyonlar: bu yüzden
+// `npm test` ile gerçek Firebase olmadan test edilebilir.
+
+const { HttpsError } = require("firebase-functions/v2/https");
+
+// Uygulamadaki giriş kutularıyla aynı kural: sadece Türkçe harfler ve boşluk.
+// Uygulamadaki kısıtlama tek başına yetmez, çünkü biri uygulamayı atlayıp
+// sunucuya doğrudan istek atabilir. Asıl kontrol burada yapılmalı.
+const SAFE_TEXT = /^[a-zA-ZğüşıöçĞÜŞİÖÇâîûÂÎÛ ]+$/;
+const ALLOWED_GENDERS = ["kız", "erkek"];
+const MIN_AGE = 1;
+const MAX_AGE = 14;
+
+// ─── ÇOCUĞA UYGUN OLMAYAN İÇERİK FİLTRESİ ───
+// "Kendi ... Yarat" kutularına serbest metin yazılabiliyor. System prompt
+// zaten uygunsuz değerleri yumuşatıyor, bu liste ise ikinci bir güvenlik
+// katmanı: modele hiç ulaşmadan açıkça uygunsuz ya da talimat gibi görünen
+// girdileri reddeder.
+//
+// Bilerek KISA ve temkinli tutuldu: "kan", "savaş", "silah" gibi masallarda
+// meşru geçebilen sözcükler burada yok (onları system prompt yönetiyor).
+// Sözcükler TAM eşleşir, yani "kanat" ya da "seksen" yanlışlıkla engellenmez.
+//
+// Karşılaştırma "sadeleştirilmiş" biçimde yapılır (bkz. fold): Türkçe'de
+// büyük "I" küçükken "ı" olur, "İ" ise "i" olur. Sadeleştirmezsek "INTIHAR"
+// ya da "Intihar" yazan biri listeyi atlatırdı.
+function fold(text) {
+  return text
+    .toLocaleLowerCase("tr")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "") // ç→c, ş→s, ö→o, ü→u, ğ→g (aksanları at)
+    .replace(/ı/g, "i");
+}
+
+const BLOCKED_WORDS = new Set(
+  [
+    "seks", "porno", "çıplak", "erotik",
+    "uyuşturucu", "esrar", "kokain", "eroin",
+    "intihar", "tecavüz", "işkence", "cinayet", "katliam",
+  ].map(fold)
+);
+// Model talimatını bozmaya çalışan ifadeler (tam eşleşme değil, içerme).
+const BLOCKED_PHRASES = ["talimat", "yok say", "ignore", "instruction", "prompt", "jailbreak", "system"].map(fold);
+
+function isBlocked(text) {
+  const folded = fold(text);
+  if (BLOCKED_PHRASES.some((p) => folded.includes(p))) return true;
+  return folded.split(" ").some((w) => BLOCKED_WORDS.has(w));
+}
+
+function cleanText(value, field, { required = true, maxLen = 40 } = {}) {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new HttpsError("invalid-argument", `Eksik alan: ${field}`);
+    return "";
+  }
+  if (typeof value !== "string") {
+    throw new HttpsError("invalid-argument", `Geçersiz alan: ${field}`);
+  }
+  const text = value.replace(/\s+/g, " ").trim().normalize("NFC");
+  if (text.length === 0 && required) {
+    throw new HttpsError("invalid-argument", `Eksik alan: ${field}`);
+  }
+  if (text.length > maxLen || (text.length > 0 && !SAFE_TEXT.test(text))) {
+    throw new HttpsError("invalid-argument", `Geçersiz alan: ${field}`);
+  }
+  if (text.length > 0 && isBlocked(text)) {
+    throw new HttpsError("invalid-argument", "Bu seçim masal için uygun değil. Lütfen başka bir şey dene.");
+  }
+  return text;
+}
+
+/** Yaşı sadece sayı ya da sayısal metin olarak kabul eder (true, [], null gibi değerleri reddeder). */
+function parseAge(raw) {
+  let n = NaN;
+  if (typeof raw === "number") n = raw;
+  else if (typeof raw === "string" && /^\d{1,2}$/.test(raw.trim())) n = Number(raw);
+  if (!Number.isInteger(n) || n < MIN_AGE || n > MAX_AGE) {
+    throw new HttpsError("invalid-argument", "Geçersiz alan: childAge");
+  }
+  return n;
+}
+
+function validateStoryInput(data) {
+  if (!data || typeof data !== "object") {
+    throw new HttpsError("invalid-argument", "Geçersiz istek.");
+  }
+  const childAge = parseAge(data.childAge);
+  // Türkçe büyük/küçük harf kuralı: "KIZ" → "kız" (JS'in varsayılan toLowerCase'i "kiz" yapardı).
+  const childGender = String(data.childGender ?? "").trim().toLocaleLowerCase("tr");
+  if (!ALLOWED_GENDERS.includes(childGender)) {
+    throw new HttpsError("invalid-argument", "Geçersiz alan: childGender");
+  }
+  return {
+    childName: cleanText(data.childName, "childName", { maxLen: 30 }),
+    childAge,
+    childGender,
+    tema: cleanText(data.tema, "tema"),
+    mekan: cleanText(data.mekan, "mekan"),
+    gorev: cleanText(data.gorev, "gorev"),
+    ders: cleanText(data.ders, "ders"),
+    ton: cleanText(data.ton, "ton"),
+    mevsim: cleanText(data.mevsim, "mevsim", { required: false }) || "Güneşli",
+    dostKarakter: cleanText(data.dostKarakter, "dostKarakter", { required: false }) || "Sevimli bir tilki",
+    skipImages: data.skipImages === true,
+  };
+}
+
+module.exports = { SAFE_TEXT, ALLOWED_GENDERS, cleanText, parseAge, validateStoryInput, isBlocked };

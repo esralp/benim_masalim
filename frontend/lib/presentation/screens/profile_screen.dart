@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -6,7 +5,9 @@ import 'splash_screen.dart'; // Yeni çocuk eklemek için
 import 'loading_animation_screen.dart';
 import 'global_state.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/routes.dart';
 import 'saved_stories.dart';
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -82,7 +83,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // ─── PROFİLLER (Yatay Liste) ───
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 110,
+                    // Avatar + altındaki ad. Ad büyük yazı ayarında uzar; liste yüksekliği de
+                    // orantılı artmazsa avatarın altı taşıyordu (yazı ölçeği 1.0'da 110, aynı).
+                    height: 110 + 24 * ((MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.7) - 1),
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -111,6 +114,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
+
+                  // Silme yalnızca uzun basışla yapıldığı için keşfedilemiyordu: ipucu.
+                  if (GlobalState.profiles.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                      child: Text(
+                        'Bir profili silmek için üzerine uzun bas.',
+                        style: GoogleFonts.berkshireSwash(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF8D6E63),
+                        ),
+                      ),
+                    ),
 
                   const SizedBox(height: 24),
 
@@ -163,14 +180,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
-                      childAspectRatio: 0.85,
+                      // Büyük yazı ayarında kartın içeriği uzar; kart da orantılı yükselmezse
+                      // içerik taşıyordu (320x568, yazı ölçeği 1.4'te 13-43 px).
+                      childAspectRatio: 0.85 / (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.7),
                       children: GlobalState.allAchievements.map((a) {
                         return _buildAchievementCard(
                           title: a.title,
                           description: a.description,
                           icon: a.icon,
                           color: a.color,
-                          isUnlocked: GlobalState.unlockedAchievements.contains(a.id),
+                          isUnlocked: GlobalState.activeProfile.achievements.contains(a.id),
                         );
                       }).toList(),
                     ),
@@ -191,21 +210,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return IconButton(
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(),
+      tooltip: 'Geri',
       icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
       onPressed: () {
         if (Navigator.canPop(context)) {
           Navigator.of(context).pop();
         } else {
-          Navigator.of(context).pushReplacement(PageRouteBuilder(
-            pageBuilder: (context, a1, a2) => LoadingAnimationScreen(
-              name: GlobalState.activeProfile.name,
-              age: GlobalState.activeProfile.age,
-              gender: GlobalState.activeProfile.gender,
-            ),
-            transitionsBuilder: (context, anim, a2, child) =>
-                FadeTransition(opacity: anim, child: child),
-            transitionDuration: const Duration(milliseconds: 500),
-          ));
+          Navigator.of(context).pushReplacement(
+            AppRoutes.fade(const LoadingAnimationScreen(), duration: const Duration(milliseconds: 500)),
+          );
         }
       },
     );
@@ -233,7 +246,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: isActive ? 4 : 2,
             ),
             boxShadow: isActive ? [
-              BoxShadow(color: const Color(0xFFFF9800).withOpacity(0.4), blurRadius: 12, spreadRadius: 2)
+              BoxShadow(color: const Color(0xFFFF9800).withValues(alpha: 0.4), blurRadius: 12, spreadRadius: 2)
             ] : [
               const BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))
             ],
@@ -282,12 +295,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildAddChildButton(BuildContext context) {
     return BouncingButton(
-      onTap: () {
-        Navigator.of(context).push(PageRouteBuilder(
-          pageBuilder: (context, a1, a2) => const SplashScreen(),
-          transitionsBuilder: (context, anim, a2, child) =>
-              FadeTransition(opacity: anim, child: child),
-        ));
+      semanticLabel: 'Kahraman ekle',
+      onTap: () async {
+        // Kayıt formundan dönünce (yeni çocuk eklendiyse ya da vazgeçildiyse)
+        // listeyi ve istatistikleri tazele; yoksa eklenen çocuk görünmüyordu.
+        await Navigator.of(context).push(AppRoutes.fade(const SplashScreen()));
+        if (!mounted) return;
+        setState(() {});
+        _loadTotalStories();
       },
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -297,7 +312,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             height: 76,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               border: Border.all(color: const Color(0xFFEAD1B6), width: 2, style: BorderStyle.solid),
             ),
             child: const Center(
@@ -335,7 +350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.15), // Açık arka plan
+              color: iconColor.withValues(alpha: 0.15), // Açık arka plan
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: iconColor, size: 28),
@@ -373,7 +388,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         color: isUnlocked ? const Color(0xFFFFF9EE) : const Color(0xFFFAF3E8),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isUnlocked ? color.withOpacity(0.5) : const Color(0xFFEAD1B6), 
+          color: isUnlocked ? color.withValues(alpha: 0.5) : const Color(0xFFEAD1B6), 
           width: 2
         ),
         boxShadow: isUnlocked ? const [
@@ -389,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               color: color,
               shape: BoxShape.circle,
               boxShadow: isUnlocked ? [
-                BoxShadow(color: color.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 4))
+                BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 4))
               ] : [],
             ),
             child: Icon(
@@ -511,10 +526,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
-                      onPressed: () {
+                      onPressed: () async {
                         Navigator.of(ctx).pop();
-                        // Profilin masallarını ve resimlerini de sil.
-                        SavedStoriesStore.deleteForChild(GlobalState.profiles[index].id);
+                        final removedId = GlobalState.profiles[index].id;
                         setState(() {
                           GlobalState.profiles.removeAt(index);
                           if (GlobalState.activeProfileIndex == index) {
@@ -523,7 +537,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             GlobalState.activeProfileIndex -= 1;
                           }
                         });
-                        GlobalState.saveProfiles();
+                        // Önce profili kalıcı olarak kaldır, sonra masallarını ve
+                        // resimlerini sil.
+                        await GlobalState.saveProfiles();
+                        await SavedStoriesStore.deleteForChild(removedId);
+                        // Aktif çocuk değişmiş olabilir: "Toplam masal" kartı
+                        // silinen çocuğun sayısını göstermeye devam etmesin.
+                        if (mounted) _loadTotalStories();
                       },
                       child: Text(
                         'Sil',

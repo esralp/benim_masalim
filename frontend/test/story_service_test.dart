@@ -1,0 +1,195 @@
+import 'dart:io';
+
+import 'package:benim_masalim/presentation/screens/story_request.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:benim_masalim/services/flutter_story_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+late Directory imagesDir;
+
+List<String> filesOnDisk() => imagesDir.listSync().map((e) => e.uri.pathSegments.last).toList()..sort();
+
+Map<dynamic, dynamic> page(int n, {String? url}) => {'page': n, 'text': 'Metin $n', 'imageUrl': url};
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    final root = Directory.systemTemp.createTempSync('masal_service_');
+    imagesDir = Directory('${root.path}/images')..createSync();
+    StoryImages.debugSetDirectory(imagesDir);
+    addTearDown(() {
+      StoryImages.debugSetDirectory(null);
+      try {
+        root.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+  });
+
+  test('resimsiz masal (kImagesEnabled=false): ağa hiç çıkılmaz, sayfalar sıralı döner', () async {
+    var calls = 0;
+    final service = StoryService(httpClient: MockClient((_) async {
+      calls++;
+      return http.Response('x', 200);
+    }));
+
+    final pages = await service.downloadPages([page(2), page(1), page(3)]);
+
+    expect(calls, 0);
+    expect(pages.map((p) => p.page), [1, 2, 3]);
+    expect(pages.every((p) => p.imagePath.isEmpty), isTrue);
+    expect(filesOnDisk(), isEmpty);
+  });
+
+  test('resimler indirilip kalıcı klasöre kaydedilir', () async {
+    final service = StoryService(httpClient: MockClient((_) async => http.Response('resim-verisi', 200)));
+
+    final pages = await service.downloadPages([page(1, url: 'https://x/1.jpg'), page(2, url: 'https://x/2.jpg')]);
+
+    expect(pages.map((p) => p.imagePath).every((n) => n.endsWith('.jpg')), isTrue);
+    expect(filesOnDisk().length, 2);
+    for (final p in pages) {
+      expect(File('${imagesDir.path}/${p.imagePath}').readAsStringSync(), 'resim-verisi');
+    }
+  });
+
+  test('geçici sunucu hatasında (500) tekrar dener ve düzelirse başarılı olur', () async {
+    var attempts = 0;
+    final service = StoryService(httpClient: MockClient((_) async {
+      attempts++;
+      return attempts < 3 ? http.Response('hata', 500) : http.Response('tamam', 200);
+    }));
+
+    final pages = await service.downloadPages([page(1, url: 'https://x/1.jpg')]);
+
+    expect(attempts, 3);
+    expect(pages.single.imagePath, isNotEmpty);
+  });
+
+  test('ağ hatasında da tekrar dener', () async {
+    var attempts = 0;
+    final service = StoryService(httpClient: MockClient((_) async {
+      attempts++;
+      if (attempts == 1) throw const SocketException('bağlantı yok');
+      return http.Response('tamam', 200);
+    }));
+
+    final pages = await service.downloadPages([page(1, url: 'https://x/1.jpg')]);
+
+    expect(attempts, 2);
+    expect(pages.single.imagePath, isNotEmpty);
+  });
+
+  test('kalıcı hatada (404) TEKRAR DENEMEZ ve anlaşılır hata verir', () async {
+    var attempts = 0;
+    final service = StoryService(httpClient: MockClient((_) async {
+      attempts++;
+      return http.Response('yok', 404);
+    }));
+
+    await expectLater(
+      service.downloadPages([page(1, url: 'https://x/1.jpg')]),
+      throwsA(isA<StoryGenerationException>().having((e) => e.message, 'message', contains('1. sayfa'))),
+    );
+    expect(attempts, 1);
+  });
+
+  test('deneme hakkı bitince StoryGenerationException fırlatır (ham istisna sızmaz)', () async {
+    var attempts = 0;
+    final service = StoryService(httpClient: MockClient((_) async {
+      attempts++;
+      throw http.ClientException('koptu');
+    }));
+
+    await expectLater(
+      service.downloadPages([page(1, url: 'https://x/1.jpg')]),
+      throwsA(isA<StoryGenerationException>()),
+    );
+    expect(attempts, 3);
+  });
+
+  test('bir sayfa başarısız olursa diğer sayfaların indirdiği dosyalar silinir (yetim kalmaz)', () async {
+    final service = StoryService(httpClient: MockClient((request) async {
+      return request.url.path.endsWith('2.jpg') ? http.Response('yok', 404) : http.Response('tamam', 200);
+    }));
+
+    await expectLater(
+      service.downloadPages([
+        page(1, url: 'https://x/1.jpg'),
+        page(2, url: 'https://x/2.jpg'),
+        page(3, url: 'https://x/3.jpg'),
+      ]),
+      throwsA(isA<StoryGenerationException>()),
+    );
+
+    expect(filesOnDisk(), isEmpty);
+  });
+
+  group('backend hata kodlarının sınıflandırılması', () {
+    final service = StoryService(httpClient: MockClient((_) async => http.Response('', 200)));
+    StoryGenerationException map(String code, [String message = '']) =>
+        service.exceptionFor(FirebaseFunctionsException(code: code, message: message));
+
+    test('resource-exhausted: hak doldu; backend mesajı korunur; tekrar denenmez', () {
+      final e = map('resource-exhausted', 'Bugünlük masal hakkın doldu (5 masal).');
+      expect(e.kind, GenerationFailure.quotaExhausted);
+      expect(e.retryable, isFalse);
+      expect(e.message, 'Bugünlük masal hakkın doldu (5 masal).');
+    });
+
+    test('invalid-argument ve failed-precondition: seçimler değişmeli; tekrar denenmez', () {
+      for (final code in ['invalid-argument', 'failed-precondition']) {
+        final e = map(code, 'Bu seçim masal için uygun değil.');
+        expect(e.kind, GenerationFailure.changeChoices, reason: code);
+        expect(e.retryable, isFalse, reason: code);
+        expect(e.message, 'Bu seçim masal için uygun değil.');
+      }
+    });
+
+    test('mesaj gelmezse anlamlı bir varsayılan mesaj kullanılır', () {
+      expect(map('resource-exhausted').message, contains('hakkın doldu'));
+      expect(map('invalid-argument').message, contains('farklı seçimler'));
+    });
+
+    test('geçici sayılan hatalar: ağ/sunucu meşgul, doğrulama, bilinmeyen kod', () {
+      for (final code in ['unavailable', 'deadline-exceeded', 'unauthenticated', 'permission-denied', 'internal', 'unknown']) {
+        final e = map(code, 'ham sunucu mesajı sızmamalı');
+        expect(e.kind, GenerationFailure.transient, reason: code);
+        expect(e.retryable, isTrue, reason: code);
+        expect(e.message, isNot(contains('ham sunucu mesajı')), reason: '$code: iç hata metni kullanıcıya gösterilmemeli');
+      }
+    });
+  });
+
+  test('rapor gönderirken Firebase yoksa, üretim değil bildirime özgü mesaj verir', () async {
+    final service = StoryService(httpClient: MockClient((_) async => http.Response('', 200)));
+    await expectLater(
+      service.reportStory(title: 't', pages: ['x'], reason: ''),
+      throwsA(isA<StoryGenerationException>().having((e) => e.message, 'message', allOf(contains('Bildirim'), isNot(contains('Masal üretimi'))))),
+    );
+  });
+
+  test('QuotaStatus mesajları', () {
+    const normal = QuotaStatus(limit: 5, remaining: 0, globalExhausted: false);
+    expect(normal.isExhausted, isTrue);
+    expect(normal.exhaustedMessage, contains('5 masal'));
+
+    const global = QuotaStatus(limit: 5, remaining: 0, globalExhausted: true);
+    expect(global.exhaustedMessage, contains('çok yoruldu'));
+
+    expect(const QuotaStatus(limit: 5, remaining: 2, globalExhausted: false).isExhausted, isFalse);
+  });
+
+  test('Firebase hazır değilken fetchQuota null döner (çökmez); masal üretimi anlaşılır hata verir', () async {
+    final service = StoryService(httpClient: MockClient((_) async => http.Response('', 200)));
+    expect(await service.fetchQuota(), isNull);
+
+    const request = StoryRequest(childId: 'c', name: 'Ela', age: 6, gender: 'kız');
+    await expectLater(
+      service.generateStory(request),
+      throwsA(isA<StoryGenerationException>().having((e) => e.message, 'message', contains('bu cihazda'))),
+    );
+  });
+}

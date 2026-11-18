@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import '../../services/flutter_story_service.dart';
 import '../../utils/sound_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:math' as math;
 import 'dart:ui';
 import '../widgets/bouncing_button.dart';
+import '../widgets/routes.dart';
 import 'global_state.dart';
 import 'loading_animation_screen.dart'; // Ana sayfaya dönmek için
 import 'story_request.dart';
 import 'story_save_screen.dart'; // Masalı kaydetme ekranı
+
+/// Yeni üretilmiş bir masaldan çıkarken kullanıcının seçeceği yol.
+enum _ExitChoice { save, discard, stay }
 
 class StoryReadingScreen extends StatefulWidget {
   final StoryRequest request;
@@ -34,18 +39,32 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
+  /// "Okunan masal" sayacı bu ekranda en fazla bir kez artar.
+  bool _readCounted = false;
+
   @override
   void initState() {
     super.initState();
-    // Masal okunduğunda sayacı artır ve kaydet
-    GlobalState.activeProfile.readCount++;
-    GlobalState.saveProfiles();
+    // Tek sayfalık bir masalda son sayfa zaten açıktır; sayfa değişimi olmayacağı için burada say.
+    if (widget.pages.length <= 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _countRead());
+    }
   }
 
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  /// Masal SONUNA ulaşılınca "Okunan masal" sayısını bir artırır. (Eskiden ekran
+  /// açılır açılmaz artıyordu: sadece ilk sayfaya bakmak ya da kütüphaneden
+  /// bir masalı açıp kapatmak da "okunmuş" sayılıyordu.)
+  void _countRead() {
+    if (_readCounted) return;
+    _readCounted = true;
+    GlobalState.profileFor(widget.request.childId).readCount++;
+    GlobalState.saveProfiles();
   }
 
   void _nextPage() {
@@ -68,17 +87,70 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
 
   void _goHome() {
     // Splash/tanışma ekranına DEĞİL, doğrudan Ana Sayfa'ya (aktif profille) dön.
-    final active = GlobalState.activeProfile;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (context) => LoadingAnimationScreen(
-          name: active.name,
-          age: active.age,
-          gender: active.gender,
-        ),
-      ),
+      AppRoutes.fade(const LoadingAnimationScreen()),
       (route) => false,
     );
+  }
+
+  void _openSaveScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => StorySaveScreen(
+          request: widget.request,
+          pages: widget.pages,
+        ),
+      ),
+    );
+  }
+
+  /// Çıkış isteği (kapatma butonu ya da sistem geri tuşu).
+  /// Kütüphaneden açılmış masal: doğrudan geri döner. Yeni üretilmiş masal:
+  /// kaydedilmeden çıkılırsa masal ve günlük hak boşa gideceği için önce sorar.
+  Future<void> _requestExit() async {
+    if (widget.isSavedStory) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final choice = await showDialog<_ExitChoice>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Masaldan çıkılsın mı?'),
+        content: const Text(
+          'Bu masalı kaydetmezsen kaybolacak ve bir daha okuyamayacaksın.',
+        ),
+        actionsOverflowAlignment: OverflowBarAlignment.end,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(_ExitChoice.discard),
+            child: const Text('Kaydetmeden çık', style: TextStyle(color: Color(0xFFD32F2F))),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(_ExitChoice.stay),
+            child: const Text('Okumaya devam'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(_ExitChoice.save),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+
+    switch (choice) {
+      case _ExitChoice.save:
+        _openSaveScreen();
+      case _ExitChoice.discard:
+        // Kaydedilmeyecek masalın resimleri diskte yetim kalmasın.
+        await StoryImages.deleteAll(widget.pages.map((p) => p['imagePath'] as String));
+        if (mounted) _goHome();
+      case _ExitChoice.stay:
+      case null:
+        break;
+    }
   }
 
   @override
@@ -86,177 +158,157 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
     final h = MediaQuery.of(context).size.height;
     final w = MediaQuery.of(context).size.width;
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // Arka Plan (Rengarenk olmayan, sade ve temiz arka plan)
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/arkaplan.jpg',
-              fit: BoxFit.cover,
-            ),
-          ),
-
-          // Geri Dönüş ve Kapatma
-          // TODO: Şimdilik yorum satırına alındı (kanka isteği üzerine).
-          // Positioned(
-          //   top: 40,
-          //   left: 16,
-          //   child: IconButton(
-          //     icon: const Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
-          //     onPressed: () {
-          //       if (widget.isSavedStory) {
-          //         // Kütüphaneden açılmıştı, sadece oraya geri dön.
-          //         Navigator.of(context).pop();
-          //       } else {
-          //         // Yeni üretilen bir masaldan kaydetmeden çıkılıyor -> Ana Sayfa.
-          //         _goHome();
-          //       }
-          //     },
-          //   ),
-          // ),
-
-          // Sayfa İçeriği (PageView)
-          Positioned(
-            top: 0, // Üst boşluk artık sayfaya göre _buildStoryPage içinde ayarlanıyor
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: PageView.builder(
-              controller: _pageController,
-              onPageChanged: (index) {
-                SoundHelper.playPageFlipSound();
-                  setState(() {
-                  _currentPage = index;
-                });
-              },
-              itemCount: widget.pages.length,
-              itemBuilder: (context, index) {
-                return _buildStoryPage(widget.pages[index], w, h, index == 0);
-              },
-            ),
-          ),
-
-          // Alt Gezinme Butonları ve Sayfa Göstergesi
-          Positioned(
-            bottom: 30,
-            left: 20,
-            right: 20,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Geri Butonu
-                Opacity(
-                  opacity: _currentPage > 0 ? 1.0 : 0.0,
-                  child: BouncingButton(
-                    onTap: _currentPage > 0 ? _prevPage : () {},
-                    child: const Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16), size: 28),
-                    ),
-                  ),
-                ),
-
-                // Sayfa Göstergesi (Sade metin)
-                Container(
-                  alignment: Alignment.center,
-                  child: Text(
-                    'Sayfa ${_currentPage + 1} / ${widget.pages.length}',
-                    style: GoogleFonts.fredoka(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF4A2B0F), // Koyu kahverengi
-                    ),
-                  ),
-                ),
-
-                // İleri Butonu veya Bitiş Butonu
-                _currentPage < widget.pages.length - 1
-                    ? BouncingButton(
-                        onTap: _nextPage,
-                        child: const Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: Icon(Icons.arrow_forward_ios, color: Color(0xFF5C3A16), size: 28),
-                        ),
-                      )
-                    : BouncingButton(
-                        onTap: () {
-                          if (widget.isSavedStory) {
-                            // Zaten kaydedilmiş bir masal, tekrar kaydetme sorulmaz.
-                            Navigator.of(context).pop();
-                            return;
-                          }
-                          // Bitiş Aksiyonu -> Kaydetme Ekranına Geç
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => StorySaveScreen(
-                                request: widget.request,
-                                pages: widget.pages,
-                              ),
-                            ),
-                          );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: Icon(Icons.check, color: Color(0xFF5C3A16), size: 28),
-                        ),
-                      ),
-              ],
-            ),
-          ),
-
-          // ─── İÇERİĞİ BİLDİR (Google Play yapay zekâ içerik politikası şartı) ───
-          Positioned(
-            top: 0,
-            right: 4,
-            child: SafeArea(
-              child: IconButton(
-                tooltip: 'Bu masalı bildir',
-                icon: const Icon(Icons.flag_outlined, color: Color(0xFF5C3A16), size: 26),
-                onPressed: _showReportDialog,
+    // Android'in sistem geri tuşu da aynı çıkış mantığını kullansın. Kütüphaneden
+    // açılan masalda doğrudan geri dönülür; yeni masalda önce sorulur.
+    return PopScope(
+      canPop: widget.isSavedStory,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _requestExit();
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            // Arka Plan (Rengarenk olmayan, sade ve temiz arka plan)
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/arkaplan.jpg',
+                fit: BoxFit.cover,
               ),
             ),
-          ),
-        ],
+
+            // Sayfa İçeriği (PageView)
+            Positioned(
+              top: 0, // Üst boşluk artık sayfaya göre _buildStoryPage içinde ayarlanıyor
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: PageView.builder(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  SoundHelper.playPageFlipSound();
+                  setState(() {
+                    _currentPage = index;
+                  });
+                  if (index >= widget.pages.length - 1) _countRead();
+                },
+                itemCount: widget.pages.length,
+                itemBuilder: (context, index) {
+                  return _buildStoryPage(widget.pages[index], w, h, index == 0, index == widget.pages.length - 1);
+                },
+              ),
+            ),
+
+            // Alt Gezinme Butonları ve Sayfa Göstergesi
+            Positioned(
+              bottom: 30,
+              left: 20,
+              right: 20,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Geri Butonu
+                  Opacity(
+                    opacity: _currentPage > 0 ? 1.0 : 0.0,
+                    child: IgnorePointer(
+                      ignoring: _currentPage == 0,
+                      child: ExcludeSemantics(
+                        excluding: _currentPage == 0,
+                        child: BouncingButton(
+                          semanticLabel: 'Önceki sayfa',
+                          onTap: _prevPage,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8.0),
+                            child: Icon(Icons.arrow_back_ios_new, color: Color(0xFF5C3A16), size: 28),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Sayfa Göstergesi (Sade metin)
+                  Container(
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Sayfa ${_currentPage + 1} / ${widget.pages.length}',
+                      style: GoogleFonts.fredoka(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF4A2B0F), // Koyu kahverengi
+                      ),
+                    ),
+                  ),
+
+                  // İleri Butonu veya Bitiş Butonu
+                  _currentPage < widget.pages.length - 1
+                      ? BouncingButton(
+                          semanticLabel: 'Sonraki sayfa',
+                          onTap: _nextPage,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8.0),
+                            child: Icon(Icons.arrow_forward_ios, color: Color(0xFF5C3A16), size: 28),
+                          ),
+                        )
+                      : BouncingButton(
+                          semanticLabel: 'Masalı bitir',
+                          onTap: () {
+                            if (widget.isSavedStory) {
+                              // Zaten kaydedilmiş bir masal, tekrar kaydetme sorulmaz.
+                              Navigator.of(context).pop();
+                              return;
+                            }
+                            // Bitiş Aksiyonu -> Kaydetme Ekranına Geç
+                            _openSaveScreen();
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.all(8.0),
+                            child: Icon(Icons.check, color: Color(0xFF5C3A16), size: 28),
+                          ),
+                        ),
+                ],
+              ),
+            ),
+
+            // ─── KAPAT ───
+            // Yeni masalda kaydetme sorusuyla, kütüphaneden açılanda doğrudan çıkar.
+            // (Eskiden bu buton yoktu: iOS'ta masaldan çıkmanın tek yolu 4 sayfayı
+            // bitirmekti.)
+            Positioned(
+              top: 0,
+              left: 4,
+              child: SafeArea(
+                child: IconButton(
+                  tooltip: 'Kapat',
+                  icon: const Icon(Icons.close, size: 28, color: Color(0xFF5C3A16)),
+                  onPressed: _requestExit,
+                ),
+              ),
+            ),
+
+            // ─── İÇERİĞİ BİLDİR (Google Play yapay zekâ içerik politikası şartı) ───
+            Positioned(
+              top: 0,
+              right: 4,
+              child: SafeArea(
+                child: IconButton(
+                  tooltip: 'Bu masalı bildir',
+                  icon: const Icon(Icons.flag_outlined, color: Color(0xFF5C3A16), size: 26),
+                  onPressed: _showReportDialog,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Future<void> _showReportDialog() async {
-    final reasonController = TextEditingController();
-    final send = await showDialog<bool>(
+    // null = vazgeçildi; "" = nedensiz gönder.
+    final reason = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Bu masalı bildir'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Masalda çocuğa uygun olmayan bir şey mi gördünüz? '
-              'Bize bildirin, inceleyelim.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              maxLength: 300,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Neyi uygunsuz buldunuz? (isteğe bağlı)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Bildir')),
-        ],
-      ),
+      builder: (ctx) => const _ReportDialog(),
     );
-    final reason = reasonController.text.trim();
-    reasonController.dispose();
-    if (send != true || !mounted) return;
+    if (reason == null || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -265,13 +317,48 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
         pages: widget.pages.map((p) => p['text'] as String).toList(),
         reason: reason,
       );
-      messenger.showSnackBar(const SnackBar(content: Text('Teşekkürler, bildiriminiz bize ulaştı.')));
+      _snack(messenger, 'Teşekkürler, bildiriminiz bize ulaştı.');
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+      _snack(messenger, e.toString());
     }
   }
 
-  Widget _buildStoryPage(Map<String, dynamic> pageData, double w, double h, bool isFirstPage) {
+  /// Mesajı, alttaki sayfa/ileri-geri oklarının ÜSTÜNDE yüzen bir şerit olarak gösterir.
+  /// (Eskiden varsayılan şerit ekranın dibine yapışıp ~4 sn boyunca okları örtüyordu.)
+  void _snack(ScaffoldMessengerState messenger, String text) {
+    messenger.showSnackBar(SnackBar(
+      content: Text(text),
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+    ));
+  }
+
+  /// Resimsiz sayfalarda (resim üretimi kapalıyken) boş bir kare yerine küçük
+  /// bir süs gösterilir; metne daha çok yer kalır.
+  Widget _buildNoImageOrnament(double w) {
+    const gold = Color(0xFFD9B45C);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: SizedBox(
+        width: w * 0.5,
+        child: Row(
+          children: [
+            Expanded(child: Container(height: 2, color: gold.withValues(alpha: 0.6))),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: Icon(Icons.auto_awesome, color: gold, size: 26),
+            ),
+            Expanded(child: Container(height: 2, color: gold.withValues(alpha: 0.6))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoryPage(Map<String, dynamic> pageData, double w, double h, bool isFirstPage, bool isLastPage) {
+    // Resim karesi kısa ekranlarda küçülür (390x844'te 0.72*w ile aynı kalır). Eskiden her
+    // ekranda sabit w*0.72 idi; 320x568 gibi ekranlarda metne neredeyse yer kalmıyordu.
+    final imageSide = math.min(w * 0.72, math.max(120.0, h * 0.34));
     final image = StoryImages.provider(pageData['imagePath'] as String);
     final text = pageData['text'] as String;
 
@@ -298,7 +385,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
                       'assets/images/masal_resim_1.webp',
                       width: w * 0.72,
                       fit: BoxFit.contain,
-                      color: Colors.black.withOpacity(0.3), // Yarı saydam siyah
+                      color: Colors.black.withValues(alpha: 0.3), // Yarı saydam siyah
                     ),
                   ),
                 ),
@@ -327,67 +414,71 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
             ),
           ),
 
-        // Resim Alanı (Üstte) - Tıklanınca büyüme özelliği eklendi
-        GestureDetector(
-          onTap: () {
-            if (image == null) return; // Büyütülecek resim yok
-            showDialog(
-              context: context,
-              builder: (context) => Dialog(
-                backgroundColor: Colors.transparent,
-                insetPadding: const EdgeInsets.all(16),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Yakınlaştırılabilir resim alanı
-                    InteractiveViewer(
-                      panEnabled: true,
-                      minScale: 1.0,
-                      maxScale: 4.0,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: Image(image: image, fit: BoxFit.contain),
-                      ),
-                    ),
-                    // Kapatma butonu
-                    Positioned(
-                      top: 10,
-                      right: 10,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.5),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          icon: const Icon(Icons.close, color: Colors.white, size: 28),
-                          onPressed: () => Navigator.of(context).pop(),
+        // Resim Alanı (Üstte) - Tıklanınca büyüme özelliği eklendi.
+        // Resim yoksa boş çerçeve yerine küçük bir süs gösterilir.
+        if (image == null)
+          _buildNoImageOrnament(w)
+        else
+          GestureDetector(
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (context) => Dialog(
+                  backgroundColor: Colors.transparent,
+                  insetPadding: const EdgeInsets.all(16),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Yakınlaştırılabilir resim alanı
+                      InteractiveViewer(
+                        panEnabled: true,
+                        minScale: 1.0,
+                        maxScale: 4.0,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image(image: image, fit: BoxFit.contain),
                         ),
                       ),
-                    ),
-                  ],
+                      // Kapatma butonu
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.5),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            tooltip: 'Kapat',
+                            icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              );
+            },
+            child: Container(
+              width: imageSide,
+              height: imageSide,
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDF8EE), // Resim yüklenene kadar görünen renk
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFD9B45C), width: 4),
+                image: DecorationImage(image: image, fit: BoxFit.cover),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 12,
+                    offset: Offset(0, 6),
+                  ),
+                ],
               ),
-            );
-          },
-          child: Container(
-            width: w * 0.72,
-            height: w * 0.72,
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFDF8EE), // Resim yüklenene kadar görünen renk
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFD9B45C), width: 4),
-              image: image != null ? DecorationImage(image: image, fit: BoxFit.cover) : null,
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 12,
-                  offset: Offset(0, 6),
-                ),
-              ],
             ),
           ),
-        ),
 
         // Metin Alanı - Parşömen (Altta Tam Genişlik ve Tabana Oturmuş)
         Expanded(
@@ -406,18 +497,90 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
               physics: const BouncingScrollPhysics(),
               // Butonların üstünü örtmemesi için bottom padding'i 100 verdik
               padding: const EdgeInsets.only(left: 14, right: 14, bottom: 100, top: 40),
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.fredoka(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w600,
-                  height: 1.5,
-                  color: const Color(0xFF3E2723),
-                ),
+              child: Column(
+                children: [
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.fredoka(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                      color: const Color(0xFF3E2723),
+                    ),
+                  ),
+                  // Masalın yapay zekâ ile yazıldığını ebeveyn de, çocuk da görsün.
+                  if (isLastPage) ...[
+                    const SizedBox(height: 18),
+                    Text(
+                      '✨ Bu masal yapay zekâ ile yazıldı.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.fredoka(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF6D4C41),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Bu masalı bildir" popup'ı. Metin kutusunun controller'ını kendisi yönetir:
+/// popup'ın kapanış animasyonu bittikten sonra dispose edilir (eskiden
+/// `showDialog` döner dönmez dispose edildiği için debug modda hata verebiliyordu).
+/// Vazgeçilirse null, gönderilirse yazılan neden ("" olabilir) döner.
+class _ReportDialog extends StatefulWidget {
+  const _ReportDialog();
+
+  @override
+  State<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends State<_ReportDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text('Bu masalı bildir'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Masalda çocuğa uygun olmayan bir şey mi gördünüz? '
+            'Bize bildirin, inceleyelim.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            maxLength: 300,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: 'Neyi uygunsuz buldunuz? (isteğe bağlı)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
+        ElevatedButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Bildir'),
         ),
       ],
     );

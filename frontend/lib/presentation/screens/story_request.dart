@@ -66,6 +66,49 @@ class StoryRequest {
   /// Kütüphane kartında ve masal başlığında kullanılacak kısa özet.
   String get title {
     final place = clean(mekan);
-    return place.isNotEmpty ? '$place Macerası' : "$name'in Masalı";
+    return place.isNotEmpty ? '$place Macerası' : '${turkishGenitive(name)} Masalı';
   }
+}
+
+/// Türkçe tamlayan eki (-in/-ın/-un/-ün) ünlü uyumuna göre: "Elif'in", "Ela'nın",
+/// "Uğur'un", "Ali'nin", "Gül'ün". (Eskiden her isme "'in" ekleniyordu.)
+String turkishGenitive(String name) {
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) return '';
+  final last = trimmed.split(RegExp(r'\s+')).last;
+  // Türkçe küçük harf: I → ı, İ → i (Dart'ın toLowerCase'i bunu yapmaz).
+  final lower = last.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+
+  const vowels = 'aeıioöuüâîû';
+  String? lastVowel;
+  for (var i = lower.length - 1; i >= 0; i--) {
+    if (vowels.contains(lower[i])) {
+      lastVowel = lower[i];
+      break;
+    }
+  }
+
+  // İnce "l" ile biten birkaç yaygın ad: son ünlü "a" olsa da ek ince gelir
+  // ("Kemal'ın" değil "Kemal'in").
+  const softL = {'kemal', 'cemal', 'celal', 'hilal', 'bilal', 'nihal', 'helal'};
+  if (softL.contains(lower)) lastVowel = 'e';
+
+  final String suffix;
+  switch (lastVowel) {
+    case 'a':
+    case 'ı':
+    case 'â':
+      suffix = 'ın';
+    case 'o':
+    case 'u':
+    case 'û':
+      suffix = 'un';
+    case 'ö':
+    case 'ü':
+      suffix = 'ün';
+    default: // e, i, î ve hiç ünlüsü olmayanlar
+      suffix = 'in';
+  }
+  final endsWithVowel = vowels.contains(lower[lower.length - 1]);
+  return "$trimmed'${endsWithVowel ? 'n' : ''}$suffix";
 }
