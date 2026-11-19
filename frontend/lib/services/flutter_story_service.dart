@@ -325,6 +325,23 @@ class StoryService {
     }
   }
 
+  /// Resim adresi güvenilir mi? Yalnızca https ve resim servisimizin (fal.ai) sunucuları
+  /// kabul edilir; başka bir şema (http, file, data...), kullanıcı bilgisi, farklı port ya da
+  /// başka bir alan adı reddedilir.
+  ///
+  /// fal.ai resim adreslerini başka bir alan adına taşırsa BURASI güncellenmelidir; resimler
+  /// açılırken (kImagesEnabled = true) bir masalla denenmelidir.
+  @visibleForTesting
+  static bool isTrustedImageUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return false;
+    if (uri.userInfo.isNotEmpty) return false;
+    if (uri.hasPort && uri.port != 443) return false;
+    final host = uri.host.toLowerCase();
+    const trusted = ['fal.media', 'fal.run'];
+    return trusted.any((domain) => host == domain || host.endsWith('.$domain'));
+  }
+
   /// Görseli indirir; geçici hatalarda (ağ, zaman aşımı, 5xx) birkaç kez dener.
   /// Masalı üretmek için günlük hak zaten harcandı; geçici bir kesinti yüzünden
   /// masalı (ve hakkı) kaybetmek istemiyoruz.
@@ -345,6 +362,8 @@ class StoryService {
   /// Verilen URL'deki görseli indirir, uygulamanın kalıcı belgeler
   /// klasörüne kaydeder (cache değil, silinmesin diye) ve dosya adını döner.
   Future<String> _downloadAndSaveImage(String url, int pageNumber) async {
+    // Backend'den gelen adres olsa bile yalnızca güvenilir bir kaynaktan indiririz.
+    if (!isTrustedImageUrl(url)) throw _DownloadFailure(retryable: false);
     try {
       final response = await _http.get(Uri.parse(url)).timeout(_imageTimeout);
       if (response.statusCode != 200) {

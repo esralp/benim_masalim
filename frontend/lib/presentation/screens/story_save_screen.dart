@@ -1,12 +1,13 @@
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/achievement_service.dart';
 import '../../services/flutter_story_service.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
+import '../widgets/sign_button.dart';
 import '../widgets/story_cover.dart';
 import 'library_screen.dart';
 import 'loading_animation_screen.dart';
@@ -68,9 +69,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kaydederken bir hata oluştu: $e')),
-      );
+      showMagicSnack(ScaffoldMessenger.of(context), 'Kaydederken bir hata oluştu: $e');
       return;
     }
 
@@ -101,6 +100,8 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     // Kapak, kısa ekranlarda küçülür (eskiden her ekranda ekran genişliğinin %70'iydi
     // ve 320x568 gibi ekranlarda içerik taşıyordu).
     final coverSide = math.min(w * 0.70, math.max(140.0, h * 0.30));
+    // Buton genişliği: telefonda ekranın %84'ü; tablette içerik 9:16 genişliğini aşmaz (ana menüdeki gibi).
+    final buttonWidth = math.min(w, h * 0.5625) * 0.84;
     // Resimsiz masalda (imagePath boş) kapak alanında kitap simgeli yer tutucu görünür.
     final cover = widget.pages.isNotEmpty
         ? StoryImages.provider(widget.pages.first['imagePath'] as String)
@@ -188,31 +189,35 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 10),
+                  SizedBox(height: math.min(28.0, h * 0.035)),
 
-                  Column(
-                    children: [
-                      // Kaydet Butonu
-                      Transform.translate(
-                        offset: const Offset(0, -10), // Resme yakınlık
-                        child: BouncingButton(
+                  // Ahşap tabela butonlar (ana menüdekilerle aynı). Eskiden saydam kenar boşluğu çok
+                  // olan küçük bir görsel kullanılıyordu; tahta, kutusunun yarısından azını kaplıyordu.
+                  SizedBox(
+                    width: buttonWidth,
+                    child: Column(
+                      children: [
+                        SignButton(
+                          asset: 'assets/images/buton_ahsap_yeni.webp',
+                          label: _saving ? 'Kaydediliyor...' : 'Masalı Kaydet',
+                          textColor: const Color(0xFFFFF0D0),
+                          shadowColor: const Color(0xCC3A2208),
+                          textLeftFraction: 0.22,
                           onTap: _saving ? () {} : _saveAndGoToLibrary,
-                          child: _buildWoodButton(
-                            _saving ? 'Kaydediliyor...' : 'Masalı Kaydet',
-                            w * 0.95, // Genişliği biraz daha artırdık
-                          ),
                         ),
-                      ),
-                      // Kaydetme Butonu
-                      Transform.translate(
-                        offset: const Offset(0, -55), // Butonlar arası mesafeyi ayarladık
-                        child: BouncingButton(
+                        SizedBox(height: math.min(18.0, h * 0.022)),
+                        SignButton(
+                          asset: 'assets/images/buton_koyu_yeni.webp',
+                          label: 'Kaydetme',
+                          textColor: const Color(0xFFF5D9A8),
+                          shadowColor: const Color(0xCC241202),
+                          textLeftFraction: 0.22,
                           onTap: _saving ? () {} : _discardAndGoHome,
-                          child: _buildWoodButton('Kaydetme', w * 0.95), // Genişliği artırdık
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 12),
                 ],
               ),
                   ),
@@ -222,60 +227,6 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
           ),
         ],
       ),
-      ),
-    );
-  }
-
-  Widget _buildWoodButton(String text, double width) {
-    final height = width / 3.4; // Oranı değiştirdik: Buton artık boyuna (yukarıdan aşağıya) çok daha ince olacak
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Stack(
-        children: [
-          // GÖLGE KATMANI
-          Transform.translate(
-            offset: const Offset(4, 6),
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-              child: Image.asset(
-                'assets/images/buton_kendi_tema.webp',
-                width: width,
-                height: height,
-                fit: BoxFit.fill,
-                color: Colors.black.withValues(alpha: 0.4),
-              ),
-            ),
-          ),
-          // GERÇEK BUTON RESMİ
-          Image.asset(
-            'assets/images/buton_kendi_tema.webp',
-            width: width,
-            height: height,
-            fit: BoxFit.fill,
-          ),
-          // İKON VE YAZI
-          Align(
-            alignment: Alignment.center,
-            child: Transform.translate(
-              offset: const Offset(-6, 3), // Sağa kaydırmak yerine sola kaydırıyoruz
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.berkshireSwash(
-                      fontSize: 22, // Yazı boyutunu hafif küçülttük, taşmayı tamamen önlüyor
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF4A2B0F),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

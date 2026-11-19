@@ -22,14 +22,38 @@ Debug cihazda masal üretmek için App Check debug jetonunu Firebase Console'a e
 
 ## Yayına çıkmadan önce doldurulacaklar
 - **Gizlilik politikası adresi:** `lib/presentation/screens/about_screen.dart` içindeki
-  `kPrivacyPolicyUrl`. Boşken ekranda hiçbir adres gösterilmez.
+  `kPrivacyPolicyUrl`. **https** olmalı ve Play Console'daki mağaza sayfasıyla AYNI olmalı. Boşken
+  (ya da https değilken) ekranda hiçbir bağlantı gösterilmez. Doluyken Hakkında ekranında
+  "Gizlilik politikasını aç" düğmesi çıkar; çocuk tarayıcıya gidemesin diye önce yetişkin sorusu sorulur.
+- **İletişim e-postası:** aynı dosyadaki `kContactEmail`. Veri silme talepleri için bir yol gerekir
+  (Play Veri güvenliği formu bunu sorar). Doluyken "İletişim" bölümü ve silme metni görünür.
 - **Ebeveyn bilgilendirme metni:** `lib/presentation/widgets/parental_notice.dart` ve
   `about_screen.dart`'taki metinler kısa bir bilgilendirmedir, hukuki metin DEĞİLDİR. Gizlilik
   politikasıyla birlikte (KVKK / Google Play Aileler politikası vb. açısından) gözden geçirilmeli.
   Metin önemli ölçüde değişirse `GlobalState._parentalNoticeKey` sürümünü artır: ebeveynlerden
-  yeniden onay istenir.
+  yeniden onay istenir (şu an v2). Metindeki saklama süreleri backend'le aynı olmalı
+  (`backend/functions/index.js`: `USAGE_TTL_DAYS`, `REPORT_TTL_DAYS`); `test/about_screen_test.dart` denetler.
 - **Resimli masallar:** fal.ai kredisi yüklenince `lib/services/flutter_story_service.dart`
-  içindeki `kImagesEnabled` değerini `true` yap.
+  içindeki `kImagesEnabled` değerini `true` yap. Bunu yapınca: (1) resim sağlayıcısını (fal.ai)
+  ebeveyn bilgilendirmesine, Hakkında metnine ve gizlilik politikasına ekle; (2) `isTrustedImageUrl`
+  yalnızca `fal.media` ve `fal.run` alan adlarını kabul eder, fal.ai adresleri taşırsa güncelle ve
+  bir masalla dene.
+- **Yükleme anahtarı (upload keystore) ve imza:** Play Store'a yüklenecek paket (AAB) bir anahtarla
+  imzalanmalı. `android/key.properties` yokken AAB derlemesi bilerek HATA verir (debug anahtarıyla
+  imzalı paket Play'e yüklenemez); APK derlemeleri (yerel deneme) etkilenmez.
+  1. Anahtarı oluştur (repo DIŞINDA, güvenli bir yerde; yedekle, şifreleri kaybetme):
+     `keytool -genkey -v -keystore C:/Users/KULLANICI/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+  2. `android/key.properties` dosyasını oluştur (git'e girmez):
+     ```
+     storePassword=...
+     keyPassword=...
+     keyAlias=upload
+     storeFile=C:/Users/KULLANICI/upload-keystore.jks
+     ```
+  3. `flutter build appbundle --release`
+  4. Parmak izlerini al (`keytool -list -v -keystore ... -alias upload`) ve SHA-256'yı Firebase App
+     Check'e (Play Integrity), SHA-1'i Google Cloud API anahtarı kısıtına ekle. Play Uygulama
+     İmzalama'nın kendi SHA-256 değerini de ekle.
 
 ## Kod yapısı (kısaca)
 | Yer | Ne var |
@@ -47,6 +71,40 @@ Debug cihazda masal üretmek için App Check debug jetonunu Firebase Console'a e
   (`test/menu_screen_test.dart`, `test/generating_story_screen_test.dart`,
   `test/layout_fixes_test.dart`) gerçek telefon boyutlarını ve büyük yazı ayarını kapsar.
 - **Hata türleri:** `StoryGenerationException.kind` ekrana ne gösterileceğini belirler: geçici
-  hatalarda "Tekrar Dene", seçim sorunlarında "Seçimlere dön", günlük hak bitince "Tamam".
-- **Testlerde fontlar:** düzen ölçen testlerde `GoogleFonts.pendingFonts()` beklenmeli; aksi halde
-  Flutter her harfi çok geniş çizen test fontunu kullanır ve sahte taşma görülür.
+  hatalarda "Vazgeç" (ana sayfaya döner) ve "Tekrar Dene", seçim sorunlarında "Seçimlere dön",
+  günlük hak bitince "Tamam".
+- **Yetişkin kapısı:** `ParentalGate` (`widgets/parental_gate.dart`): çocuğun yanlışlıkla ya da
+  kendi başına yapmaması gereken işlemlerin (verinin yapay zekâya gönderilmesini onaylamak, dış
+  bağlantı açmak) önünde, iki basamaklı × tek basamaklı bir çarpma sorusu sorar. Yeni bir dış
+  bağlantı ya da onay eklenirse mutlaka bundan geçirilmelidir.
+- **Popup ve bildirimler:** uyarı pencereleri için `MagicDialog` (`widgets/magic_dialog.dart`),
+  kısa bildirimler için `showMagicSnack` (`widgets/magic_snack.dart`), köşe düğmeleri için
+  `MagicIconButton` kullanılır. Varsayılan `AlertDialog` ve `SnackBar` KULLANILMAZ; bunu
+  `test/magic_dialog_test.dart` içindeki kural testi denetler.
+- **Seçim sayfası kaydırılmaz:** sihirbaz adımları (`story_selection_screen.dart`) sabittir.
+  İçerik ekrana sığmıyorsa bütün sayfa orantılı küçülür (FittedBox); modern telefonlarda
+  küçülme olmaz. Sürüklenen kutu, küçültme ölçeğini `dragAnchorStrategy` ile hesaba katar.
+- **Sihirbaz geçişi hep aynı:** her adımda seçimden sonra 250 ms bekleme, ardından ortak
+  `AppRoutes.slide` (600 ms, sağdan kayma). Adıma özel süre/eğri verilmez; `test/story_selection_guard_test.dart`
+  tüm adımların aynı davrandığını denetler.
+- **Dokunmayı yakalayan süsler:** ekranın üstüne bindirilen süs çizimleri (bulutlar gibi)
+  dokunmayı yakalamamalıdır, yoksa altlarındaki butonlar çalışmaz. `MagicalCloudsPainter`
+  bunu `hitTest => false` ile yapar.
+- **Kahraman adı ekranı ve klavye:** düzen yalnızca ekran boyutuna ve "görülen en büyük" üst
+  boşluğa bağlıdır; klavye açılınca sayfa yeniden ölçülmez ve ayıcık animasyonu durur
+  (`TickerMode`). Bu ekran tam ekran (immersive) modu KULLANMAZ: bazı telefonlar klavyeyle
+  durum çubuğunu geri getirip sayfayı sıçratıyordu. Davranış `test/splash_keyboard_test.dart`
+  ile korunur.
+- **Animasyonlu WebP'ler (ayıcıklar):** Flutter'ın kendi oynatıcısıyla (`Image.asset`) çalışır;
+  kareler ihtiyaç oldukça çözülür. Hız, dosyanın kare sürelerindedir (`waving_bear.webp`:
+  42 ms ≈ 24 kare/sn; dosya yeniden dışa aktarılırsa süreleri kontrol et, test denetler).
+  Sürekli oynayan animasyon kendi `RepaintBoundary`'sinde olmalıdır; yoksa her kare bütün sayfayı
+  yeniden çizer. (Eskiden `gif` paketi 100 karenin hepsini önceden çözüp ~144 MB bellek tutuyordu.)
+- **Android pencere zemini:** `values/colors.xml` içindeki `app_window_background` (krem). Klavye
+  açılıp kapanırken Android pencereyi yeniden boyutlandırır; çizim geriden gelirse bu zemin görünür,
+  beyaz olunca "beyaz çizgi" gibi parlıyordu. Native kaynak değişiklikleri hot restart ile değil,
+  uygulamayı yeniden kurarak (`flutter run`) devreye girer.
+- **Performansı hangi modda ölçmeli:** debug modu çok yavaştır (özellikle orta seviye
+  telefonlarda); akıcılığı `flutter run --profile` ile değerlendir. Profile modunda App Check yine
+  debug sağlayıcısını kullanır (`kReleaseMode` false), yani masal üretimi de çalışır. `--release`
+  derlemesi Play Integrity ister; Play Store dışından kurulunca masal üretimi "doğrulanamadı" der.

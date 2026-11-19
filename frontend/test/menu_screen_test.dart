@@ -1,11 +1,21 @@
+import 'dart:io';
+
 import 'package:benim_masalim/presentation/screens/about_screen.dart';
 import 'package:benim_masalim/presentation/screens/global_state.dart';
 import 'package:benim_masalim/presentation/screens/loading_animation_screen.dart';
+import 'package:benim_masalim/presentation/screens/profile_screen.dart';
+import 'package:benim_masalim/presentation/screens/saved_stories.dart';
 import 'package:benim_masalim/presentation/screens/story_selection_screen.dart';
+import 'package:benim_masalim/presentation/widgets/bouncing_button.dart';
+import 'package:benim_masalim/presentation/widgets/magic_icon_button.dart';
+import 'package:benim_masalim/presentation/widgets/magical_clouds.dart';
+import 'package:benim_masalim/services/flutter_story_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_helpers.dart';
 
 const _labels = ['Maceramı Başlat', 'Kütüphane', 'Profil ve Başarılar'];
 
@@ -101,6 +111,112 @@ void main() {
     });
   });
 
+  group('ana menü: dokunma ve konum', () {
+    Finder bookImage() => find.byWidgetPredicate(
+        (w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.endsWith('kitap.webp'));
+
+    testWidgets('bulut çizimi dokunmayı yakalamaz (alttaki butonun alt kısmına basınca buton çalışmıyordu)', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => taps++)),
+              // Ekranın dibindeki bulutlar, menüdekiyle aynı biçimde butonların ÜSTÜNDE durur.
+              Positioned(
+                bottom: -20,
+                left: 0,
+                right: 0,
+                child: SizedBox(height: 150, child: CustomPaint(painter: MagicalCloudsPainter())),
+              ),
+            ],
+          ),
+        ),
+      ));
+
+      // Bulutların bulunduğu bölgeye (alt 100 px) basılınca alttaki dokunma alanı çalışmalı.
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      await tester.tapAt(Offset(size.width / 2, size.height - 40));
+      expect(taps, 1);
+      expect(MagicalCloudsPainter().hitTest(const Offset(10, 10)), isFalse);
+    });
+
+    group('menü ekranında', () {
+      late Directory root;
+
+      setUp(() {
+        root = Directory.systemTemp.createTempSync('menu_touch_');
+        SavedStoriesStore.useDirectory(root);
+        StoryImages.debugSetDirectory(Directory('${root.path}/images')..createSync());
+        addTearDown(() {
+          SavedStoriesStore.useDirectory(null);
+          StoryImages.debugSetDirectory(null);
+          try {
+            root.deleteSync(recursive: true);
+          } catch (_) {}
+        });
+      });
+
+      testWidgets('"Profil ve Başarılar" butonuna alt kenarına yakın yerden de basılır', (tester) async {
+        await _precacheMenu(tester);
+        var sawOverlapWithClouds = false;
+        // Kısa ekranlarda buton bulut bölgesine (alt ~130 px) girer.
+        for (final size in const [Size(320, 568), Size(360, 640), Size(390, 844)]) {
+          phone(tester, size.width, size.height);
+          await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
+          await tester.pump(const Duration(milliseconds: 200));
+
+          final button = find.ancestor(of: find.text('Profil ve Başarılar'), matching: find.byType(BouncingButton));
+          final rect = tester.getRect(button);
+          final tapPoint = Offset(rect.center.dx, rect.bottom - 5);
+          if (tapPoint.dy > size.height - 130) sawOverlapWithClouds = true;
+
+          await tester.tapAt(tapPoint);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 700));
+          expect(find.byType(ProfileScreen), findsOneWidget, reason: '$size: alt kenardan basış butona ulaşmadı');
+          await tester.pumpWidget(const SizedBox()); // sıradaki boyut için temizle
+        }
+        expect(sawOverlapWithClouds, isTrue, reason: 'bu test en az bir ekranda buton-bulut çakışmasını denemeliydi');
+      });
+
+      testWidgets('kitap, logo ve butonlar eskisinden yukarıda durur (menü içeriği aşağı kaymıyor)', (tester) async {
+        await _precacheMenu(tester);
+        phone(tester, 390, 844);
+        await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // Eski düzende (üst boşluk h*0.12) kitabın üstü bu ekranda ~173 px'teydi; bir önceki
+        // sürümde ~135 px. Şimdi ~106 px: toplam ~67 px yukarıda.
+        final bookTop = tester.getRect(bookImage().last).top;
+        expect(bookTop, lessThan(120), reason: 'kitap yeterince yukarı çıkmamış ($bookTop)');
+        expect(bookTop, greaterThan(70), reason: 'kitap üst kenara/Hakkında düğmesine yapışmamalı ($bookTop)');
+      });
+
+      testWidgets('"Hakkında" düğmesi uygulamanın görünümünde (krem zemin, kahverengi çerçeve) ve çalışır', (tester) async {
+        await _precacheMenu(tester);
+        phone(tester, 390, 844);
+        await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(MagicIconButton), findsOneWidget);
+        final size = tester.getSize(find.byType(MagicIconButton));
+        expect(size.width, greaterThanOrEqualTo(44), reason: 'parmakla basılabilecek büyüklükte olmalı');
+
+        // Eski düğme yarı saydam beyaz bir daireydi; artık çerçeveli krem zemin.
+        final container = tester.widget<Container>(
+            find.descendant(of: find.byType(MagicIconButton), matching: find.byType(Container)).first);
+        final decoration = container.decoration as BoxDecoration;
+        expect(decoration.gradient, isNotNull);
+        expect((decoration.border as Border).top.color, const Color(0xFF5C3A16));
+
+        await tester.tap(find.byTooltip('Hakkında ve gizlilik'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AboutScreen), findsOneWidget);
+      });
+    });
+  });
+
   group('ebeveyn bilgilendirmesi', () {
     testWidgets('ilk "Maceramı Başlat": bilgi penceresi çıkar; Vazgeç sihirbazı açmaz; onay bir kez istenir', (tester) async {
       phone(tester, 390, 844);
@@ -113,7 +229,9 @@ void main() {
       await tester.tap(find.text('Maceramı Başlat'));
       await tester.pumpAndSettle();
       expect(find.text('Ebeveynler için kısa bilgi'), findsOneWidget);
-      expect(find.textContaining('yapay zekâ hizmetine gönderilir'), findsOneWidget);
+      expect(find.textContaining('Anthropic'), findsOneWidget, reason: 'yapay zekâ sağlayıcısı adıyla söylenmeli');
+      expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
+      expect(find.textContaining('30 gün saklanır'), findsOneWidget);
       await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
       expect(find.byType(StorySelectionScreen), findsNothing);
@@ -123,6 +241,8 @@ void main() {
       await tester.tap(find.text('Maceramı Başlat'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Anladım, devam et'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await solveParentalGate(tester); // çocuk geçemesin diye yetişkin sorusu
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -158,7 +278,7 @@ void main() {
     });
 
     testWidgets('onay zaten verildiyse hiç sorulmaz', (tester) async {
-      SharedPreferences.setMockInitialValues({'parental_notice_v1_accepted': true});
+      SharedPreferences.setMockInitialValues({'parental_notice_v2_accepted': true});
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
       await tester.pump(const Duration(milliseconds: 200));
@@ -184,6 +304,8 @@ void main() {
       expect(find.text('Masallar yapay zekâ ile yazılır'), findsOneWidget);
       expect(find.text('Verileriniz nerede?'), findsOneWidget);
       expect(find.text('Çocuk güvenliği'), findsOneWidget);
+      // ListView tembel çalışır: alttaki bölümler görünene kadar kaydır.
+      await tester.scrollUntilVisible(find.text('Silmek için'), 250, scrollable: find.byType(Scrollable).first);
       expect(find.text('Silmek için'), findsOneWidget);
       expect(kPrivacyPolicyUrl, isEmpty, reason: 'adres yazıldıysa bu test güncellenmeli');
       expect(find.text('Gizlilik politikası'), findsNothing);

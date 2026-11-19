@@ -27,6 +27,12 @@ class MagicalCloudsPainter extends CustomPainter {
     canvas.drawCircle(Offset(size.width * 0.85, size.height + 30), 90, paint);
   }
 
+  /// Bulutlar yalnızca süs: dokunmayı ASLA yakalamamalı. (CustomPaint varsayılan olarak
+  /// kendi alanındaki dokunmaları yakalar; bulutlar Stack'te butonların üstünde
+  /// durduğu için alttaki butonun alt kısmına basınca dokunma butona ulaşmıyordu.)
+  @override
+  bool? hitTest(Offset position) => false;
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

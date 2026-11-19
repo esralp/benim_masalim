@@ -10,6 +10,7 @@ import 'story_reading_screen.dart';
 import 'story_request.dart';
 
 import '../widgets/achievement_overlay.dart';
+import '../widgets/magic_dialog.dart';
 import '../widgets/routes.dart';
 import '../widgets/story_cover.dart';
 
@@ -29,7 +30,7 @@ class LibraryScreen extends StatefulWidget {
 
 class _LibraryScreenState extends State<LibraryScreen> {
   // Fotoğrafın altındaki isim (en çok 2 satır) ve tarih alanı için sabit yükseklik
-  static const double _captionHeight = 52;
+  static const double _captionHeight = 60;
 
   late Future<List<SavedStory>> _storiesFuture;
 
@@ -95,17 +96,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _confirmDelete(SavedStory story) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Masalı sil'),
-        content: Text('"${story.title}" kütüphaneden silinsin mi? Bu işlem geri alınamaz.'),
+      builder: (ctx) => MagicDialog(
+        icon: Icons.delete_outline_rounded,
+        iconColor: const Color(0xFFD9534F),
+        title: 'Masalı sil',
+        message: '"${story.title}" kütüphaneden silinsin mi? Bu işlem geri alınamaz.',
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE57373), foregroundColor: Colors.white),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Sil'),
-          ),
+          MagicDialogAction('Vazgeç', () => Navigator.of(ctx).pop(false)),
+          MagicDialogAction('Sil', () => Navigator.of(ctx).pop(true), kind: MagicActionKind.danger),
         ],
       ),
     );
@@ -140,20 +138,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
             SizedBox(
               height: _captionHeight,
               child: Column(
+                // Yukarıdan dizilir: tarih, başlığın hemen altında durur. (Eskiden başlık kalan
+                // yüksekliğin tamamını kaplıyor ve tarih en alta itiliyordu; tek satırlık
+                // başlıklarda ikisinin arası çok açılıyordu.)
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
+                  Flexible(
                     child: Text(
                       story.title,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.berkshireSwash(
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: const Color(0xFF5C3A16),
                       ),
                     ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     _formatDate(story.createdAt),
                     style: GoogleFonts.berkshireSwash(

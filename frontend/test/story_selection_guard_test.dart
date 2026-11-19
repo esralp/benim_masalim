@@ -8,6 +8,14 @@ import 'package:google_fonts/google_fonts.dart';
 
 const _baseRequest = StoryRequest(childId: 'test', name: 'Ela', age: 6, gender: 'kız');
 
+/// Açılan sayfaları (rota) kaydeder.
+class _PushObserver extends NavigatorObserver {
+  final pushed = <Route<dynamic>>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => pushed.add(route);
+}
+
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
@@ -23,7 +31,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('ilk adımda 750 ms beklerken başka kutuya dokunmak ikinci sayfa AÇMAZ', (tester) async {
+  testWidgets('seçimden sonraki kısa beklemede başka kutuya dokunmak ikinci sayfa AÇMAZ', (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(const MaterialApp(home: StorySelectionScreen(request: _baseRequest)));
     await precacheShelf(tester);
@@ -38,6 +46,50 @@ void main() {
     // Yığında 1. adım + 2. adım olmalı. (Korumasızken üçüncü bir sayfa daha açılıyordu.)
     expect(find.byType(StorySelectionScreen, skipOffstage: false), findsNWidgets(2));
     expect(find.text(storySteps[1].title), findsOneWidget);
+  });
+
+  testWidgets('sayfa geçişi TÜM adımlarda aynı: aynı bekleme, aynı hız, aynı eğri; ilk adım artık yavaş değil', (tester) async {
+    phoneSize(tester);
+    final waits = <int>[];
+    final durations = <Duration>[];
+    final midTransitionX = <double>[];
+
+    for (var step = 0; step < storySteps.length - 1; step++) {
+      final observer = _PushObserver();
+      await tester.pumpWidget(MaterialApp(
+        navigatorObservers: [observer],
+        home: StorySelectionScreen(request: _baseRequest, stepIndex: step, quotaLookup: () async => null),
+      ));
+      await precacheShelf(tester);
+      observer.pushed.clear(); // ana sayfanın kendi açılışını say(ma)
+
+      await tester.tap(find.byType(Draggable<SelectionOption>).first);
+
+      // Seçimden sayfa geçişinin başlamasına kadar geçen süre.
+      var waited = 0;
+      while (observer.pushed.isEmpty && waited < 2000) {
+        await tester.pump(const Duration(milliseconds: 50));
+        waited += 50;
+      }
+      waits.add(waited);
+      expect(observer.pushed, hasLength(1), reason: 'adım $step: tam bir sayfa açılmalı');
+      durations.add((observer.pushed.single as PageRouteBuilder).transitionDuration);
+
+      // Geçişin ortasında yeni sayfanın yatay konumu (hız + eğriyi birlikte yakalar).
+      await tester.pump(const Duration(milliseconds: 150));
+      midTransitionX.add(tester.getTopLeft(find.byType(StorySelectionScreen).last).dx);
+
+      // Geçiş 700 ms içinde bitmeli (eskiden ilk adımda 1 sn sürüyordu).
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(tester.getTopLeft(find.byType(StorySelectionScreen).last).dx, 0, reason: 'adım $step: geçiş 700 ms içinde bitmedi');
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    expect(waits.toSet(), hasLength(1), reason: 'bekleme adımlara göre değişmemeli: $waits');
+    expect(waits.first, inInclusiveRange(200, 350), reason: 'seçimden sonraki bekleme kısa olmalı (eskiden ilk adımda 750 ms)');
+    expect(durations.toSet(), hasLength(1), reason: 'geçiş süresi adımlara göre değişmemeli: $durations');
+    expect(durations.first, const Duration(milliseconds: 600));
+    expect(midTransitionX.map((x) => x.round()).toSet(), hasLength(1), reason: 'geçiş eğrisi/hızı adımlara göre değişmemeli: $midTransitionX');
   });
 
   testWidgets('günlük hak bitmişse en başta uyarır ve ana ekrana döner', (tester) async {

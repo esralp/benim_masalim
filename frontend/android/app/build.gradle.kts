@@ -71,3 +71,17 @@ android {
 flutter {
     source = "../.."
 }
+
+// Play Store'a yüklenecek paket (AAB) DEBUG anahtarıyla imzalanamaz; Play Console reddeder.
+// key.properties yokken `flutter run --release` ve APK derlemeleri (yerel deneme) debug
+// anahtarına düşmeye devam eder, ama AAB derlemesi açık bir hatayla durur. Böylece yanlışlıkla
+// debug imzalı bir paket üretilip yüklenmeye çalışılmaz.
+gradle.taskGraph.whenReady {
+    if (hasTask(":app:bundleRelease") && !keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "Play Store paketi (AAB) imzalanamıyor: android/key.properties bulunamadı. " +
+                "Önce bir yükleme anahtarı (upload keystore) oluşturup key.properties dosyasını doldur " +
+                "(adımlar frontend/README.md içinde). Yerel deneme için APK derleyebilirsin."
+        )
+    }
+}

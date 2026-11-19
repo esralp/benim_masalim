@@ -5,6 +5,8 @@ import 'splash_screen.dart'; // Yeni çocuk eklemek için
 import 'loading_animation_screen.dart';
 import 'global_state.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/magic_dialog.dart';
+import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import 'saved_stories.dart';
 
@@ -442,120 +444,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _showDeleteDialog(int index, String name) {
     if (GlobalState.profiles.length <= 1) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('En az 1 profil bulunmalıdır! Silinemez 🌟'),
-        backgroundColor: const Color(0xFFE57373),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ));
+      showMagicSnack(ScaffoldMessenger.of(context), 'En az 1 profil bulunmalıdır! Silinemez 🌟');
       return;
     }
 
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF9EE), // Parşömen rengi
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: const Color(0xFFEAD1B6), width: 4),
-            boxShadow: const [
-              BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 8)),
-            ],
+      builder: (ctx) => MagicDialog(
+        icon: Icons.delete_outline_rounded,
+        iconColor: const Color(0xFFD9534F),
+        title: 'Profili Sil',
+        message: '$name isimli profili ve tüm masallarını silmek istediğine emin misin? Bu işlem geri alınamaz.',
+        actions: [
+          MagicDialogAction('İptal', () => Navigator.of(ctx).pop()),
+          MagicDialogAction(
+            'Sil',
+            () async {
+              Navigator.of(ctx).pop();
+              final removedId = GlobalState.profiles[index].id;
+              setState(() {
+                GlobalState.profiles.removeAt(index);
+                if (GlobalState.activeProfileIndex == index) {
+                  GlobalState.activeProfileIndex = 0;
+                } else if (GlobalState.activeProfileIndex > index) {
+                  GlobalState.activeProfileIndex -= 1;
+                }
+              });
+              // Önce profili kalıcı olarak kaldır, sonra masallarını ve
+              // resimlerini sil.
+              await GlobalState.saveProfiles();
+              await SavedStoriesStore.deleteForChild(removedId);
+              // Aktif çocuk değişmiş olabilir: "Toplam masal" kartı
+              // silinen çocuğun sayısını göstermeye devam etmesin.
+              if (mounted) _loadTotalStories();
+            },
+            kind: MagicActionKind.danger,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFEBEE), // Açık kırmızımsı arka plan
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFFFCDD2), width: 2),
-                ),
-                child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE57373), size: 40),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Profili Sil',
-                style: GoogleFonts.berkshireSwash(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF4A2B0F),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '$name isimli profili ve tüm masallarını silmek istediğine emin misin? Bu işlem geri alınamaz.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.berkshireSwash(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF5D4037),
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: Color(0xFFD7CCC8), width: 2),
-                        ),
-                      ),
-                      child: Text(
-                        'İptal',
-                        style: GoogleFonts.berkshireSwash(color: const Color(0xFF8D6E63), fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE57373),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
-                      onPressed: () async {
-                        Navigator.of(ctx).pop();
-                        final removedId = GlobalState.profiles[index].id;
-                        setState(() {
-                          GlobalState.profiles.removeAt(index);
-                          if (GlobalState.activeProfileIndex == index) {
-                            GlobalState.activeProfileIndex = 0;
-                          } else if (GlobalState.activeProfileIndex > index) {
-                            GlobalState.activeProfileIndex -= 1;
-                          }
-                        });
-                        // Önce profili kalıcı olarak kaldır, sonra masallarını ve
-                        // resimlerini sil.
-                        await GlobalState.saveProfiles();
-                        await SavedStoriesStore.deleteForChild(removedId);
-                        // Aktif çocuk değişmiş olabilir: "Toplam masal" kartı
-                        // silinen çocuğun sayısını göstermeye devam etmesin.
-                        if (mounted) _loadTotalStories();
-                      },
-                      child: Text(
-                        'Sil',
-                        style: GoogleFonts.berkshireSwash(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

@@ -122,7 +122,9 @@ class GlobalState {
   // Ebeveyn bilgilendirmesi: çocuğun bilgileri masal yazılırken bir yapay zekâ
   // hizmetine gönderildiği için, ilk masaldan önce ebeveynden bir kez onay alınır.
   // Metin önemli ölçüde değişirse sürüm numarası artırılıp yeniden sorulur.
-  static const _parentalNoticeKey = 'parental_notice_v1_accepted';
+  // v2: sağlayıcı adı (Anthropic), verinin yurt dışında işlenmesi, bildirimlerin 30 gün
+  // saklanması ve yetişkin kapısı eklendi.
+  static const _parentalNoticeKey = 'parental_notice_v2_accepted';
 
   static Future<bool> hasAcceptedParentalNotice() async {
     final prefs = await SharedPreferences.getInstance();

@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
 import 'dart:ui';
 import '../widgets/bouncing_button.dart';
+import '../widgets/magic_dialog.dart';
+import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import 'global_state.dart';
 import 'loading_animation_screen.dart'; // Ana sayfaya dönmek için
@@ -115,25 +117,17 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
 
     final choice = await showDialog<_ExitChoice>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Masaldan çıkılsın mı?'),
-        content: const Text(
-          'Bu masalı kaydetmezsen kaybolacak ve bir daha okuyamayacaksın.',
-        ),
-        actionsOverflowAlignment: OverflowBarAlignment.end,
+      builder: (ctx) => MagicDialog(
+        icon: Icons.menu_book_rounded,
+        title: 'Masaldan çıkılsın mı?',
+        message: 'Bu masalı kaydetmezsen kaybolacak ve bir daha okuyamayacaksın.',
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(_ExitChoice.discard),
-            child: const Text('Kaydetmeden çık', style: TextStyle(color: Color(0xFFD32F2F))),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(_ExitChoice.stay),
-            child: const Text('Okumaya devam'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(_ExitChoice.save),
-            child: const Text('Kaydet'),
+          MagicDialogAction('Kaydet', () => Navigator.of(ctx).pop(_ExitChoice.save), kind: MagicActionKind.primary),
+          MagicDialogAction('Okumaya devam', () => Navigator.of(ctx).pop(_ExitChoice.stay)),
+          MagicDialogAction(
+            'Kaydetmeden çık',
+            () => Navigator.of(ctx).pop(_ExitChoice.discard),
+            kind: MagicActionKind.danger,
           ),
         ],
       ),
@@ -325,13 +319,8 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
 
   /// Mesajı, alttaki sayfa/ileri-geri oklarının ÜSTÜNDE yüzen bir şerit olarak gösterir.
   /// (Eskiden varsayılan şerit ekranın dibine yapışıp ~4 sn boyunca okları örtüyordu.)
-  void _snack(ScaffoldMessengerState messenger, String text) {
-    messenger.showSnackBar(SnackBar(
-      content: Text(text),
-      behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-    ));
-  }
+  void _snack(ScaffoldMessengerState messenger, String text) =>
+      showMagicSnack(messenger, text, bottomMargin: 96);
 
   /// Resimsiz sayfalarda (resim üretimi kapalıyken) boş bir kare yerine küçük
   /// bir süs gösterilir; metne daha çok yer kalır.
@@ -554,33 +543,40 @@ class _ReportDialogState extends State<_ReportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Text('Bu masalı bildir'),
+    return MagicDialog(
+      icon: Icons.flag_rounded,
+      title: 'Bu masalı bildir',
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             'Masalda çocuğa uygun olmayan bir şey mi gördünüz? '
-            'Bize bildirin, inceleyelim.',
+            'Bize bildirin, inceleyelim.\n\n'
+            'Bildirdiğinizde masalın metni ve yazdığınız neden bize gönderilir ve 30 gün saklanır.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.fredoka(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+              color: const Color(0xFF6D4C41),
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
             maxLength: 300,
             maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'Neyi uygunsuz buldunuz? (isteğe bağlı)',
-              border: OutlineInputBorder(),
-            ),
+            style: GoogleFonts.fredoka(fontWeight: FontWeight.w600, color: const Color(0xFF4A2B0F)),
+            decoration: magicInputDecoration(hint: 'Neyi uygunsuz buldunuz? (isteğe bağlı)'),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
-        ElevatedButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Bildir'),
+        MagicDialogAction('Vazgeç', () => Navigator.of(context).pop()),
+        MagicDialogAction(
+          'Bildir',
+          () => Navigator.of(context).pop(_controller.text.trim()),
+          kind: MagicActionKind.primary,
         ),
       ],
     );

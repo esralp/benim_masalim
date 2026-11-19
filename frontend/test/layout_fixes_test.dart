@@ -11,10 +11,11 @@ import 'package:benim_masalim/presentation/screens/story_save_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_selection_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_steps.dart';
 import 'package:benim_masalim/presentation/widgets/shrunk_hit_area.dart';
+import 'package:benim_masalim/presentation/widgets/sign_button.dart';
 import 'package:benim_masalim/services/flutter_story_service.dart';
 import 'package:benim_masalim/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -102,7 +103,10 @@ void main() {
 
     Rect hitRect(WidgetTester t, Finder f) {
       final layout = t.getRect(f);
-      final h = t.widget<ShrunkHitArea>(f).hitSize;
+      // Sayfa kısa ekranlarda orantılı küçültülür (FittedBox). hitSize küçültülmemiş (yerel)
+      // ölçüdür; ekrandaki karşılığı için aynı ölçekle çarpılır. Kutunun yerel boyu 110'dur.
+      final scale = layout.width / 110.0;
+      final h = t.widget<ShrunkHitArea>(f).hitSize * scale;
       return Rect.fromCenter(center: layout.center, width: h.width.clamp(0, layout.width).toDouble(), height: h.height.clamp(0, layout.height).toDouble());
     }
 
@@ -119,13 +123,120 @@ void main() {
         final rects = [for (var i = 0; i < 9; i++) hitRect(tester, areas.at(i))];
         for (var i = 0; i < rects.length; i++) {
           // Kutu ne kadar daralırsa daralsın dokunulabilecek kadar büyük olmalı (~parmak ucu).
-          expect(rects[i].width, greaterThanOrEqualTo(56), reason: '${e.key}: kutu $i dokunma alanı çok küçük');
+          // (Yerelde en az 56; en dar ekranda sayfa ~0.77'ye küçüldüğü için ekranda ~43.)
+          expect(rects[i].width, greaterThanOrEqualTo(40), reason: '${e.key}: kutu $i dokunma alanı çok küçük');
           for (var j = i + 1; j < rects.length; j++) {
             final x = rects[i].intersect(rects[j]);
             expect(x.width > 0.5 && x.height > 0.5, isFalse, reason: '${e.key}: kutu $i ve $j dokunma alanları çakışıyor ($x)');
           }
         }
       }
+    });
+
+    testWidgets('sayfa SABİT: kaydırılamaz; 9 kutu ve alttaki buton hiçbir ekranda ekranın dışına çıkmaz',
+        timeout: const Timeout(Duration(seconds: 90)), (tester) async {
+      await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp', 'ayicik_bos_kazan.webp']);
+      for (final e in sizes.entries) {
+        final screen = Offset.zero & e.value;
+        phone(tester, e.value.width, e.value.height);
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byType(Scrollable), findsNothing, reason: '${e.key}: sayfada kaydırılabilir alan olmamalı');
+        expect(tester.takeException(), isNull, reason: '${e.key}: taşma/hata');
+
+        final button = tester.getRect(find.text(storySteps[0].customButtonText));
+        expect(screen.contains(button.topLeft) && screen.contains(button.bottomRight), isTrue,
+            reason: '${e.key}: "${storySteps[0].customButtonText}" ekranın dışında ($button)');
+        for (var i = 0; i < 9; i++) {
+          final box = tester.getRect(find.byType(ShrunkHitArea).at(i));
+          expect(screen.contains(box.topLeft) && screen.contains(box.bottomRight), isTrue,
+              reason: '${e.key}: kutu $i ekranın dışında ($box)');
+        }
+
+        // Boş bir yerden yukarı/aşağı sürüklemek sayfayı oynatmamalı.
+        final before = tester.getRect(find.text(storySteps[0].customButtonText));
+        await tester.dragFrom(Offset(1, e.value.height * 0.5), const Offset(0, -300));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.dragFrom(Offset(1, e.value.height * 0.5), const Offset(0, 300));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.getRect(find.text(storySteps[0].customButtonText)), before, reason: '${e.key}: sayfa kaymış');
+      }
+    });
+
+    testWidgets('telefonlarda sayfa küçültülmeden, eski görünümle sığar; yalnız çok kısa ekranlar küçülür', (tester) async {
+      await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp']);
+      double scaleAt(Size size) {
+        phone(tester, size.width, size.height);
+        return tester.getRect(find.byType(ShrunkHitArea).first).width / 110.0;
+      }
+
+      for (final size in const [Size(390, 844), Size(412, 915), Size(430, 932)]) {
+        phone(tester, size.width, size.height);
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(scaleAt(size), closeTo(1.0, 0.001), reason: '$size: sığıyor, küçültülmemeli');
+      }
+
+      phone(tester, 320, 568);
+      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getRect(find.byType(ShrunkHitArea).first).width / 110.0, lessThan(1.0), reason: 'çok kısa ekranda küçülmeli');
+    });
+
+    testWidgets('sürüklenen kutu parmağın altında kalır: küçültülmüş sayfada da, küçültülmemişte de',
+        timeout: const Timeout(Duration(seconds: 60)), (tester) async {
+      await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp', 'ayicik_bos_kazan.webp']);
+      for (final size in const [Size(390, 844), Size(320, 568)]) {
+        phone(tester, size.width, size.height);
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final box = tester.getRect(find.byType(Draggable<SelectionOption>).first);
+        // Kutuyu merkezinden değil, sol-üstüne yakın bir yerinden tutuyoruz: tutuş noktası
+        // yanlış ölçeklenirse kayma en çok orada görünür.
+        final grab = box.topLeft + Offset(box.width * 0.30, box.height * 0.30);
+        final gesture = await tester.startGesture(grab);
+        await gesture.moveBy(const Offset(0, 30));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, 30));
+        await tester.pump();
+
+        final feedback = tester.getRect(find.descendant(of: find.byType(ValueListenableBuilder<double>), matching: find.byType(Material)).first);
+        final pointer = grab + const Offset(0, 60);
+        final grabbedAt = pointer - feedback.topLeft; // sürüklenen kutunun neresini tuttuk
+        expect(grabbedAt.dx / feedback.width, closeTo(0.30, 0.02), reason: '$size: tutuş noktası (x) kaymış');
+        expect(grabbedAt.dy / feedback.height, closeTo(0.30, 0.02), reason: '$size: tutuş noktası (y) kaymış');
+        expect(feedback.width, closeTo(box.width, 0.5), reason: '$size: sürüklenen kutu, raftaki kutuyla aynı boyda olmalı');
+
+        await gesture.cancel(); // bırakmadan iptal: kazana düşüp seçim yapmasın
+        await tester.pump();
+      }
+    });
+
+    testWidgets('animasyonlu ayıcık ve bulanık gölgeli raf kendi katmanlarında: ayıcığın her karesi sayfayı yeniden çizmez',
+        (tester) async {
+      await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp', 'ayicik_bos_kazan.webp']);
+      phone(tester, 390, 844);
+      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      Finder asset(String name) => find.byWidgetPredicate(
+          (w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.endsWith(name));
+      Size boundarySize(Finder f) {
+        RenderObject? node = tester.element(f.last).renderObject;
+        while (node != null && !node.isRepaintBoundary) {
+          node = node.parent;
+        }
+        return (node! as RenderBox).size;
+      }
+
+      // 320 karelik ayıcık sayfa açık kaldıkça oynar: katmanı yalnızca ayıcığın kendisi olmalı.
+      final bear = boundarySize(asset('ayicik_bos_kazan.webp'));
+      expect(bear.height, lessThan(844 * 0.5), reason: 'ayıcığın en yakın katmanı sayfanın büyük kısmı: her karede hepsi yeniden çizilir ($bear)');
+      // Raf ve gölgesi hiç değişmez: ayrı katmanda saklanmalı.
+      final shelf = boundarySize(asset('tema_kutusu.webp'));
+      expect(shelf.height, lessThan(844 * 0.6), reason: 'raf bütün sayfayla aynı katmanda ($shelf)');
     });
 
     testWidgets('komşu kutuyla binen kenara dokunmak hiçbirini seçmez; kutunun ortası seçer', (tester) async {
@@ -243,6 +354,8 @@ void main() {
 
       await tester.tap(find.byTooltip('Bu masalı bildir'));
       await tester.pump(const Duration(milliseconds: 400));
+      // Neyin gönderildiği ve ne kadar saklandığı bildirmeden ÖNCE söylenmeli.
+      expect(find.textContaining('masalın metni ve yazdığınız neden bize gönderilir ve 30 gün saklanır'), findsOneWidget);
       await tester.tap(find.text('Bildir'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -314,6 +427,47 @@ void main() {
     });
   });
 
+  group('kütüphane kartı', () {
+    testWidgets('masal adı büyük (15), tarih adın hemen altında: aradaki boşluk küçük (tek satırlık adda da)', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'masal_resim_1.webp']);
+      phone(tester, 390, 844);
+      await tester.runAsync(() => SavedStoriesStore.save(SavedStory(
+            id: '1',
+            childId: 'ela',
+            childName: 'Ela',
+            title: 'Kısa Ad',
+            pages: [SavedStoryPage(page: 1, text: 'x', imagePath: '')],
+            createdAt: DateTime(2026, 11, 18),
+          )));
+      await tester.pumpWidget(const MaterialApp(home: LibraryScreen()));
+      await _pumpUntil(tester, () => find.text('Kısa Ad').evaluate().isNotEmpty);
+
+      final title = find.text('Kısa Ad');
+      expect(tester.widget<Text>(title).style!.fontSize, 15, reason: 'ad biraz büyütüldü (13 → 15)');
+      final gap = tester.getRect(find.text('18.11.2026')).top - tester.getRect(title).bottom;
+      expect(gap, lessThan(6), reason: 'ad ile tarih arasında çok boşluk var ($gap px)');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('iki satırlık uzun ad ve büyük yazı ayarında kart taşmaz', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'masal_resim_1.webp']);
+      for (final (size, scale) in [(const Size(390, 844), 1.0), (const Size(320, 568), 1.4), (const Size(360, 640), 1.4)]) {
+        phone(tester, size.width, size.height, scale: scale);
+        await tester.runAsync(() => SavedStoriesStore.save(SavedStory(
+              id: '${size.width}$scale',
+              childId: 'ela',
+              childName: 'Ela',
+              title: 'Ormandaki Sihirli Işıkların Gizemli Hikâyesi',
+              pages: [SavedStoryPage(page: 1, text: 'x', imagePath: '')],
+              createdAt: DateTime(2026, 11, 18),
+            )));
+        await tester.pumpWidget(MaterialApp(home: LibraryScreen(key: ValueKey('$size$scale'))));
+        await _pumpUntil(tester, () => find.textContaining('Ormandaki').evaluate().isNotEmpty);
+        expect(tester.takeException(), isNull, reason: '$size x$scale');
+      }
+    });
+  });
+
   group('kaydetme ekranı', () {
     final pagesArg = [
       {'page': 1, 'text': 'x', 'imagePath': ''}
@@ -338,6 +492,28 @@ void main() {
         await tester.pump();
         final r = tester.getRect(find.text('Kaydetme'));
         expect(r.bottom <= size.height && r.top >= 0, isTrue, reason: '$size x$scale: "Kaydetme" ulaşılamıyor ($r)');
+      }
+    });
+
+    testWidgets('butonlar ahşap tabela: ekranın yüzde 84 genişliğinde, iki buton alt alta ve ekrana sığar', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_ahsap_yeni.webp', 'buton_koyu_yeni.webp']);
+      for (final size in const [Size(390, 844), Size(412, 915), Size(360, 780)]) {
+        phone(tester, size.width, size.height);
+        await tester.pumpWidget(MaterialApp(home: StorySaveScreen(request: _req, pages: pagesArg)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.takeException(), isNull, reason: '$size');
+
+        final buttons = find.byType(SignButton);
+        expect(buttons, findsNWidgets(2), reason: '$size: Masalı Kaydet + Kaydetme');
+        final save = tester.getRect(buttons.at(0));
+        final discard = tester.getRect(buttons.at(1));
+        expect(save.width, closeTo(size.width * 0.84, 1), reason: '$size: buton eskisinden küçük kalmamalı');
+        expect(save.height, greaterThan(95), reason: '$size: buton yüksekliği');
+        expect(discard.top, greaterThan(save.bottom - 1), reason: '$size: butonlar alt alta olmalı, binmemeli');
+        // Kaydırmadan, ikisi de ekranda.
+        expect(Rect.fromLTWH(0, 0, size.width, size.height).contains(discard.bottomRight), isTrue, reason: '$size: alttaki buton ekran dışında ($discard)');
+        expect(find.text('Masalı Kaydet'), findsOneWidget);
+        expect(find.text('Kaydetme'), findsOneWidget);
       }
     });
 

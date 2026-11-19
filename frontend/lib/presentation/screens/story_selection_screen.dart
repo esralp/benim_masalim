@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/magic_dialog.dart';
 import '../widgets/magic_trail_overlay.dart';
 import '../widgets/parchment_banner.dart';
 import '../widgets/routes.dart';
@@ -46,16 +47,28 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
   String? _droppedOption;
   bool _isGlobalDragging = false; // Kullanıcının şu an bir seçeneği sürükleyip sürüklemediğini takip eder
 
+  /// Sürüklenen kutunun ekrandaki ölçeği (sayfa küçültülmüşse < 1). Bkz. `dragAnchorStrategy`.
+  final ValueNotifier<double> _dragScale = ValueNotifier<double>(1.0);
+
+  @override
+  void dispose() {
+    _dragScale.dispose();
+    super.dispose();
+  }
+
   /// Bir seçim yapılıp sıradaki sayfa açılırken true olur. Bu sürede başka bir
-  /// kutuya dokunulursa ya da popup açılırsa yok sayılır; yoksa (özellikle ilk
-  /// adımdaki 750 ms beklemede) iki sayfa üst üste açılabiliyordu.
+  /// kutuya dokunulursa ya da popup açılırsa yok sayılır; yoksa (özellikle seçimden
+  /// sonraki kısa beklemede) iki sayfa üst üste açılabiliyordu.
   bool _navigating = false;
+
+  /// Seçimden sonra, sayfa geçişinden önceki kısa bekleme: seçilen kutu raftan kalkar,
+  /// seçimin görülmesi için zaman tanır. TÜM adımlarda aynıdır.
+  static const Duration _selectPause = Duration(milliseconds: 250);
 
   SelectionStep get _step => storySteps[widget.stepIndex];
 
-  // İlk adımın (Tema) orijinal tasarımı diğerlerinden biraz farklı:
-  // seçimden sonra 750 ms bekleyip 1 saniyelik bir geçişle ilerliyor ve
-  // popup yazıları biraz daha küçük.
+  // İlk adımın (Tema) popup yazıları biraz daha küçük ve günlük hak yalnızca burada
+  // sorgulanır. (Sayfa geçişi artık tüm adımlarda aynıdır.)
   bool get _isFirstStep => widget.stepIndex == 0;
 
   @override
@@ -76,12 +89,11 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Bugünlük bu kadar ✨'),
-        content: Text(quota.exhaustedMessage),
+      builder: (ctx) => MagicDialog(
+        title: 'Bugünlük bu kadar ✨',
+        message: quota.exhaustedMessage,
         actions: [
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tamam')),
+          MagicDialogAction('Tamam', () => Navigator.of(ctx).pop(), kind: MagicActionKind.primary),
         ],
       ),
     );
@@ -100,14 +112,10 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
         ? GeneratingStoryScreen(request: request)
         : StorySelectionScreen(request: request, stepIndex: widget.stepIndex + 1);
 
-    await Navigator.push(
-      context,
-      AppRoutes.slide(
-        next,
-        curve: Curves.easeInOut,
-        duration: _isFirstStep ? const Duration(seconds: 1) : const Duration(milliseconds: 500),
-      ),
-    );
+    // Bütün adımlarda (ve son adımdan üretim ekranına) aynı geçiş: uygulamanın ortak
+    // "sağdan kayma" geçişi. Eskiden ilk adım 1 sn'lik yavaş, diğerleri 500 ms'lik ani bir
+    // geçişle açılıyordu; adımlar birbirinden farklı hissettiriyordu.
+    await Navigator.push(context, AppRoutes.slide(next));
     // Geri dönülünce seçilen kutu rafta tekrar görünsün.
     if (mounted) setState(() => _droppedOption = null);
   }
@@ -118,11 +126,9 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
     _navigating = true;
     setState(() => _droppedOption = option.name);
     try {
-      if (_isFirstStep) {
-        // Geçiş yapmadan önce kısa bir bekleme
-        await Future.delayed(const Duration(milliseconds: 750));
-        if (!mounted) return;
-      }
+      // Geçişten önce kısa bir bekleme (her adımda aynı).
+      await Future.delayed(_selectPause);
+      if (!mounted) return;
       await _goNext(option.name);
     } finally {
       _navigating = false;
@@ -267,11 +273,32 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
       onDragStarted: () => setState(() => _isGlobalDragging = true),
       onDragEnd: (details) => setState(() => _isGlobalDragging = false),
       onDraggableCanceled: (velocity, offset) => setState(() => _isGlobalDragging = false),
-      feedback: Material(
-        color: Colors.transparent,
-        child: Transform.scale(
-          scale: 1.1,
-          child: itemWidget,
+      // Sayfa küçük ekranda küçültülmüşse (FittedBox) kutunun ekrandaki gerçek ölçeği 1'den
+      // küçüktür. Parmağın altındaki kutu da aynı oranda küçük olmalı ve parmağa göre
+      // kaymamalı; bu yüzden tutuş noktasını ve kutu boyutunu bu ölçekle çarpıyoruz.
+      // (Ölçek 1 ise, yani küçültme yoksa, davranış eskisiyle birebir aynıdır.)
+      dragAnchorStrategy: (draggable, context, position) {
+        final box = context.findRenderObject()! as RenderBox;
+        // Yalnızca x-y düzleminin ölçeği alınır. (getMaxScaleOnAxis z eksenini de katar; o
+        // eksen 2B dönüşümlerde hep 1 olduğu için sonuç küçültülmüş sayfada da 1 çıkardı.)
+        final m = box.getTransformTo(null).storage;
+        final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
+        _dragScale.value = scale;
+        return box.globalToLocal(position) * scale;
+      },
+      feedback: ValueListenableBuilder<double>(
+        valueListenable: _dragScale,
+        builder: (context, scale, child) => Transform.scale(
+          scale: scale,
+          alignment: Alignment.topLeft,
+          child: child,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: Transform.scale(
+            scale: 1.1,
+            child: itemWidget,
+          ),
         ),
       ),
       childWhenDragging: Opacity(
@@ -310,12 +337,18 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
           SafeArea(
             child: Stack(
               children: [
-                SingleChildScrollView(
-                  // İçerik ekrana sığıyorsa sayfa hiç kaymaz (eskisiyle aynı). Kısa
-                  // ekranlarda ya da büyük yazı tipinde sığmazsa kaydırılabilir; yoksa
-                  // alttaki "Kendi ... Yarat" butonuna ulaşmak imkânsız oluyordu.
-                  physics: const ClampingScrollPhysics(),
-                  child: Column(
+                // Sayfa SABİT durur, kaydırılmaz. İçerik ekranın yüksekliğinden uzunsa
+                // (çoğu telefonda öyle) bütün sayfa orantılı olarak küçülür; böylece
+                // raflar, ayıcık ve alttaki "Kendi ... Yarat" butonu her zaman görünür.
+                // Yeterli yer varsa olduğu gibi (küçültülmeden) çizilir.
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, area) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        width: area.maxWidth,
+                        child: Column(
                     children: [
                       // ─── BAŞLIK (PARŞÖMEN) ───
                     const SizedBox(height: 10), // Ekranın en üstünden çok az boşluk
@@ -339,24 +372,32 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 5), // Rafı sağdan soldan hafif boşluklu bırak
                         child: Stack(
                           children: [
-                            // ─── GÖLGE KATMANI ───
-                            Transform.translate(
-                              offset: const Offset(6, 12), // Gölge sağa ve aşağı düşsün
-                              child: ImageFiltered(
-                                imageFilter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0), // Yumuşak gölge
-                                child: Image.asset(
-                                  'assets/images/tema_kutusu.webp',
-                                  fit: BoxFit.contain,
-                                  color: Colors.black.withValues(alpha: 0.4), // Yarı saydam siyah
-                                  filterQuality: FilterQuality.high, // Yüksek kaliteli render
-                                ),
+                            // Raf ve bulanık gölgesi hiç değişmez; kendi katmanında çizilip saklanır.
+                            // (Yoksa ayıcık animasyonunun her karesinde bulanıklık yeniden hesaplanırdı.)
+                            RepaintBoundary(
+                              child: Stack(
+                                children: [
+                                  // ─── GÖLGE KATMANI ───
+                                  Transform.translate(
+                                    offset: const Offset(6, 12), // Gölge sağa ve aşağı düşsün
+                                    child: ImageFiltered(
+                                      imageFilter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0), // Yumuşak gölge
+                                      child: Image.asset(
+                                        'assets/images/tema_kutusu.webp',
+                                        fit: BoxFit.contain,
+                                        color: Colors.black.withValues(alpha: 0.4), // Yarı saydam siyah
+                                        filterQuality: FilterQuality.high, // Yüksek kaliteli render
+                                      ),
+                                    ),
+                                  ),
+                                  // ─── GERÇEK RAF RESMİ ───
+                                  Image.asset(
+                                    'assets/images/tema_kutusu.webp',
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.high, // Yüksek kaliteli render
+                                  ),
+                                ],
                               ),
-                            ),
-                            // ─── GERÇEK RAF RESMİ ───
-                            Image.asset(
-                              'assets/images/tema_kutusu.webp',
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high, // Yüksek kaliteli render
                             ),
                             // ─── RAFLARDAKİ EŞYALAR ───
                             Positioned.fill(
@@ -398,11 +439,15 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                                     ? Matrix4.diagonal3Values(1.03, 1.03, 1.0)
                                     : Matrix4.identity(),
                                 transformAlignment: Alignment.bottomCenter,
-                                child: Transform.flip(flipX: true, child: Image.asset(
-                                  'assets/images/ayicik_bos_kazan.webp',
-                                  width: 480,
-                                  fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                                ),),
+                                // Ayıcık 320 karelik bir animasyon ve sayfa açık kaldıkça oynar. Her karesi
+                                // yalnızca kendi katmanını yeniden çizer; raf ve kutular etkilenmez.
+                                child: RepaintBoundary(
+                                  child: Transform.flip(flipX: true, child: Image.asset(
+                                    'assets/images/ayicik_bos_kazan.webp',
+                                    width: 480,
+                                    fit: BoxFit.contain, filterQuality: FilterQuality.medium,
+                                  ),),
+                                ),
                               );
                             },
                           ),
@@ -412,10 +457,18 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                   ),
 
                 // ─── KENDİ SEÇENEĞİNİ OLUŞTUR BUTONU ───
-                Transform.translate(
-                  offset: const Offset(0, -60), // Butonu kitaplığa doğru yukarı kaydırdık
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 50), // İçerik boyunu uzun tutmak ve alttaki beyazlığı yok etmek için
+                // Buton, kitaplığa doğru 60 px yukarı kaydırılmış çizilir (eskisiyle birebir aynı
+                // görünüm ve dokunma alanı). Sayfa kaydırılmadığı için, kaydırılan payın ve
+                // eskiden altta bırakılan 50 px'lik boşluğun düzende yer tutmasına gerek yok:
+                // düzen yüksekliği 156 - 60 = 96. Böylece çoğu telefonda sayfa küçültülmeden sığar.
+                SizedBox(
+                  height: 96,
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: 0,
+                    maxHeight: 156,
+                    child: Transform.translate(
+                    offset: const Offset(0, -60),
                     child: BouncingButton(
                       onTap: _showCustomOptionPopup,
                       child: Center(
@@ -468,9 +521,13 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                   ),
                 ),
                 ),
-                  ],
                 ),
-              ),
+                  ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 // ─── GERİ BUTONU ───
                 Positioned(
                   top: 16,

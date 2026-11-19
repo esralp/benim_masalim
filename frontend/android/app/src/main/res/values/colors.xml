@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#ffffff</color>
+    <!-- Flutter ekranının ARKASINDAKİ pencere zemini. Klavye açılıp kapanırken Android pencereyi
+         yeniden boyutlandırır; Flutter'ın çizimi bir an geriden gelirse bu zemin görünür. Beyaz
+         olunca ekranın kenarında "beyaz çizgi" gibi parlıyordu; uygulamanın krem rengi yapıldı. -->
+    <color name="app_window_background">#FFF3E0</color>
 </resources>

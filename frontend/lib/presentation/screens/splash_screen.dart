@@ -1,9 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:gif/gif.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import '../screens/loading_animation_screen.dart';
 import 'global_state.dart';
@@ -15,9 +15,7 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  late GifController _gifController;
+class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver {
   int yas = 5;
   String seciliCinsiyet = 'Erkek';
   final TextEditingController _isimController = TextEditingController();
@@ -29,11 +27,27 @@ class _SplashScreenState extends State<SplashScreen>
   /// geri dönülebilmeli. İlk kurulumda geri dönülecek bir yer yok.
   bool get _canCancel => GlobalState.profiles.isNotEmpty && Navigator.canPop(context);
 
+  /// Üstten bırakılan boşluk (durum çubuğu), bugüne kadar görülen EN BÜYÜK değerde sabit
+  /// tutulur. Telefon durum çubuğunu gösterip gizlese bile sayfa yeniden ölçülüp sıçramaz.
+  double _topInset = 0;
+
+  /// Klavye açık mı? Ayıcık animasyonunu durdurmak için dinlenir. (ValueNotifier: klavye
+  /// animasyonunun her karesinde bütün sayfa yeniden kurulmasın, yalnızca ayıcık bölgesi.)
+  final ValueNotifier<bool> _keyboardVisible = ValueNotifier<bool>(false);
+
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _gifController = GifController(vsync: this);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Klavye açılıp kapanırken ayıcık animasyonunu durdurur/sürdürür. Klavye açıkken ayıcığın
+  /// kare kare (bulanık gölgesiyle birlikte) çizilmesi klavyenin akıcılığını bozuyordu;
+  /// ayıcık zaten yazarken görünmüyor ya da önemsiz.
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    _keyboardVisible.value = View.of(context).viewInsets.bottom > 0;
   }
 
   bool _isPrecaching = false;
@@ -41,6 +55,9 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Yalnızca üst boşluğa bağlanıyoruz (klavye hareketleri bu sayfayı yeniden kurmaz).
+    final top = MediaQuery.viewPaddingOf(context).top;
+    if (top > _topInset) _topInset = top;
     if (!_isPrecaching) {
       _isPrecaching = true;
       precacheImage(const AssetImage('assets/images/arkaplan_iki_bulut.jpg'), context);
@@ -49,58 +66,26 @@ class _SplashScreenState extends State<SplashScreen>
       precacheImage(const AssetImage('assets/images/buton_ahsap_yeni.webp'), context);
       precacheImage(const AssetImage('assets/images/buton_gumus_yeni.webp'), context);
       precacheImage(const AssetImage('assets/images/buton_koyu_yeni.webp'), context);
+      // Bu ekranın kendi görselleri: ayıcık (ilk karesi) hemen hazır olsun.
+      precacheImage(const AssetImage('assets/images/waving_bear.webp'), context);
+      precacheImage(const AssetImage('assets/images/cimen.webp'), context);
+      precacheImage(const AssetImage('assets/images/parsomen_yirtik.webp'), context);
     }
   }
 
   @override
   void dispose() {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _gifController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _keyboardVisible.dispose();
     _isimController.dispose();
-    _releaseGifMemory();
     super.dispose();
-  }
-
-  /// `gif` paketi animasyonun TÜM karelerini çözüp uygulama kapanana kadar
-  /// önbellekte tutar (waving_bear: 100 kare, tahminen ~140 MB). Bu ekrandan
-  /// çıkınca bellekten bırakıyoruz. (Alt widget'lar bu noktada zaten
-  /// kaldırılmış olduğu için kareler artık çizilmiyor.)
-  void _releaseGifMemory() {
-    try {
-      for (final info in Gif.cache.caches.values) {
-        for (final frame in info.frames) {
-          frame.dispose();
-        }
-      }
-      Gif.cache.clear();
-    } catch (_) {
-      // Bellek temizliği başarısız olursa uygulamayı etkilemesin.
-    }
   }
 
   Future<void> _submit() async {
     if (_submitting) return;
     final name = _isimController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-          'Lütfen tüm bilgileri doldurun',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.berkshireSwash(
-            fontSize: 18,
-            color: Colors.white,
-            letterSpacing: 1.1,
-          ),
-        ),
-        backgroundColor: const Color(0xFF5C3A16), // Koyu ahşap rengi
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Color(0xFFD9B45C), width: 2), // Altın sarısı çerçeve
-        ),
-        margin: const EdgeInsets.all(24),
-        elevation: 8,
-      ));
+      showMagicSnack(ScaffoldMessenger.of(context), 'Lütfen tüm bilgileri doldurun');
       return;
     }
 
@@ -130,9 +115,7 @@ class _SplashScreenState extends State<SplashScreen>
       GlobalState.activeProfileIndex = previousIndex;
       _submitting = false;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kahraman kaydedilemedi. Lütfen tekrar dene.')),
-        );
+        showMagicSnack(ScaffoldMessenger.of(context), 'Kahraman kaydedilemedi. Lütfen tekrar dene.');
       }
       return;
     }
@@ -156,20 +139,22 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final topPadding = MediaQuery.of(context).padding.top;
+    // Yalnızca ekran boyutuna bağlanıyoruz: klavye animasyonunun her karesinde bu
+    // sayfa baştan kurulmasın (eskiden MediaQuery.of bütün değişikliklere bağlıydı).
+    final size = MediaQuery.sizeOf(context);
+    final topPadding = _topInset;
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
       // 1. Tam ekran yumuşak sarı degrade arka plan (Loading ekranı ile aynı)
       body: Stack(
         children: [
-      Container(
-        height: size.height,
+      Positioned.fill(
+        child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              Color(0xFFFFF3E0), 
+              Color(0xFFFFF3E0),
               Color(0xFFFFCC80)
             ],
             begin: Alignment.topCenter,
@@ -177,17 +162,22 @@ class _SplashScreenState extends State<SplashScreen>
             stops: [0.0, 0.6],
           ),
         ),
-        child: SafeArea(
-          bottom: false,
+        child: Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          // Kaydırma alanı, klavye açılınca görünen alana küçülür; içerik ise ekran
+          // boyunda sabit kalır (ayıcık küçülmez). Klavye kapalıyken ikisi eşittir: kayma yok.
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
             child: SizedBox(
-              height: size.height - topPadding, // Klavye açılsa bile içerik boyutu sabit kalır, böylece ayı küçülmez
+              height: size.height - topPadding,
               child: Column(
                 children: [
                   // 2. AYICIK KISMI (Ekrana göre esner)
                   Expanded(
                     flex: 30, // Ayıyı biraz yukarı çekmek için flex'i düşürdük (30)
+                    // Ayıcığın kareleri kendi katmanında çizilir; her karede parşömen zeminini
+                    // ve yazıları yeniden çizmek gerekmez.
+                    child: RepaintBoundary(
                     child: Stack(
                       clipBehavior: Clip.none,
                       alignment: Alignment.bottomCenter,
@@ -203,49 +193,54 @@ class _SplashScreenState extends State<SplashScreen>
                             filterQuality: FilterQuality.medium,
                           ),
                         ),
-                        // AYICIK — çimenin üstünde
+                        // AYICIK — çimenin üstünde.
+                        // Animasyonlu WebP'yi Flutter kendi oynatır: kareleri tek tek, ihtiyaç oldukça
+                        // çözer (ilk kare anında görünür, bellek az). Gölge ve ayıcık AYNI görseli
+                        // paylaştığı için kareleri birebir senkron kalır. Klavye açıkken TickerMode
+                        // kapatılır ve animasyon durur.
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: Stack(
-                            alignment: Alignment.bottomCenter,
-                            clipBehavior: Clip.none,
-                            children: [
-                              // GÖLGESİ
-                              Transform.translate(
-                                offset: const Offset(0, 9),
-                                child: ImageFiltered(
-                                  imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
-                                  child: ColorFiltered(
-                                    colorFilter: const ColorFilter.mode(Color(0x8C5C3A14), BlendMode.srcIn),
-                                    child: Gif(
-                                      image: const AssetImage('assets/images/waving_bear.webp'),
-                                      controller: _gifController,
-                                      fps: 24,
-                                      autostart: Autostart.loop,
-                                      fit: BoxFit.contain,
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: _keyboardVisible,
+                            builder: (context, keyboardVisible, bear) => TickerMode(enabled: !keyboardVisible, child: bear!),
+                            child: Stack(
+                              alignment: Alignment.bottomCenter,
+                              clipBehavior: Clip.none,
+                              children: [
+                                // GÖLGESİ
+                                Transform.translate(
+                                  offset: const Offset(0, 9),
+                                  child: ImageFiltered(
+                                    imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
+                                    child: ColorFiltered(
+                                      colorFilter: const ColorFilter.mode(Color(0x8C5C3A14), BlendMode.srcIn),
+                                      child: Image.asset(
+                                        'assets/images/waving_bear.webp',
+                                        fit: BoxFit.contain,
+                                        gaplessPlayback: true,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              // GERÇEK AYICIK
-                              Gif(
-                                image: const AssetImage('assets/images/waving_bear.webp'),
-                                controller: _gifController,
-                                fps: 24,
-                                autostart: Autostart.loop,
-                                onFetchCompleted: () => _gifController.repeat(),
-                                fit: BoxFit.contain,
-                              ),
-                            ],
+                                // GERÇEK AYICIK
+                                Image.asset(
+                                  'assets/images/waving_bear.webp',
+                                  fit: BoxFit.contain,
+                                  gaplessPlayback: true,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
+                    ),
                     ),
                   ),
 
                   // 3. ALT FORM KARTI
                   Expanded(
                     flex: 70, // Kart için oran (70)
+                    child: RepaintBoundary(
                     child: Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
@@ -280,6 +275,13 @@ class _SplashScreenState extends State<SplashScreen>
                               _baslikliKutu("Kahraman'ın adı ne?", "assets/images/tuy_kalem.webp", 
                                 TextFormField(
                                   maxLength: 30,
+                                  // Ad yazılırken otomatik düzeltme/öneri şeridi gerekmez; klavyeyi
+                                  // hafifletir ve "Ela" gibi adların "Ele"ye düzeltilmesini önler.
+                                  autocorrect: false,
+                                  enableSuggestions: false,
+                                  textInputAction: TextInputAction.done,
+                                  // Kutunun dışına dokununca klavye kapansın (altta "Kahraman Ekle" var).
+                                  onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
                                   inputFormatters: [
                                     FilteringTextInputFormatter.allow(RegExp(r'[a-zA-ZğüşıöçĞÜŞİÖÇ\s]')),
                                   ],
@@ -431,10 +433,12 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                       ),
                     ),
+                    ),
                 ],
               ),
             ),
           ),
+        ),
         ),
       ),
           // Başka bir çocuk ekleniyorsa vazgeçip Profil ekranına dönebilmek için.

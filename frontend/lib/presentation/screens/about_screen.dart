@@ -1,22 +1,70 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// Gizlilik politikasının tam metninin adresi. Yayına çıkmadan önce buraya yazılır;
-/// boşken ekranda hiçbir adres gösterilmez (olmayan bir bağlantıya söz vermemek için).
+import '../widgets/magic_snack.dart';
+import '../widgets/parental_gate.dart';
+
+/// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Yayına çıkmadan önce buraya
+/// yazılır; boşken (ya da https değilken) ekranda hiçbir bağlantı gösterilmez
+/// (olmayan bir bağlantıya söz vermemek için). Play Console'daki mağaza sayfasıyla AYNI olmalı.
 const String kPrivacyPolicyUrl = '';
+
+/// Verilerin silinmesini istemek ve sorular için iletişim e-postası. Yayına çıkmadan önce
+/// doldurulmalı (Play Veri güvenliği formu bir silme talebi yolu ister). Boşken gösterilmez.
+const String kContactEmail = '';
 
 const _ink = Color(0xFF4A2B0F);
 const _inkSoft = Color(0xFF6D4C41);
 const _gold = Color(0xFFD9B45C);
 
+/// Dış bağlantıyı tarayıcıda açar. Testlerde değiştirilebilir.
+Future<bool> _launchExternally(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+
 /// "Hakkında ve gizlilik": ebeveynler için ne olduğunu açık dille anlatır.
 /// Yapay zekâ bildirimi, hangi verinin nereye gittiği, çocuk güvenliği, silme
 /// yolları ve yazı tipi lisansları burada.
+///
+/// NOT: Buradaki gerçekler (neyin ne kadar saklandığı) backend'in gerçek davranışıyla aynı
+/// olmalıdır (backend/functions/index.js: USAGE_TTL_DAYS, REPORT_TTL_DAYS). Değişirse
+/// gizlilik politikası ve Play Veri güvenliği formu da güncellenmelidir.
 class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key});
+  /// Normalde sabitler kullanılır; testlerde farklı değerler verilebilir.
+  final String privacyPolicyUrl;
+  final String contactEmail;
+  final Future<bool> Function(Uri uri) openUrl;
+
+  const AboutScreen({
+    super.key,
+    this.privacyPolicyUrl = kPrivacyPolicyUrl,
+    this.contactEmail = kContactEmail,
+    this.openUrl = _launchExternally,
+  });
+
+  /// Yalnızca geçerli bir HTTPS adresi bağlantı olarak sunulur.
+  bool get _hasPrivacyPolicy {
+    final uri = Uri.tryParse(privacyPolicyUrl);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+
+  /// Çocuk uygulamadan çıkıp tarayıcıya gidemesin: önce yetişkin sorusu.
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await ParentalGate.pass(context)) return;
+    var opened = false;
+    try {
+      opened = await openUrl(Uri.parse(privacyPolicyUrl));
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      showMagicSnack(messenger, 'Bağlantı açılamadı. Adresi kopyalayıp tarayıcıya yapıştırabilirsin.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hasContact = contactEmail.trim().isNotEmpty;
     return Scaffold(
       body: Stack(
         children: [
@@ -65,9 +113,15 @@ class AboutScreen extends StatelessWidget {
                         title: 'Verileriniz nerede?',
                         body: 'Çocuk profilleri (ad, yaş, cinsiyet), başarımlar ve kaydedilen masallar yalnızca bu '
                             'telefonda saklanır. Uygulamayı silerseniz hepsi silinir.\n\n'
-                            'Bir masal yazılırken çocuğun adı, yaşı, cinsiyeti ve seçtiği masal öğeleri masalı yazan '
-                            'yapay zekâ hizmetine gönderilir. Günlük masal hakkını saymak için telefona rastgele, '
-                            'kimliksiz bir numara verilir; ad ya da e-posta istenmez.',
+                            'Bir masal yazılırken çocuğun adı, yaşı, cinsiyeti ve seçtiği masal öğeleri, masalı yazan '
+                            'yapay zekâ hizmetine (Anthropic) gönderilir. Bu hizmet verileri Türkiye dışındaki '
+                            'sunucularda işler.\n\n'
+                            'Sunucumuzda şunlar tutulur:\n'
+                            '• Günlük masal hakkını saymak için telefona verilen rastgele, kimliksiz bir numara ve '
+                            'günlük sayaç. Yaklaşık 8 gün sonra otomatik silinir.\n'
+                            '• Bir masalı bildirirseniz: masalın metni, başlığı, yazdığınız neden ve bu numara. '
+                            '30 gün sonra otomatik silinir.\n\n'
+                            'Teknik hata kayıtlarına masal metni ve başlığı yazılmaz. Ad ya da e-posta istenmez.',
                       ),
                       const _Section(
                         icon: Icons.shield_outlined,
@@ -76,17 +130,40 @@ class AboutScreen extends StatelessWidget {
                             'Yine de uygunsuz bir şey görürseniz masal ekranındaki bayrak simgesiyle bize '
                             'bildirebilirsiniz. Bildirilen masal incelenmek üzere bize iletilir.',
                       ),
-                      const _Section(
+                      _Section(
                         icon: Icons.delete_outline_rounded,
                         title: 'Silmek için',
                         body: 'Bir masalı silmek için Kütüphane\'de masalın üzerine uzun basın. Bir çocuk profilini '
-                            've masallarını silmek için Profiller ekranında profilin üzerine uzun basın.',
+                            've masallarını silmek için Profiller ekranında profilin üzerine uzun basın. '
+                            'Uygulamada en az bir profil kalmak zorundadır; her şeyi silmek için uygulamayı '
+                            'telefondan kaldırabilirsiniz.'
+                            '${hasContact ? '\n\nSunucumuzdaki kayıtların (günlük sayaç, bildirimler) silinmesini '
+                                'istemek için bize yazın: $contactEmail' : ''}',
+                        selectable: hasContact,
                       ),
-                      if (kPrivacyPolicyUrl.isNotEmpty)
+                      if (_hasPrivacyPolicy)
                         _Section(
                           icon: Icons.link_rounded,
                           title: 'Gizlilik politikası',
-                          body: 'Tam metin için:\n$kPrivacyPolicyUrl',
+                          body: 'Tam metin için aşağıdaki düğmeye dokunun. Tarayıcıda açılır; önce bir yetişkin '
+                              'sorusu sorulur.\n$privacyPolicyUrl',
+                          selectable: true,
+                          footer: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _ink,
+                              side: const BorderSide(color: _gold, width: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            ),
+                            icon: const Icon(Icons.open_in_new_rounded),
+                            label: const Text('Gizlilik politikasını aç'),
+                            onPressed: () => _openPrivacyPolicy(context),
+                          ),
+                        ),
+                      if (hasContact)
+                        _Section(
+                          icon: Icons.mail_outline_rounded,
+                          title: 'İletişim',
+                          body: contactEmail,
                           selectable: true,
                         ),
                       const SizedBox(height: 4),
@@ -120,7 +197,16 @@ class _Section extends StatelessWidget {
   final String body;
   final bool selectable;
 
-  const _Section({required this.icon, required this.title, required this.body, this.selectable = false});
+  /// Metnin altında görünen isteğe bağlı parça (ör. bir düğme).
+  final Widget? footer;
+
+  const _Section({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.selectable = false,
+    this.footer,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +242,10 @@ class _Section extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           selectable ? SelectableText(body, style: bodyStyle) : Text(body, style: bodyStyle),
+          if (footer != null) ...[
+            const SizedBox(height: 12),
+            Center(child: footer),
+          ],
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
+import '../widgets/magic_dialog.dart';
 import '../widgets/magical_clouds.dart';
 import '../widgets/routes.dart';
 import 'story_reading_screen.dart';
@@ -92,68 +93,68 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
   Future<void> _confirmLeave() async {
     final leave = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Masal hazırlanıyor ✨'),
-        content: const Text(
-          'Şimdi çıkarsan bu masal kaybolacak ve günlük masal hakkından düşülecek. Yine de çıkmak istiyor musun?',
-        ),
+      builder: (ctx) => MagicDialog(
+        title: 'Masal hazırlanıyor ✨',
+        message: 'Şimdi çıkarsan bu masal kaybolacak ve günlük masal hakkından düşülecek. Yine de çıkmak istiyor musun?',
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Çık')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Beklerim')),
+          MagicDialogAction('Çık', () => Navigator.of(ctx).pop(true)),
+          MagicDialogAction('Beklerim', () => Navigator.of(ctx).pop(false), kind: MagicActionKind.primary),
         ],
       ),
     );
     if (leave == true && mounted) Navigator.of(context).pop();
   }
 
+  /// Ana sayfaya (yığındaki ilk sayfa) döner: tüm masal sihirbazı kapanır.
+  void _goHome() => Navigator.of(context).popUntil((route) => route.isFirst);
+
   /// Hata penceresi, hatanın türüne göre farklı yollar sunar. "Tekrar Dene"
   /// yalnızca geçici sorunlarda anlamlıdır; hak bittiğinde ya da seçimler
   /// reddedildiğinde aynı isteği yeniden göndermek aynı hatayı verir.
   void _showErrorDialog(StoryGenerationException error) {
     final String title;
-    final List<Widget> Function(BuildContext ctx) actions;
+    final List<MagicDialogAction> Function(BuildContext ctx) actions;
 
     switch (error.kind) {
       case GenerationFailure.quotaExhausted:
         title = 'Bugünlük bu kadar ✨';
         actions = (ctx) => [
-              ElevatedButton(
-                onPressed: () {
+              MagicDialogAction(
+                'Tamam',
+                () {
                   Navigator.of(ctx).pop(); // dialog'u kapat
                   // Bugün yeni masal yok: tüm sihirbazı kapatıp ana menüye dön.
-                  Navigator.of(context).popUntil((route) => route.isFirst);
+                  _goHome();
                 },
-                child: const Text('Tamam'),
+                kind: MagicActionKind.primary,
               ),
             ];
       case GenerationFailure.changeChoices:
         title = 'Seçimlerini değiştirelim 🌈';
         actions = (ctx) => [
-              ElevatedButton(
-                onPressed: () {
+              MagicDialogAction(
+                'Seçimlere dön',
+                () {
                   Navigator.of(ctx).pop(); // dialog'u kapat
                   Navigator.of(context).pop(); // seçim ekranına geri dön
                 },
-                child: const Text('Seçimlere dön'),
+                kind: MagicActionKind.primary,
               ),
             ];
       case GenerationFailure.transient:
         title = 'Bir şeyler ters gitti 🌧️';
         actions = (ctx) => [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop(); // dialog'u kapat
-                  Navigator.of(context).pop(); // seçim ekranına geri dön
-                },
-                child: const Text('Vazgeç'),
-              ),
-              ElevatedButton(
-                onPressed: () {
+              MagicDialogAction('Vazgeç', () {
+                Navigator.of(ctx).pop(); // dialog'u kapat
+                _goHome(); // masal sihirbazından çıkıp ana sayfaya dön
+              }),
+              MagicDialogAction(
+                'Tekrar Dene',
+                () {
                   Navigator.of(ctx).pop(); // dialog'u kapat
                   _generate(); // tekrar dene
                 },
-                child: const Text('Tekrar Dene'),
+                kind: MagicActionKind.primary,
               ),
             ];
     }
@@ -161,10 +162,9 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text(title),
-        content: Text(error.message),
+      builder: (ctx) => MagicDialog(
+        title: title,
+        message: error.message,
         actions: actions(ctx),
       ),
     );

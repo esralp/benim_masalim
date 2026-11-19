@@ -38,6 +38,31 @@ Hepsi https://console.firebase.google.com → **masal-app-35811** projesinde:
    Eklemezsen debug build'de masal üretimi "Uygulama doğrulanamadı" hatası verir.
    Bu normal, güvenlik böyle çalışıyor.
 
+### Geliştirme sırasında App Check'i kapatmak (isteğe bağlı)
+Uygulama yayında değilken her telefona debug jetonu tanıtmak (ve yeniden kurulumda yenisini
+eklemek) angarya olur. Bunun yerine sunucuda App Check zorunluluğu geçici olarak kapatılabilir:
+
+1. `backend/functions/.env` dosyasına şunları yaz (örnek: `.env.example`):
+   ```
+   APP_CHECK_ENFORCEMENT=off
+   DAILY_STORY_LIMIT_PER_USER=1000
+   ```
+   İkincisi, kullanıcı başına günlük masal hakkını (varsayılan 5) yükseltir; uygulamayı yalnızca
+   sen kullanırken sürekli "bugünlük hakkın doldu" demesin diye. Pozitif tam sayı olmalı; hatalı
+   bir değer varsayılan 5'e döner (sınırı kazara kaldırmasın).
+2. `firebase deploy --only functions`
+3. Sunucu günlüğünde "App Check zorunluluğu KAPALI" uyarısı görünür.
+
+`.env` git'e girmez, yani kapatma yalnızca bu bilgisayardan yapılan deploy'u etkiler. Varsayılan
+her zaman AÇIK'tır; yalnızca tam olarak `off` kapatır (`config.js`).
+
+Kapalıyken de geçerli olanlar: anonim oturum şartı, günlük genel limit (`GLOBAL_DAILY_STORY_LIMIT`,
+her zaman 300) ve Anthropic harcama limiti.
+
+**YAYINDAN ÖNCE:** `.env` dosyasını sil (iki ayar da varsayılana döner: App Check açık, günlük hak 5),
+tekrar deploy et ve aşağıdaki
+App Check adımlarını (SHA parmak izleri, Play Integrity) tamamla.
+
 ## 2. API anahtarları (Secret Manager)
 Anahtarlar kodda değil, Google Cloud Secret Manager'da saklanır:
 ```
@@ -61,14 +86,31 @@ değil; asıl koruma aşağıdaki ayarlar. Hangisinin açık olduğunu kontrol e
    (aşağıdaki tabloya bak). Bu limit dolarsa herkes o gün masal üretemez; bu
    bilinçli bir "acil fren" tercihi.
 
-### Eski kota kayıtlarını otomatik silmek (isteğe bağlı)
-Kota belgelerine `expireAt` alanı yazılır. Firestore'un TTL ilkesini bir kere
-açarsan 8 günden eski kayıtlar kendiliğinden silinir:
+### Eski kayıtları otomatik silmek (TTL) — yayından önce ŞART
+Kota belgelerine ve bildirilen masallara (`reports`) bir `expireAt` alanı yazılır. Firestore'un
+TTL ilkesi bu alana bakarak kayıtları süresi dolunca kendiliğinden siler. İlkeler
+`firestore.indexes.json` dosyasında tanımlıdır ve şu komutla uygulanır:
 ```
-gcloud firestore fields ttls update expireAt --collection-group=usage --enable-ttl --project=masal-app-35811
-gcloud firestore fields ttls update expireAt --collection-group=users --enable-ttl --project=masal-app-35811
-gcloud firestore fields ttls update expireAt --collection-group=reportUsers --enable-ttl --project=masal-app-35811
+firebase deploy --only firestore
 ```
+(Kuralları ve dizinleri birlikte deploy eder. İlk seferde TTL'in etkinleşmesi birkaç dakika sürebilir.)
+
+| Koleksiyon grubu | Ne tutar | Ne kadar saklanır |
+|---|---|---|
+| `usage`, `users` | Günlük genel ve kullanıcı sayacı | `USAGE_TTL_DAYS` = 8 gün |
+| `reportUsers` | Günlük bildirim sayacı | 8 gün |
+| `reports` | Bildirilen masal (başlık, metin, neden, anonim kimlik) | `REPORT_TTL_DAYS` = 30 gün |
+
+**Önemli:** Uygulamadaki gizlilik metinleri (Hakkında ekranı, ebeveyn bilgilendirmesi, bildirme
+penceresi) bu süreleri söylüyor. TTL ilkesi açılmazsa metinler yanlış olur. Süreleri değiştirirsen
+metinleri de değiştir; `frontend/test/about_screen_test.dart` ikisinin uyumunu denetler.
+Doğrulamak için: `firebase firestore:indexes` çıktısında dört alan için `"ttl": true` görünmeli.
+
+### Günlüklere (Cloud Logging) ne yazılır?
+Çocuk verisi (ad, masal metni, başlık) günlüklere yazılmaz; yalnızca anonim kimlik, sayaçlar ve
+hata türleri yazılır. Ham model çıktısı ve masal içeriği yerine yalnızca uzunluk/anahtar adı gibi
+"şekil" bilgisi yazılır (`functions/logsafe.js`). `functions/test/logsafe.test.js` bunu denetler:
+yeni bir günlük satırı içerik yazarsa test başarısız olur.
 
 ## 3. Deploy
 ```
@@ -76,7 +118,7 @@ cd functions
 npm install
 npm test          # birim testleri (doğrulama, filtre, yeniden deneme)
 cd ..
-firebase deploy --only functions,firestore:rules
+firebase deploy --only functions,firestore
 ```
 
 ## 4. Güvenliği doğrula
@@ -95,7 +137,7 @@ deploy edilmemiş ya da bozuk olabilir; bu "güvenli" anlamına gelmez.
 ## Ayarlanabilir değerler (`functions/index.js`)
 | Sabit | Varsayılan | Anlamı |
 |---|---|---|
-| `DAILY_STORY_LIMIT_PER_USER` | 5 | Bir cihazın günlük masal hakkı |
+| `DAILY_STORY_LIMIT_PER_USER` | 5 | Bir cihazın günlük masal hakkı (geliştirmede `.env` ile yükseltilebilir, bkz. yukarısı) |
 | `GLOBAL_DAILY_STORY_LIMIT` | 300 | Tüm uygulamanın günlük üst sınırı (acil fren) |
 | `DAILY_REPORT_LIMIT_PER_USER` | 10 | Bir cihazın günlük bildirim hakkı |
 | `maxInstances` | 10 | Aynı anda çalışabilecek sunucu sayısı |

@@ -7,6 +7,8 @@ const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestor
 const { Anthropic } = require("@anthropic-ai/sdk");
 const { validateStoryInput } = require("./validation");
 const { dayKey } = require("./time");
+const { appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
+const { shapeOf } = require("./logsafe");
 const { fetchWithRetry } = require("./retry");
 
 initializeApp();
@@ -21,6 +23,12 @@ const falApiKey = defineSecret("FAL_API_KEY");
 // bundan KÜÇÜK olmak zorunda (bkz. generateStory).
 const FUNCTION_TIMEOUT_SECONDS = 300;
 
+// App Check zorunluluğu (varsayılan AÇIK). Ayrıntı ve nasıl kapatılacağı: config.js
+const ENFORCE_APP_CHECK = appCheckEnforced();
+if (!ENFORCE_APP_CHECK) {
+  logger.warn("DİKKAT: App Check zorunluluğu KAPALI (APP_CHECK_ENFORCEMENT=off). Yayından önce açılmalı.");
+}
+
 setGlobalOptions({
   region: "europe-west1",
   timeoutSeconds: FUNCTION_TIMEOUT_SECONDS,
@@ -34,7 +42,7 @@ const CLAUDE_MODEL = "claude-sonnet-5-5";
 
 // ─── KOTALAR ───
 // Bir kullanıcı (cihaz) günde en fazla kaç masal üretebilir.
-const DAILY_STORY_LIMIT_PER_USER = 5;
+const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 5; bkz. config.js
 // Tüm uygulamada günde en fazla kaç masal üretilebilir. Bu bir "acil fren":
 // kotalar bir şekilde aşılsa bile günlük faturanın üst sınırını belirler.
 const GLOBAL_DAILY_STORY_LIMIT = 300;
@@ -42,6 +50,9 @@ const GLOBAL_DAILY_STORY_LIMIT = 300;
 const DAILY_REPORT_LIMIT_PER_USER = 10;
 // Kota belgeleri bu kadar gün sonra silinebilir (Firestore TTL ilkesi açılırsa).
 const USAGE_TTL_DAYS = 8;
+// Bildirilen masallar (içinde çocuğun adı geçebilir) incelenmek üzere bu kadar gün saklanır,
+// sonra Firestore TTL ilkesiyle otomatik silinir. Uygulamadaki gizlilik metniyle aynı olmalı.
+const REPORT_TTL_DAYS = 30;
 
 // ─── ZAMAN AŞIMLARI ───
 // Bir istek ne olursa olsun bu süreden uzun sürmez. Süre dolunca tüm dış
@@ -60,8 +71,8 @@ function requireUser(request) {
   return request.auth.uid;
 }
 
-function expireAtTimestamp() {
-  return Timestamp.fromMillis(Date.now() + USAGE_TTL_DAYS * 24 * 60 * 60 * 1000);
+function expireAtTimestamp(days = USAGE_TTL_DAYS) {
+  return Timestamp.fromMillis(Date.now() + days * 24 * 60 * 60 * 1000);
 }
 
 /**
@@ -252,8 +263,9 @@ async function callClaude(input, apiKey, signal) {
     // birleştirir. Bazı fontlar ayrık işaretleri yanlış konuma koyuyordu.
     story = JSON.parse(rawText.normalize("NFC"));
   } catch (e) {
-    // Ham metni sadece loglara yazıyoruz, kullanıcıya asla göndermiyoruz.
-    logger.error("JSON ayrıştırma hatası", rawText.slice(0, 2000));
+    // Ham metin (çocuğun adı geçer) ne kullanıcıya gönderilir ne de loglara yazılır;
+    // yalnızca şekli (uzunluk) kaydedilir.
+    logger.error("JSON ayrıştırma hatası", { response: shapeOf(rawText) });
     throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar dene.");
   }
 
@@ -262,7 +274,7 @@ async function callClaude(input, apiKey, signal) {
     story.pages.length === 4 &&
     story.pages.every((p) => typeof p.text === "string" && p.text.trim() && typeof p.scene_prompt === "string");
   if (!story.character_description || !pagesOk) {
-    logger.error("Masal formatı beklenmedik", JSON.stringify(story).slice(0, 2000));
+    logger.error("Masal formatı beklenmedik", { story: shapeOf(story), pageCount: Array.isArray(story?.pages) ? story.pages.length : null });
     throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar dene.");
   }
 
@@ -302,7 +314,7 @@ async function callFal(url, body, apiKey, signal) {
   const data = await res.json();
   const imageUrl = data.images?.[0]?.url;
   if (!imageUrl) {
-    logger.error("fal.ai görsel URL'si dönmedi", JSON.stringify(data).slice(0, 1000));
+    logger.error("fal.ai görsel URL'si dönmedi", { response: shapeOf(data) });
     throw new HttpsError("internal", "Masal resimleri çizilemedi. Lütfen tekrar dene.");
   }
   return imageUrl;
@@ -346,7 +358,8 @@ exports.generateStory = onCall(
     // App Check: isteğin Play Store'dan indirilmiş GERÇEK uygulamamızdan
     // geldiğini doğrular. Script, Postman veya kopya uygulamalardan gelen
     // istekler fonksiyon kodu hiç çalışmadan reddedilir.
-    enforceAppCheck: true,
+    // (Geliştirme sırasında kapatılabilir: bkz. config.js)
+    enforceAppCheck: ENFORCE_APP_CHECK,
   },
   async (request) => {
     const uid = requireUser(request);
@@ -415,7 +428,7 @@ exports.generateStory = onCall(
  * adımı doldurduktan sonra "hakkın bitmiş" demek yerine en başta kontrol eder.
  * Hak DÜŞMEZ; sadece okur.
  */
-exports.getQuota = onCall({ enforceAppCheck: true }, async (request) => {
+exports.getQuota = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (request) => {
   const uid = requireUser(request);
   const day = dayKey();
   const [userSnap, globalSnap] = await Promise.all([
@@ -439,7 +452,7 @@ exports.getQuota = onCall({ enforceAppCheck: true }, async (request) => {
  * içeriği uygulama içinden bildirebilmesini şart koşuyor. Bildirimler
  * Firestore'daki "reports" koleksiyonuna düşer, Firebase Console'dan okunur.
  */
-exports.reportStory = onCall({ enforceAppCheck: true }, async (request) => {
+exports.reportStory = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (request) => {
   const uid = requireUser(request);
   const data = request.data || {};
 
@@ -462,8 +475,11 @@ exports.reportStory = onCall({ enforceAppCheck: true }, async (request) => {
     reason: asString(data.reason, 500),
     pages,
     createdAt: FieldValue.serverTimestamp(),
+    // Firestore TTL ilkesi bu alana bakarak kaydı otomatik siler (firestore.indexes.json).
+    expireAt: expireAtTimestamp(REPORT_TTL_DAYS),
   });
 
-  logger.warn("Masal bildirildi", { uid, title: asString(data.title, 120) });
+  // Başlık çocuğun adını içerebilir: günlüğe yazılmaz.
+  logger.warn("Masal bildirildi", { uid });
   return { ok: true };
 });

@@ -6,6 +6,7 @@ import 'package:benim_masalim/presentation/screens/generating_story_screen.dart'
 import 'package:benim_masalim/presentation/screens/global_state.dart';
 import 'package:benim_masalim/presentation/screens/story_reading_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_request.dart';
+import 'package:benim_masalim/presentation/widgets/magic_dialog.dart';
 import 'package:benim_masalim/services/flutter_story_service.dart';
 import 'package:benim_masalim/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
@@ -188,6 +189,28 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(service.calls, 2);
       expect(find.text('Bir şeyler ters gitti 🌧️'), findsOneWidget);
+    });
+
+    testWidgets('geçici hata: "Vazgeç" tüm sihirbazı kapatıp ANA SAYFAYA döner (bir önceki adıma değil)', (tester) async {
+      phone(tester, 390, 844, top: 47, bottom: 34);
+      final service = _FakeService((call) async => throw StoryGenerationException('Sunucu meşgul.'));
+      await _open(tester, service);
+      expect(find.text('Bir şeyler ters gitti 🌧️'), findsOneWidget);
+
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GeneratingStoryScreen), findsNothing);
+      expect(find.text('ANA SAYFA'), findsOneWidget, reason: 'ara sayfada (sihirbazın içinde) değil, en başa dönmeli');
+      expect(find.text('ARA SAYFA'), findsNothing);
+      expect(service.calls, 1, reason: 'vazgeçince yeniden denememeli');
+    });
+
+    testWidgets('hata pencereleri uygulamanın tasarımında (MagicDialog); varsayılan AlertDialog değil', (tester) async {
+      phone(tester, 390, 844, top: 47, bottom: 34);
+      await _open(tester, _FakeService((_) async => throw StoryGenerationException('Sunucu meşgul.')));
+      expect(find.byType(MagicDialog), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('günlük hak bitti: "Tekrar Dene" YOK; "Tamam" tüm sihirbazı kapatıp ana sayfaya döner', (tester) async {
