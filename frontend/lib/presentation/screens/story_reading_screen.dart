@@ -310,6 +310,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
         title: widget.savedTitle ?? widget.request.title,
         pages: widget.pages.map((p) => p['text'] as String).toList(),
         reason: reason,
+        childName: widget.request.name, // ad sunucuya gönderilmeden metinden çıkarılır
       );
       _snack(messenger, 'Teşekkürler, bildiriminiz bize ulaştı.');
     } on StoryGenerationException catch (e) {
@@ -556,7 +557,8 @@ class _ReportDialogState extends State<_ReportDialog> {
           Text(
             'Masalda çocuğa uygun olmayan bir şey mi gördünüz? '
             'Bize bildirin, inceleyelim.\n\n'
-            'Bildirdiğinizde masalın metni ve yazdığınız neden bize gönderilir ve 30 gün saklanır.',
+            'Bildirdiğinizde masalın metni (çocuğun adı çıkarılarak) ve yazdığınız neden bize gönderilir '
+            've 30 gün saklanır.',
             textAlign: TextAlign.center,
             style: GoogleFonts.fredoka(
               fontSize: 16,

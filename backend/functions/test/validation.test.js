@@ -93,6 +93,32 @@ test("filtre: masallarda meşru geçen sözcükler engellenmez (tam eşleşme)",
   }
 });
 
+test("filtre: genişletilmiş liste (cinsellik, madde, kumar, terör, küfür) büyük/küçük harf ve Türkçe harf farkıyla da yakalanır", () => {
+  for (const bad of [
+    "Cinsel Oyun", "Taciz", "Sigara İçen Dev", "Bira Fabrikası", "ŞARAP", "Sarap", "Rakı Masası",
+    "Kumar Adası", "Bahis", "Terörist Ejderha", "Siktir Git", "Piç Kral", "Göt", "PEZEVENK",
+  ]) {
+    assert.equal(isBlocked(bad), true, bad);
+  }
+});
+
+test("filtre: genişletilmiş liste masum sözcükleri ve adları engellemez", () => {
+  for (const ok of [
+    "Biraz Sabır", "Kurşun Kalem", "Kaan", "Piçağ", "Sigaraların Olmadığı Şehir", "Gotik Şato", "Kumarbaz Kedi",
+    "Alkolsüz Limonata", "Rakip Takım", "Terörden Uzak Barış Köyü",
+  ]) {
+    assert.equal(isBlocked(ok), false, ok);
+  }
+});
+
+test("sistem komutu çocuk güvenliği kurallarını içerir (cinsel içerik, taklit edilebilecek tehlike, kişisel bilgi, marka/propaganda)", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "index.js"), "utf8");
+  const prompt = source.slice(source.indexOf("const SYSTEM_PROMPT"), source.indexOf("function buildUserPrompt"));
+  for (const rule of ["Cinsel ya da romantik içerik", "taklit edebileceği tehlikeli davranışları", "kişisel bilgi", "Gerçek markalar", "asla gerçekten korkutma", "kesme işaretiyle ayır", "sevgi eki"]) {
+    assert.ok(prompt.includes(rule), `sistem komutunda eksik kural: ${rule}`);
+  }
+});
+
 test("yaş: sayı ya da sayısal metin; true, null, dizi, aralık dışı reddedilir", () => {
   assert.equal(parseAge(6), 6);
   assert.equal(parseAge("6"), 6);

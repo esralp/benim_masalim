@@ -36,12 +36,12 @@ class ParentalNotice {
         title: 'Ebeveynler için kısa bilgi',
         content: Text(
           'Benim Masalım, masalları yapay zekâ ile yazar.\n\n'
-          '• Masal yazılırken çocuğunuzun adı, yaşı, cinsiyeti ve seçtiği masal öğeleri, masalı '
-          'yazan yapay zekâ hizmetine (Anthropic) gönderilir. Bu hizmet verileri Türkiye dışındaki '
-          'sunucularda işler.\n'
+          '• Çocuğunuzun adı telefondan çıkmaz. Masal yazılırken masalı yazan yapay zekâ hizmetine '
+          '(Anthropic) yalnızca yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, masala '
+          'telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n'
           '• Çocuk profilleri ve kaydedilen masallar yalnızca bu telefonda saklanır.\n'
           '• Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bildirebilirsiniz. '
-          'Bildirdiğiniz masalın metni bize gönderilir ve 30 gün saklanır.\n\n'
+          'Bildirdiğiniz masalın metni (çocuğun adı çıkarılarak) bize gönderilir ve 30 gün saklanır.\n\n'
           'Devam ederek çocuğunuzun uygulamayı bu şekilde kullanmasına izin verdiğinizi onaylarsınız. '
           'Onaylamadan önce size bir yetişkin sorusu soracağız.',
           style: GoogleFonts.fredoka(

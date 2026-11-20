@@ -19,6 +19,12 @@ test("politikadaki saklama süreleri backend sabitleriyle AYNI", () => {
   assert.match(policy, new RegExp(`${days("REPORT_TTL_DAYS")} gün sonra otomatik silinir`), "bildirim süresi");
 });
 
+test("politika çocuğun adının gönderilmediğini ve bildirimlerden çıkarıldığını söyler", () => {
+  assert.match(policy, /adı telefondan hiç çıkmaz/);
+  assert.match(policy, /Çocuğun adı gönderilmez/);
+  assert.match(policy, /çocuğun adı çıkarılarak/);
+});
+
 test("politika gerçek sağlayıcıları ve bölgeyi söyler", () => {
   assert.match(policy, /Anthropic/);
   assert.match(policy, /Türkiye dışındaki/);

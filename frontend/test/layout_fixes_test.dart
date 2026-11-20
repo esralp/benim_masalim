@@ -355,7 +355,7 @@ void main() {
       await tester.tap(find.byTooltip('Bu masalı bildir'));
       await tester.pump(const Duration(milliseconds: 400));
       // Neyin gönderildiği ve ne kadar saklandığı bildirmeden ÖNCE söylenmeli.
-      expect(find.textContaining('masalın metni ve yazdığınız neden bize gönderilir ve 30 gün saklanır'), findsOneWidget);
+      expect(find.textContaining('masalın metni (çocuğun adı çıkarılarak) ve yazdığınız neden bize gönderilir'), findsOneWidget);
       await tester.tap(find.text('Bildir'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));

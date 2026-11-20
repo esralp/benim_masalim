@@ -11,13 +11,20 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 
 ## 1. Yayın öncesi kontrol listesi (sırasıyla)
 
-1. **Gizlilik politikası**
-   - `backend/hosting/gizlilik.html` içindeki `[VERİ SORUMLUSU ADI]`, `[İLETİŞİM E-POSTASI]`,
-     `[YÜRÜRLÜK TARİHİ]` alanlarını doldur, metni hukukçuya inceletip baştaki **TASLAK** uyarısını sil.
-   - Yayınla: `cd backend` → `firebase deploy --only hosting`
-   - Adres: `https://masal-app-35811.web.app/gizlilik`
-   - Bu adresi `frontend/lib/presentation/screens/about_screen.dart` → `kPrivacyPolicyUrl` sabitine yaz.
-2. **İletişim e-postası:** aynı dosyada `kContactEmail` (veri silme talepleri için gerekli).
+1. **Gizlilik politikası** – Claude'da yayınlandı: `https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx`
+   (veri sorumlusu Albatix Software, iletişim developer@albatixsoft.com, yürürlük 20 Kasım 2026,
+   yalnızca Türkiye).
+   - Sayfa **herkese açık** paylaşıldı (20 Kasım 2026). Play'e göndermeden önce bir **gizli pencerede**
+     (giriş yapmadan) açıldığını bir kez daha kontrol et; Play adresin herkese açık, giriş istemeyen ve
+     düzenlenemeyen bir sayfa olmasını şart koşuyor. Paylaşım kapatılırsa ya da sayfa silinirse bağlantı
+     bozulur ve uygulama Play kurallarına aykırı düşer.
+   - Paylaşınca farklı bir bağlantı verilirse uygulamadaki `kPrivacyPolicyUrl` o bağlantıyla
+     değiştirilmeli (Play Console'a da aynı adres yazılır).
+   - Kaynak metin `backend/hosting/gizlilik.html`; metin değişirse ikisi birlikte güncellenmeli.
+     Claude bağlantısında sorun çıkarsa aynı sayfa yedek olarak `firebase deploy --only hosting` ile
+     `https://masal-app-35811.web.app/gizlilik` adresinde yayınlanabilir.
+   - Hukuki inceleme: `docs/hukuki-inceleme-notlari.md`.
+2. **İletişim e-postası:** `kContactEmail` = developer@albatixsoft.com (uygulamada ayarlı).
 3. **Yükleme anahtarı:** `frontend/README.md` → "Yükleme anahtarı" adımları. Sonra
    `flutter build appbundle --release`.
 4. **Play Console'da uygulamayı oluştur**, Play Uygulama İmzalama'yı (App signing) kabul et,
@@ -33,11 +40,16 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
    Bu adımdan sonra App Check zorunlu ve günlük hak 5'tir.
 8. **Dahili testten kur ve dene:** masal üret, oku, kaydet, kütüphaneden aç, bildir.
 9. (İsteğe bağlı, en son) Firebase Console → App Check → Authentication → **Enforce**.
-10. **Anthropic:** hesapta yeterli kredi ve aylık harcama limiti olduğundan emin ol.
-    Çocuklara hizmet veren ürünler için Anthropic'in ayrı bir rehberi var
-    ("Responsible use of Anthropic's models: Guidelines for organizations serving minors").
-    Oku ve şartlarına uyduğumuzu kontrol et. (Uygulama masalın yapay zekâ ile yazıldığını hem ebeveyn
-    penceresinde hem her masalın sonunda söylüyor; bu not bu yüzden kaldırılmamalı.)
+10. **Anthropic:** hesapta yeterli kredi ve aylık harcama limiti olduğundan emin ol (console.anthropic.com).
+    Anthropic'in "Guidelines for Organizations Serving Minors" rehberi (16 Mart 2026) okundu:
+    - **Zorunlu:** kullanıcıya yapay zekâ ile etkileşimde olduğunu söylemek. Uygulama bunu ebeveyn
+      bilgilendirmesinde, Hakkında ekranında ve her masalın sonunda söylüyor; bu not KALMALI.
+    - **Zorunlu:** çocuk güvenliği ve gizlilik mevzuatına uymak ve bunu herkese açık belgede belirtmek.
+      Gizlilik politikasında KVKK kapsamı ve çocuk güvenliği bölümü var (uygulama yalnızca Türkiye'de).
+    - **Önerilen:** içerik filtreleri (var: yasaklı kelime listesi, sistem komutu kuralları), izleme ve
+      bildirim yolu (var: bayrak simgesi). Anthropic bir "çocuk güvenliği sistem komutu" sağlayabileceğini
+      söylüyor; destekten istenip mevcut komuta eklenmesi değerlendirilebilir.
+    - Anthropic uyumu dönem dönem denetleyebilir; ihlal oranı yüksek olursa hesap askıya alınabilir.
 11. Aşağıdaki **Uygulama içeriği** formlarını ve **Mağaza girişini** doldur, incelemeye gönder.
 
 ---
@@ -45,7 +57,7 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 ## 2. Uygulama içeriği (App content) formları
 
 ### Gizlilik politikası
-`https://masal-app-35811.web.app/gizlilik` (uygulamadaki `kPrivacyPolicyUrl` ile aynı olmalı).
+`https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx` (uygulamadaki `kPrivacyPolicyUrl` ile aynı olmalı; herkese açık paylaşılmış olmalı).
 
 ### Reklamlar
 **Hayır**, uygulamada reklam yok. (Reklam eklenirse Aileler politikası gereği yalnızca Google'ın
@@ -55,6 +67,9 @@ sertifikalı reklam SDK'ları kullanılabilir; ayrıntı için sohbet notlarına
 **Tüm işlevler özel erişim gerektirmeden kullanılabilir.** Üyelik ya da giriş yok (anonim oturum
 uygulama içinde kendiliğinden açılır). İncelemeci için not: ilk masaldan önce ebeveyn bilgilendirmesi
 ve basit bir çarpma sorusu (yetişkin kapısı) çıkar; soruyu çözmek yeterlidir.
+
+### Ülkeler
+Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke eklenirse COPPA/GDPR için politika ve uygulama yeniden ele alınmalı).
 
 ### Hedef kitle ve içerik
 - Uygulama çocuklar için (profillerde 1–12 yaş). Çocukların gerçekten kullanacağı yaş gruplarını seç
@@ -77,7 +92,7 @@ Genel sorular:
 |---|---|
 | Uygulama kullanıcı verisi topluyor ya da paylaşıyor mu? | **Evet** (topluyor) |
 | Tüm veriler aktarım sırasında şifreleniyor mu? | **Evet** (HTTPS) |
-| Kullanıcılar verilerinin silinmesini isteyebilir mi? | **Evet** – `kContactEmail` adresi ve gizlilik politikası üzerinden (önce e-postayı doldur) |
+| Kullanıcılar verilerinin silinmesini isteyebilir mi? | **Evet** – developer@albatixsoft.com (gizlilik politikasında ve uygulamada yazıyor) |
 | Aileler politikasına uyuyor musunuz? | **Evet** |
 
 Toplanan veri türleri (hepsi **Toplanıyor / Paylaşılmıyor**, amaç **Uygulama işlevselliği** ve
@@ -85,8 +100,8 @@ gerektiği yerde **Dolandırıcılığı önleme, güvenlik**):
 
 | Play'deki veri türü | Bizdeki karşılığı | Not |
 |---|---|---|
-| Kişisel bilgiler → **Ad** | Çocuğun adı (masal yazılırken gönderilir) | Zorunlu. Geçici işleme **değil** (yapay zekâ hizmeti 30 güne kadar saklayabilir) |
-| Kişisel bilgiler → **Diğer bilgiler** | Yaş ve cinsiyet | Zorunlu |
+| Kişisel bilgiler → **Ad** | **Toplanmıyor**: çocuğun adı telefondan çıkmaz (yapay zekâya yer tutucu ad gider, bildirimlerden ad çıkarılır) | Formda işaretleme |
+| Kişisel bilgiler → **Diğer bilgiler** | Yaş ve cinsiyet (masal yazılırken gönderilir) | Zorunlu. Geçici işleme **değil** (yapay zekâ hizmeti 30 güne kadar saklayabilir) |
 | Uygulama etkinliği → **Diğer kullanıcı içeriği** | Kendi yazılan masal seçeneği; bildirilen masalın metni ve nedeni | İsteğe bağlı |
 | Kimlikler → **Kullanıcı kimlikleri** | Firebase anonim oturum numarası | Günlük hak sayımı, kötüye kullanımı önleme |
 | Cihaz veya diğer kimlikler | Firebase kurulum kimliği, App Check / Play Integrity | Güvenlik, dolandırıcılığı önleme |

@@ -231,6 +231,7 @@ void main() {
       expect(find.text('Ebeveynler için kısa bilgi'), findsOneWidget);
       expect(find.textContaining('Anthropic'), findsOneWidget, reason: 'yapay zekâ sağlayıcısı adıyla söylenmeli');
       expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
+      expect(find.textContaining('adı telefondan çıkmaz'), findsOneWidget, reason: 'ebeveyn adın gönderilmediğini bilmeli');
       expect(find.textContaining('30 gün saklanır'), findsOneWidget);
       await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
@@ -278,7 +279,7 @@ void main() {
     });
 
     testWidgets('onay zaten verildiyse hiç sorulmaz', (tester) async {
-      SharedPreferences.setMockInitialValues({'parental_notice_v2_accepted': true});
+      SharedPreferences.setMockInitialValues({'parental_notice_v3_accepted': true});
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
       await tester.pump(const Duration(milliseconds: 200));
@@ -307,8 +308,13 @@ void main() {
       // ListView tembel çalışır: alttaki bölümler görünene kadar kaydır.
       await tester.scrollUntilVisible(find.text('Silmek için'), 250, scrollable: find.byType(Scrollable).first);
       expect(find.text('Silmek için'), findsOneWidget);
-      expect(kPrivacyPolicyUrl, isEmpty, reason: 'adres yazıldıysa bu test güncellenmeli');
-      expect(find.text('Gizlilik politikası'), findsNothing);
+      // Yayın bilgileri dolu: gizlilik politikası bağlantısı ve iletişim adresi görünür.
+      expect(Uri.parse(kPrivacyPolicyUrl).scheme, 'https');
+      expect(kContactEmail, contains('@'));
+      await tester.scrollUntilVisible(find.text('Gizlilik politikasını aç'), 250, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Gizlilik politikası'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('İletişim'), 250, scrollable: find.byType(Scrollable).first);
+      expect(find.text(kContactEmail), findsOneWidget);
     });
 
     testWidgets('lisans düğmesi lisans sayfasını açar; küçük ekranda da taşmaz', (tester) async {

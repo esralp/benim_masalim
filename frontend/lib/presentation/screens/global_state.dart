@@ -124,7 +124,8 @@ class GlobalState {
   // Metin önemli ölçüde değişirse sürüm numarası artırılıp yeniden sorulur.
   // v2: sağlayıcı adı (Anthropic), verinin yurt dışında işlenmesi, bildirimlerin 30 gün
   // saklanması ve yetişkin kapısı eklendi.
-  static const _parentalNoticeKey = 'parental_notice_v2_accepted';
+  // v3: çocuğun adı artık gönderilmiyor (yer tutucu ad), bildirimlerden ad çıkarılıyor.
+  static const _parentalNoticeKey = 'parental_notice_v3_accepted';
 
   static Future<bool> hasAcceptedParentalNotice() async {
     final prefs = await SharedPreferences.getInstance();

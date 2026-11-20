@@ -25,11 +25,10 @@ Adım adım yayın listesi ve Play Console formlarının cevapları: `../docs/pl
 Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hosting ile yayınlanır).
 
 - **Gizlilik politikası adresi:** `lib/presentation/screens/about_screen.dart` içindeki
-  `kPrivacyPolicyUrl`. **https** olmalı ve Play Console'daki mağaza sayfasıyla AYNI olmalı. Boşken
-  (ya da https değilken) ekranda hiçbir bağlantı gösterilmez. Doluyken Hakkında ekranında
+  `kPrivacyPolicyUrl` = Claude'da yayınlanan sayfa (https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx).
+  Herkese açık paylaşılmış olmalı ve Play Console'daki adresle AYNI olmalı. Hakkında ekranında
   "Gizlilik politikasını aç" düğmesi çıkar; çocuk tarayıcıya gidemesin diye önce yetişkin sorusu sorulur.
-- **İletişim e-postası:** aynı dosyadaki `kContactEmail`. Veri silme talepleri için bir yol gerekir
-  (Play Veri güvenliği formu bunu sorar). Doluyken "İletişim" bölümü ve silme metni görünür.
+- **İletişim e-postası:** aynı dosyadaki `kContactEmail` = developer@albatixsoft.com (veri silme talepleri).
 - **Ebeveyn bilgilendirme metni:** `lib/presentation/widgets/parental_notice.dart` ve
   `about_screen.dart`'taki metinler kısa bir bilgilendirmedir, hukuki metin DEĞİLDİR. Gizlilik
   politikasıyla birlikte (KVKK / Google Play Aileler politikası vb. açısından) gözden geçirilmeli.
@@ -76,6 +75,9 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
 - **Hata türleri:** `StoryGenerationException.kind` ekrana ne gösterileceğini belirler: geçici
   hatalarda "Vazgeç" (ana sayfaya döner) ve "Tekrar Dene", seçim sorunlarında "Seçimlere dön",
   günlük hak bitince "Tamam".
+- **Çocuğun adı telefondan çıkmaz:** `lib/services/name_privacy.dart`. Yapay zekâya gerçek ad yerine aynı ses
+  sınıfından (son ünlü + bitiş harfi) bir yer tutucu ad gider; masal gelince telefonda gerçek adla değiştirilir,
+  böylece Türkçe ekler doğru kalır. Bildirimlerden ad "[ad]" olarak çıkarılır. `test/name_privacy_test.dart`.
 - **Yetişkin kapısı:** `ParentalGate` (`widgets/parental_gate.dart`): çocuğun yanlışlıkla ya da
   kendi başına yapmaması gereken işlemlerin (verinin yapay zekâya gönderilmesini onaylamak, dış
   bağlantı açmak) önünde, iki basamaklı × tek basamaklı bir çarpma sorusu sorar. Yeni bir dış

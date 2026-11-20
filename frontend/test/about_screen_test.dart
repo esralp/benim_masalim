@@ -147,6 +147,8 @@ void main() {
       expect(find.textContaining('(Anthropic)'), findsOneWidget);
       expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
       expect(find.textContaining('Teknik hata kayıtlarına masal metni ve başlığı yazılmaz'), findsOneWidget);
+      expect(find.textContaining('Çocuğun adı telefondan hiç çıkmaz'), findsOneWidget);
+      expect(find.textContaining('çocuğun adı çıkarılarak'), findsOneWidget);
     });
 
     testWidgets('saklama süreleri backend sabitleriyle AYNI: değişirse bu test başarısız olur', (tester) async {

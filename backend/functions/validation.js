@@ -34,9 +34,14 @@ function fold(text) {
 
 const BLOCKED_WORDS = new Set(
   [
-    "seks", "porno", "çıplak", "erotik",
-    "uyuşturucu", "esrar", "kokain", "eroin",
-    "intihar", "tecavüz", "işkence", "cinayet", "katliam",
+    // Cinsellik ve istismar
+    "seks", "porno", "pornografi", "çıplak", "erotik", "cinsel", "fuhuş", "taciz", "istismar", "pedofili", "sapık",
+    // Madde, alkol, kumar
+    "uyuşturucu", "esrar", "kokain", "eroin", "sigara", "alkol", "bira", "şarap", "rakı", "kumar", "bahis",
+    // Ağır şiddet ve terör
+    "intihar", "tecavüz", "işkence", "cinayet", "katliam", "terör", "terörist",
+    // Küfür
+    "orospu", "piç", "siktir", "amk", "yarrak", "göt", "kahpe", "pezevenk",
   ].map(fold)
 );
 // Model talimatını bozmaya çalışan ifadeler (tam eşleşme değil, içerme).

@@ -6,14 +6,17 @@ import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/parental_gate.dart';
 
-/// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Yayına çıkmadan önce buraya
-/// yazılır; boşken (ya da https değilken) ekranda hiçbir bağlantı gösterilmez
-/// (olmayan bir bağlantıya söz vermemek için). Play Console'daki mağaza sayfasıyla AYNI olmalı.
-const String kPrivacyPolicyUrl = '';
+/// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Boşken (ya da https değilken)
+/// ekranda hiçbir bağlantı gösterilmez. Play Console'daki gizlilik politikası alanıyla AYNI olmalı.
+///
+/// Sayfa Claude'da yayınlandı (Artifact). Play'in şartı gereği herkese açık olmalı: sayfanın
+/// Share menüsünden herkese açık paylaşılmalı ve gizli pencerede giriş yapmadan açıldığı
+/// doğrulanmalı. Kaynak metin: backend/hosting/gizlilik.html (yedek olarak Firebase Hosting'de de
+/// yayınlanabilir).
+const String kPrivacyPolicyUrl = 'https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx';
 
-/// Verilerin silinmesini istemek ve sorular için iletişim e-postası. Yayına çıkmadan önce
-/// doldurulmalı (Play Veri güvenliği formu bir silme talebi yolu ister). Boşken gösterilmez.
-const String kContactEmail = '';
+/// Verilerin silinmesini istemek ve sorular için iletişim e-postası (gizlilik politikasıyla aynı).
+const String kContactEmail = 'developer@albatixsoft.com';
 
 const _ink = Color(0xFF4A2B0F);
 const _inkSoft = Color(0xFF6D4C41);
@@ -111,13 +114,14 @@ class AboutScreen extends StatelessWidget {
                         title: 'Verileriniz nerede?',
                         body: 'Çocuk profilleri (ad, yaş, cinsiyet), başarımlar ve kaydedilen masallar yalnızca bu '
                             'telefonda saklanır. Uygulamayı silerseniz hepsi silinir.\n\n'
-                            'Bir masal yazılırken çocuğun adı, yaşı, cinsiyeti ve seçtiği masal öğeleri, masalı yazan '
-                            'yapay zekâ hizmetine (Anthropic) gönderilir. Bu hizmet verileri Türkiye dışındaki '
-                            'sunucularda işler.\n\n'
+                            'Çocuğun adı telefondan hiç çıkmaz. Bir masal yazılırken masalı yazan yapay zekâ hizmetine '
+                            '(Anthropic) yalnızca çocuğun yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '
+                            'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n\n'
                             'Sunucumuzda şunlar tutulur:\n'
                             '• Günlük masal hakkını saymak için telefona verilen rastgele, kimliksiz bir numara ve '
                             'günlük sayaç. Yaklaşık 8 gün sonra otomatik silinir.\n'
-                            '• Bir masalı bildirirseniz: masalın metni, başlığı, yazdığınız neden ve bu numara. '
+                            '• Bir masalı bildirirseniz: masalın metni ve başlığı (çocuğun adı çıkarılarak), yazdığınız '
+                            'neden ve bu numara. '
                             '30 gün sonra otomatik silinir.\n\n'
                             'Teknik hata kayıtlarına masal metni ve başlığı yazılmaz. Ad ya da e-posta istenmez.',
                       ),

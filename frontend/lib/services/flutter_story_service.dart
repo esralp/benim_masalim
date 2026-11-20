@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../presentation/screens/story_request.dart';
+import 'name_privacy.dart';
 
 /// fal.ai'ye kredi yüklenince bunu `true` yap: masallar resimli üretilir.
 /// `false` iken sadece metin üretilir (hızlı ve ucuz).
@@ -212,6 +213,8 @@ class StoryService {
     _requireFirebase();
     await _ensureSignedIn();
 
+    // Çocuğun adı telefondan çıkmaz: yapay zekâya yer tutucu ad gider (bkz. name_privacy.dart).
+    final prepared = buildRequestPayload(request);
     final Map<String, dynamic> data;
     try {
       final callable = _functions.httpsCallable(
@@ -223,19 +226,7 @@ class StoryService {
         ),
       );
 
-      final result = await callable.call<Map<String, dynamic>>({
-        'childName': request.name,
-        'childAge': request.age,
-        'childGender': request.gender,
-        'tema': StoryRequest.clean(request.tema),
-        'mekan': StoryRequest.clean(request.mekan),
-        'gorev': StoryRequest.clean(request.gorev),
-        'ders': StoryRequest.clean(request.ders),
-        'ton': StoryRequest.clean(request.ton),
-        'mevsim': StoryRequest.clean(request.mevsim),
-        'dostKarakter': StoryRequest.clean(request.dostKarakter),
-        'skipImages': !kImagesEnabled,
-      });
+      final result = await callable.call<Map<String, dynamic>>(prepared.payload);
       data = result.data;
     } on FirebaseFunctionsException catch (e) {
       throw _exceptionFor(e);
@@ -255,7 +246,42 @@ class StoryService {
       debugPrint('Backend cevabı beklenmedik biçimde: $e');
       throw StoryGenerationException('Masal hazırlanırken bir sorun oluştu. Lütfen tekrar dene.');
     }
-    return downloadPages(rawPages);
+    return downloadPages(restoreNames(rawPages, prepared.standIn, request.name));
+  }
+
+  /// Backend'e gidecek istek. Çocuğun gerçek adı yerine, aynı ses sınıfından bir yer tutucu ad
+  /// gönderilir; ebeveynin yazdığı seçimlerde ad geçiyorsa o da yer tutucuyla değiştirilir.
+  @visibleForTesting
+  static ({Map<String, Object> payload, String standIn}) buildRequestPayload(StoryRequest request) {
+    final fields = {
+      'tema': StoryRequest.clean(request.tema),
+      'mekan': StoryRequest.clean(request.mekan),
+      'gorev': StoryRequest.clean(request.gorev),
+      'ders': StoryRequest.clean(request.ders),
+      'ton': StoryRequest.clean(request.ton),
+      'mevsim': StoryRequest.clean(request.mevsim),
+      'dostKarakter': StoryRequest.clean(request.dostKarakter),
+    };
+    final standIn = NamePrivacy.standInFor(request.name, request.gender, avoid: fields.values);
+    return (
+      payload: <String, Object>{
+        'childName': standIn,
+        'childAge': request.age,
+        'childGender': request.gender,
+        for (final e in fields.entries) e.key: NamePrivacy.hide(e.value, request.name, standIn),
+        'skipImages': !kImagesEnabled,
+      },
+      standIn: standIn,
+    );
+  }
+
+  /// Gelen masal sayfalarında yer tutucu adı telefonda gerçek adla değiştirir.
+  @visibleForTesting
+  static List<Map<dynamic, dynamic>> restoreNames(List<Map<dynamic, dynamic>> pages, String standIn, String realName) {
+    return [
+      for (final p in pages)
+        {...p, if (p['text'] is String) 'text': NamePrivacy.restore(p['text'] as String, standIn, realName)},
+    ];
   }
 
   /// Backend'den gelen sayfaları görselleriyle birlikte cihaza indirir.
@@ -391,20 +417,38 @@ class StoryService {
     }
   }
 
+  /// Bildirim olarak sunucuya gidecek veri. Çocuğun adı başlıktan, sayfalardan ve ebeveynin yazdığı
+  /// nedenden çıkarılır ("[ad]"): inceleme için ada gerek yok, ad telefondan çıkmasın.
+  @visibleForTesting
+  static Map<String, Object> buildReportPayload({
+    required String title,
+    required List<String> pages,
+    required String reason,
+    required String childName,
+  }) {
+    return {
+      'title': NamePrivacy.redact(title, childName),
+      'pages': [for (final p in pages) NamePrivacy.redact(p, childName)],
+      'reason': NamePrivacy.redact(reason, childName),
+    };
+  }
+
   /// Uygunsuz bulunan bir masalı backend'e bildirir (Google Play şartı).
   Future<void> reportStory({
     required String title,
     required List<String> pages,
     required String reason,
+    String childName = '',
   }) async {
     _requireFirebase(forReport: true);
     await _ensureSignedIn();
     try {
-      await _functions.httpsCallable('reportStory').call({
-        'title': title,
-        'pages': pages,
-        'reason': reason,
-      });
+      await _functions.httpsCallable('reportStory').call(buildReportPayload(
+        title: title,
+        pages: pages,
+        reason: reason,
+        childName: childName,
+      ));
     } on FirebaseFunctionsException catch (e) {
       // Günlük bildirim sınırı dolduysa backend'in anlaşılır mesajını göster.
       if (e.code == 'resource-exhausted' && e.message != null) {
