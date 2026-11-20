@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benim Masalım – Gizlilik Politikası</title>
+  <!--
+    TASLAK. Yayınlamadan önce:
+      1. Köşeli parantezli alanları doldurun: [VERİ SORUMLUSU ADI], [İLETİŞİM E-POSTASI], [YÜRÜRLÜK TARİHİ].
+      2. Metni bir hukukçuya (KVKK, yurt dışına aktarım, çocuk verisi; hedef pazarlara göre COPPA/GDPR) inceletin.
+      3. Sayfanın başındaki "TASLAK" uyarısını (class="draft") silin.
+      4. Bu sayfanın adresini (ör. https://masal-app-35811.web.app/gizlilik) uygulamadaki kPrivacyPolicyUrl'e
+         ve Play Console'daki gizlilik politikası alanına yazın; ikisi aynı olmalı.
+    Metindeki süreler backend ile aynı olmalı (functions/index.js: USAGE_TTL_DAYS, REPORT_TTL_DAYS);
+    backend/functions/test/privacy-policy.test.js bunu denetler.
+  -->
+  <style>
+    :root { --ink: #4a2b0f; --soft: #6d4c41; --gold: #d9b45c; --paper: #fff9ee; --bg: #fff3e0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--soft); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { color: var(--ink); font-size: 1.8rem; margin: 0 0 4px; }
+    h2 { color: var(--ink); font-size: 1.2rem; margin: 0 0 8px; }
+    section { background: var(--paper); border: 2px solid #ead1b6; border-radius: 16px; padding: 16px 18px; margin: 16px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid #ead1b6; }
+    th { color: var(--ink); }
+    .meta { margin: 0 0 16px; font-size: 0.95rem; }
+    .draft { background: #b3261e; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 600; }
+    a { color: #8a5a12; }
+    ul { padding-left: 20px; margin: 8px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="draft">TASLAK — Hukuki inceleme yapılmadan ve köşeli parantezli alanlar doldurulmadan yayınlamayın.</p>
+
+  <h1>Benim Masalım – Gizlilik Politikası</h1>
+  <p class="meta">Yürürlük tarihi: [YÜRÜRLÜK TARİHİ]</p>
+
+  <section>
+    <h2>1. Biz kimiz?</h2>
+    <p>Benim Masalım, çocuğunuz için yapay zekâ ile kişiselleştirilmiş masallar yazan bir mobil uygulamadır.
+      Bu politika, uygulamayı kullanırken hangi bilgilerin işlendiğini, nereye gittiğini ve ne kadar saklandığını anlatır.</p>
+    <p><strong>Veri sorumlusu:</strong> [VERİ SORUMLUSU ADI]<br>
+      <strong>İletişim:</strong> [İLETİŞİM E-POSTASI]</p>
+  </section>
+
+  <section>
+    <h2>2. Kısaca</h2>
+    <ul>
+      <li>Çocuk profilleri ve kaydedilen masallar <strong>yalnızca telefonunuzda</strong> saklanır.</li>
+      <li>Bir masal yazılırken çocuğun adı, yaşı, cinsiyeti ve seçtiği masal öğeleri, masalı yazan yapay zekâ hizmetine (Anthropic) gönderilir.</li>
+      <li>Uygulamada <strong>reklam yoktur</strong>, kullanım istatistiği (analitik) toplanmaz, ad, e-posta ya da telefon numarası istenmez.</li>
+      <li>Sunucumuzda yalnızca günlük masal sayacı (8 gün) ve bildirdiğiniz masallar (30 gün) tutulur; süre dolunca otomatik silinir.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. Telefonunuzda kalan bilgiler</h2>
+    <p>Çocuk profilleri (ad, yaş, cinsiyet), kazanılan başarımlar, kaydedilen masallar ve ebeveyn onayı yalnızca telefonunuzda saklanır,
+      bize gönderilmez ve telefon yedeklerine (Google Drive) eklenmez. Uygulamayı kaldırdığınızda hepsi silinir.</p>
+  </section>
+
+  <section>
+    <h2>4. Masal yazılırken gönderilen bilgiler</h2>
+    <p>Bir masal oluşturduğunuzda şu bilgiler şifreli bağlantıyla (HTTPS) sunucumuza, oradan da masalı yazan yapay zekâ hizmetine gönderilir:</p>
+    <ul>
+      <li>Çocuğun adı, yaşı ve cinsiyeti,</li>
+      <li>Seçilen masal öğeleri (tema, mekân, görev, ders, ton, mevsim, yoldaş) ve varsa kendi yazdığınız seçenek.</li>
+    </ul>
+    <p><strong>Sunucumuz:</strong> Google Firebase (Cloud Functions), Avrupa Birliği (Belçika) bölgesi. Sunucumuz bu bilgileri masalı
+      yazdırmak için kullanır ve <strong>saklamaz</strong>.</p>
+    <p><strong>Yapay zekâ hizmeti:</strong> Anthropic PBC (Claude). Bu hizmet verileri <strong>Türkiye dışındaki</strong> sunucularda işler.
+      Anthropic'in yayımladığı ticari koşullara göre gönderilen veriler yapay zekâ modellerini eğitmek için kullanılmaz ve
+      en geç 30 gün içinde silinir; güvenlik incelemesine takılan içerikler daha uzun süre saklanabilir.
+      Ayrıntılar için Anthropic'in politikalarına bakabilirsiniz.</p>
+    <!-- Hukukçu kontrolü: Anthropic'in güncel saklama süresi ve KVKK md. 9 kapsamında yurt dışına aktarımın hukuki dayanağı. -->
+  </section>
+
+  <section>
+    <h2>5. Sunucumuzda tutulan bilgiler ve saklama süreleri</h2>
+    <table>
+      <tr><th>Bilgi</th><th>Neden</th><th>Ne kadar</th></tr>
+      <tr><td>Telefona verilen rastgele, kimliksiz bir numara (anonim oturum) ve günlük masal sayacı</td>
+          <td>Günlük masal hakkını saymak, kötüye kullanımı önlemek</td>
+          <td>Sayaç 8 gün sonra otomatik silinir</td></tr>
+      <tr><td>Bildirdiğiniz masal: başlığı, metni, yazdığınız neden ve anonim numara</td>
+          <td>Uygunsuz içeriği incelemek ve önlem almak</td>
+          <td>30 gün sonra otomatik silinir</td></tr>
+      <tr><td>Teknik hata kayıtları (hata türü, anonim numara; masal metni ve başlığı yazılmaz)</td>
+          <td>Hizmetin çalışmasını sağlamak, hataları gidermek</td>
+          <td>Google Cloud'un varsayılan süresi (30 gün)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>6. Uygulama doğrulaması</h2>
+    <p>Sunucumuza yalnızca gerçek uygulamamızdan istek gelmesi için Google Play Integrity ve Firebase App Check kullanılır.
+      Bu doğrulama sırasında Google, uygulamanın ve cihazın değiştirilmemiş olduğunu kontrol eder; bu bilgi kişisel bir profil
+      oluşturmak ya da reklam için kullanılmaz.</p>
+  </section>
+
+  <section>
+    <h2>7. Kullanmadıklarımız</h2>
+    <ul>
+      <li>Reklam ve reklam kimliği yok.</li>
+      <li>Analitik, kullanım takibi ya da çökme raporlama aracı yok.</li>
+      <li>Konum, kamera, mikrofon, rehber erişimi yok.</li>
+      <li>Bilgiler satılmaz, reklamcılarla ya da başka kişilerle paylaşılmaz.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>8. Çocukların gizliliği ve ebeveyn onayı</h2>
+    <p>Benim Masalım çocuklar içindir ve bir ebeveynin gözetiminde kullanılmak üzere tasarlanmıştır. İlk masaldan önce ebeveyne
+      bu bilgiler özetlenir ve onayı istenir; onay, çocuğun kendi başına geçemeyeceği bir yetişkin sorusunun arkasındadır.
+      Uygulama dışına (ör. bu sayfaya) giden bağlantılar da aynı yetişkin sorusuyla korunur. Masallar yapay zekâ ile yazılır;
+      bu, uygulamada ve her masalın sonunda belirtilir. Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bize bildirebilirsiniz.</p>
+  </section>
+
+  <section>
+    <h2>9. Haklarınız ve verilerin silinmesi</h2>
+    <p>Kişisel verilerinize ilişkin bilgi alma, düzeltme ve silme gibi haklarınızı (6698 sayılı KVKK md. 11) kullanmak için bize yazabilirsiniz.</p>
+    <ul>
+      <li><strong>Telefondaki veriler:</strong> Masalları Kütüphane'de, profilleri Profiller ekranında uzun basarak silebilirsiniz.
+        Uygulamayı kaldırmak tüm verileri siler.</li>
+      <li><strong>Sunucudaki kayıtlar:</strong> Yukarıdaki sürelerin sonunda kendiliğinden silinir. Daha erken silinmesini istemek
+        için [İLETİŞİM E-POSTASI] adresine yazın.</li>
+    </ul>
+    <!-- Hukukçu kontrolü: KVKK aydınlatma metni öğelerinin (işleme amacı, hukuki sebep, aktarım, toplama yöntemi) tamlığı. -->
+  </section>
+
+  <section>
+    <h2>10. Güvenlik</h2>
+    <p>Bilgiler şifreli bağlantıyla (HTTPS) aktarılır. Sunucu veritabanına uygulamadan doğrudan erişilemez; yapay zekâ hizmetinin
+      erişim anahtarları güvenli bir anahtar kasasında tutulur.</p>
+  </section>
+
+  <section>
+    <h2>11. Değişiklikler ve iletişim</h2>
+    <p>Bu politikayı değiştirirsek güncel hâlini bu sayfada yayımlar, önemli değişikliklerde uygulama içinde yeniden onay isteriz.
+      Sorularınız için: [İLETİŞİM E-POSTASI]</p>
+  </section>
+</main>
+</body>
+</html>

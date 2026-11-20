@@ -312,8 +312,12 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
         reason: reason,
       );
       _snack(messenger, 'Teşekkürler, bildiriminiz bize ulaştı.');
+    } on StoryGenerationException catch (e) {
+      _snack(messenger, e.message); // Kullanıcıya göre yazılmış mesaj.
     } catch (e) {
-      _snack(messenger, e.toString());
+      // Beklenmeyen hata: teknik metni ekrana değil, yalnızca konsola yaz.
+      debugPrint('Bildirim gönderilemedi: $e');
+      _snack(messenger, 'Bildirim şu an gönderilemedi. Lütfen biraz sonra tekrar dene.');
     }
   }
 

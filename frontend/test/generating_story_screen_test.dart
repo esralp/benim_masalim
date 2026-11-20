@@ -308,8 +308,12 @@ void main() {
 
       // Kullanıcı çıktıktan SONRA masal gelirse: ekran yok, resimler diskte yetim kalmamalı.
       pending.complete([GeneratedStoryPage(page: 1, text: 'x', imagePath: 'geç_gelen.jpg')]);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-      await tester.pump();
+      // Silme gerçek dosya G/Ç'si: paralel testler bilgisayarı yorduğunda sabit bir bekleme
+      // yetmeyebiliyordu (testin ara sıra düşmesinin sebebi). Silinene kadar en çok ~5 sn bekle.
+      for (var i = 0; i < 50 && orphan.existsSync(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump();
+      }
       expect(orphan.existsSync(), isFalse);
     });
   });

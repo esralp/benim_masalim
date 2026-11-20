@@ -67,9 +67,14 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     try {
       await SavedStoriesStore.save(story);
     } catch (e) {
+      // Teknik hata metni (dosya yolu vb.) çocuğa gösterilmez, yalnızca konsola yazılır.
+      debugPrint('Masal kaydedilemedi: $e');
       if (!mounted) return;
       setState(() => _saving = false);
-      showMagicSnack(ScaffoldMessenger.of(context), 'Kaydederken bir hata oluştu: $e');
+      showMagicSnack(
+        ScaffoldMessenger.of(context),
+        'Masal kaydedilemedi. Telefonda boş yer olduğundan emin olup tekrar dene.',
+      );
       return;
     }
 

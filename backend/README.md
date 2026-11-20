@@ -121,6 +121,16 @@ cd ..
 firebase deploy --only functions,firestore
 ```
 
+## Gizlilik politikası sayfası (Firebase Hosting)
+`hosting/gizlilik.html` bir TASLAKTIR. Köşeli parantezli alanları doldurup hukukçuya inceletin, baştaki
+TASLAK uyarısını silin ve yayınlayın:
+```
+firebase deploy --only hosting
+```
+Adres: `https://masal-app-35811.web.app/gizlilik` (uygulamadaki `kPrivacyPolicyUrl` ve Play Console ile
+aynı olmalı). Sayfadaki saklama süreleri ve bölge backend ile aynı olmalı;
+`functions/test/privacy-policy.test.js` denetler.
+
 ## 4. Güvenliği doğrula
 ```
 node test_backend.js

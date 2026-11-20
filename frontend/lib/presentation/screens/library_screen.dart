@@ -11,6 +11,7 @@ import 'story_request.dart';
 
 import '../widgets/achievement_overlay.dart';
 import '../widgets/magic_dialog.dart';
+import '../widgets/magic_icon_button.dart';
 import '../widgets/routes.dart';
 import '../widgets/story_cover.dart';
 
@@ -337,16 +338,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
             // ─── GERİ BUTONU ───
             Positioned(
-              top: 16,
-              left: 0, // Kütüphanem yazısıyla iç içe girmesin diye iyice sola yaslandı
+              top: 12,
+              left: 0, // "Kütüphanem" plakasına değmesin diye sola yaslı
               child: SafeArea(
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Geri',
-                  icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                  onPressed: _goBack,
-                ),
+                child: MagicIconButton.back(onTap: _goBack),
               ),
             ),
           ],

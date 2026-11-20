@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/flutter_story_service.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_dialog.dart';
+import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_trail_overlay.dart';
 import '../widgets/parchment_banner.dart';
 import '../widgets/routes.dart';
@@ -530,17 +531,9 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                 ),
                 // ─── GERİ BUTONU ───
                 Positioned(
-                  top: 16,
-                  left: 0,
-                  child: SafeArea(
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      tooltip: 'Geri',
-                      icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
+                  top: 6,
+                  left: 10,
+                  child: MagicIconButton.back(onTap: () => Navigator.of(context).pop()),
                 ),
               ],
             ),

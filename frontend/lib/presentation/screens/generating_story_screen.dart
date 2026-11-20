@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
 import '../widgets/magic_dialog.dart';
+import '../widgets/magic_icon_button.dart';
 import '../widgets/magical_clouds.dart';
 import '../widgets/routes.dart';
 import 'story_reading_screen.dart';
@@ -377,16 +378,10 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
 
         // ─── GERİ BUTONU (Kullanıcı beklerken vazgeçmek isterse) ───
           Positioned(
-            top: 16,
-            left: 0,
+            top: 12,
+            left: 12,
             child: SafeArea(
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                tooltip: 'Geri',
-                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: _handleBack,
-              ),
+              child: MagicIconButton.back(onTap: _handleBack),
             ),
           ),
 

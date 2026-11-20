@@ -314,8 +314,9 @@ class StoryService {
         );
       case 'unauthenticated':
       case 'permission-denied':
+        // Genelde geçici bir oturum/doğrulama sorunudur; uygulamayı yeniden açmak çoğu zaman yeter.
         return StoryGenerationException(
-          'Uygulama doğrulanamadı. Lütfen uygulamayı Play Store\'dan güncelleyip tekrar dene.',
+          'Uygulama doğrulanamadı. Uygulamayı kapatıp yeniden açmayı dene; sorun sürerse güncel sürümü yükle.',
         );
       case 'unavailable':
       case 'deadline-exceeded':

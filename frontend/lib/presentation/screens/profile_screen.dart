@@ -6,6 +6,7 @@ import 'loading_animation_screen.dart';
 import 'global_state.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_dialog.dart';
+import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import 'saved_stories.dart';
@@ -209,12 +210,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildBackButton(BuildContext context) {
-    return IconButton(
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(),
-      tooltip: 'Geri',
-      icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-      onPressed: () {
+    return MagicIconButton.back(
+      onTap: () {
         if (Navigator.canPop(context)) {
           Navigator.of(context).pop();
         } else {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/parental_gate.dart';
 
@@ -75,14 +76,11 @@ class AboutScreen extends StatelessWidget {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 0),
                   child: Row(
                     children: [
-                      IconButton(
-                        tooltip: 'Geri',
-                        icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
+                      MagicIconButton.back(onTap: () => Navigator.of(context).maybePop()),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Hakkında ve gizlilik',

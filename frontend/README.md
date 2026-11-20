@@ -21,6 +21,9 @@ Debug cihazda masal üretmek için App Check debug jetonunu Firebase Console'a e
   App Check (App Attest/DeviceCheck) kaydı ve `ios/Runner` için entitlements gerekir.
 
 ## Yayına çıkmadan önce doldurulacaklar
+Adım adım yayın listesi ve Play Console formlarının cevapları: `../docs/play-console-rehberi.md`.
+Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hosting ile yayınlanır).
+
 - **Gizlilik politikası adresi:** `lib/presentation/screens/about_screen.dart` içindeki
   `kPrivacyPolicyUrl`. **https** olmalı ve Play Console'daki mağaza sayfasıyla AYNI olmalı. Boşken
   (ya da https değilken) ekranda hiçbir bağlantı gösterilmez. Doluyken Hakkında ekranında
@@ -77,6 +80,10 @@ Debug cihazda masal üretmek için App Check debug jetonunu Firebase Console'a e
   kendi başına yapmaması gereken işlemlerin (verinin yapay zekâya gönderilmesini onaylamak, dış
   bağlantı açmak) önünde, iki basamaklı × tek basamaklı bir çarpma sorusu sorar. Yeni bir dış
   bağlantı ya da onay eklenirse mutlaka bundan geçirilmelidir.
+- **Geri düğmesi:** ekranların sol üstünde `MagicIconButton.back` kullanılır (krem zemin, kahverengi
+  çerçeve). Düz siyah ok kullanılmaz; `test/magic_dialog_test.dart` denetler.
+- **Hata mesajları:** kullanıcıya ham hata metni (`$e`) gösterilmez; teknik ayrıntı `debugPrint` ile
+  konsola yazılır. `test/magic_dialog_test.dart` denetler.
 - **Popup ve bildirimler:** uyarı pencereleri için `MagicDialog` (`widgets/magic_dialog.dart`),
   kısa bildirimler için `showMagicSnack` (`widgets/magic_snack.dart`), köşe düğmeleri için
   `MagicIconButton` kullanılır. Varsayılan `AlertDialog` ve `SnackBar` KULLANILMAZ; bunu

@@ -10,13 +10,26 @@ class MagicIconButton extends StatelessWidget {
   final VoidCallback onTap;
   final double size;
 
+  /// Simgenin boyutu; verilmezse düğmenin %55'i.
+  final double? iconSize;
+
   const MagicIconButton({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,
     this.size = 48,
+    this.iconSize,
   });
+
+  /// Ekranların sol üstündeki "geri" düğmesi (tüm ekranlarda aynı görünüm).
+  const MagicIconButton.back({
+    super.key,
+    required this.onTap,
+    this.tooltip = 'Geri',
+  })  : icon = Icons.chevron_left,
+        size = 44,
+        iconSize = 34;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +52,7 @@ class MagicIconButton extends StatelessWidget {
               BoxShadow(color: Color(0x8C5C3A14), blurRadius: 8, offset: Offset(0, 5)),
             ],
           ),
-          child: Icon(icon, color: const Color(0xFF5C3A16), size: size * 0.55),
+          child: Icon(icon, color: const Color(0xFF5C3A16), size: iconSize ?? size * 0.55),
         ),
       ),
     );

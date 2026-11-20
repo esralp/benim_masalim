@@ -517,6 +517,25 @@ void main() {
       }
     });
 
+    testWidgets('kayıt başarısız olursa çocuğa TEKNİK hata metni gösterilmez; anlaşılır mesaj çıkar, tekrar denenebilir', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_ahsap_yeni.webp', 'buton_koyu_yeni.webp']);
+      // Klasör yerine bir DOSYA veriyoruz: kayıt yazılamaz (disk hatası benzetimi).
+      final notADir = File('${_root.path}/klasor_degil')..writeAsStringSync('x');
+      SavedStoriesStore.useDirectory(Directory(notADir.path));
+      phone(tester, 390, 844);
+      await tester.pumpWidget(MaterialApp(home: StorySaveScreen(request: _req, pages: pagesArg)));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('Masalı Kaydet'));
+      await _pumpUntil(tester, () => find.textContaining('Masal kaydedilemedi').evaluate().isNotEmpty);
+
+      expect(find.textContaining('Masal kaydedilemedi'), findsOneWidget);
+      expect(find.textContaining('Exception'), findsNothing, reason: 'teknik hata metni ekrana sızmamalı');
+      expect(find.textContaining('klasor_degil'), findsNothing, reason: 'dosya yolu ekrana sızmamalı');
+      expect(find.text('Masalı Kaydet'), findsOneWidget, reason: 'buton yeniden kullanılabilir olmalı (Kaydediliyor... kalmamalı)');
+      await tester.pump(const Duration(seconds: 6));
+    });
+
     testWidgets('kayıt sürerken geri tuşu çıkışı ENGELLER (çift kayıt yarışı); bitince kütüphaneye geçer', (tester) async {
       await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_kendi_tema.webp', 'masal_resim_1.webp']);
       phone(tester, 390, 844);

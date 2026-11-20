@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/bouncing_button.dart';
+import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import '../screens/loading_animation_screen.dart';
@@ -445,12 +446,11 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
           // (İlk kurulumda geri dönülecek bir yer olmadığı için görünmez.)
           if (_canCancel)
             Positioned(
-              top: topPadding + 4,
-              left: 4,
-              child: IconButton(
+              top: topPadding + 10,
+              left: 12,
+              child: MagicIconButton.back(
                 tooltip: 'Vazgeç',
-                icon: const Icon(Icons.chevron_left, color: Colors.black, size: 34),
-                onPressed: () => Navigator.of(context).maybePop(),
+                onTap: () => Navigator.of(context).maybePop(),
               ),
             ),
         ],

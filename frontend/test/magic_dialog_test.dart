@@ -231,5 +231,33 @@ void main() {
       }
       expect(offenders, isEmpty, reason: 'Şunlar uygulamanın tasarımına uymayan varsayılan bileşenleri kullanıyor: $offenders');
     });
+
+    test('ekranlarda tema dışı düz siyah geri oku kalmadı (MagicIconButton.back kullanılır)', () {
+      final offenders = <String>[];
+      for (final entity in Directory('lib/presentation').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final source = entity.readAsStringSync();
+        if (RegExp(r'Icons\.chevron_left,\s*color:\s*Colors\.black').hasMatch(source)) {
+          offenders.add(entity.path.replaceAll('\\', '/'));
+        }
+      }
+      expect(offenders, isEmpty, reason: 'Siyah geri oku kullanan ekranlar: $offenders');
+    });
+
+    test('kullanıcıya gösterilen mesajlara ham hata metni ("\$e") konmaz', () {
+      final offenders = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final lines = entity.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          final userFacing = line.contains('showMagicSnack') || line.contains('_snack(') || line.contains('Text(');
+          if (userFacing && (line.contains(r'$e') || line.contains('e.toString()'))) {
+            offenders.add('${entity.path.replaceAll('\\', '/')}:${i + 1}');
+          }
+        }
+      }
+      expect(offenders, isEmpty, reason: 'Ham hata metni gösteren satırlar: $offenders');
+    });
   });
 }

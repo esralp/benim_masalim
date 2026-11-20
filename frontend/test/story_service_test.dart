@@ -213,6 +213,14 @@ void main() {
       }
     });
 
+    test('doğrulama hatası "Play Store" gibi yanıltıcı bir şey demez; yeniden açmayı önerir', () {
+      for (final code in ['unauthenticated', 'permission-denied']) {
+        final e = map(code, 'ham');
+        expect(e.message, contains('yeniden aç'), reason: code);
+        expect(e.message, isNot(contains('Play Store')), reason: code);
+      }
+    });
+
     test('mesaj gelmezse anlamlı bir varsayılan mesaj kullanılır', () {
       expect(map('resource-exhausted').message, contains('hakkın doldu'));
       expect(map('invalid-argument').message, contains('farklı seçimler'));
