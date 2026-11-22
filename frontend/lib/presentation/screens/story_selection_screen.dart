@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../services/flutter_story_service.dart';
+import '../../services/billing_service.dart';
+import '../../services/credits_service.dart';
 import '../widgets/bouncing_button.dart';
-import '../widgets/magic_dialog.dart';
+import '../widgets/credits_paywall.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_trail_overlay.dart';
 import '../widgets/parchment_banner.dart';
@@ -23,12 +24,22 @@ class StorySelectionScreen extends StatefulWidget {
   final StoryRequest request;
   final int stepIndex;
 
-  /// İlk adımda günlük hakkı sorgulayan fonksiyon. Normalde null (gerçek servis
+  /// İlk adımda masal haklarını sorgulayan fonksiyon. Normalde null (gerçek servis
   /// kullanılır); testlerde sahte bir cevap vermek için.
   @visibleForTesting
-  final Future<QuotaStatus?> Function()? quotaLookup;
+  final Future<CreditsState?> Function()? creditsLookup;
 
-  const StorySelectionScreen({super.key, required this.request, this.stepIndex = 0, this.quotaLookup});
+  /// Testlerde gerçek Google Play yerine sahte mağaza.
+  @visibleForTesting
+  final BillingGateway? billing;
+
+  const StorySelectionScreen({
+    super.key,
+    required this.request,
+    this.stepIndex = 0,
+    this.creditsLookup,
+    this.billing,
+  });
 
   @override
   State<StorySelectionScreen> createState() => _StorySelectionScreenState();
@@ -68,38 +79,28 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
 
   SelectionStep get _step => storySteps[widget.stepIndex];
 
-  // İlk adımın (Tema) popup yazıları biraz daha küçük ve günlük hak yalnızca burada
+  // İlk adımın (Tema) popup yazıları biraz daha küçük ve masal hakkı yalnızca burada
   // sorgulanır. (Sayfa geçişi artık tüm adımlarda aynıdır.)
   bool get _isFirstStep => widget.stepIndex == 0;
 
   @override
   void initState() {
     super.initState();
-    // Günlük masal hakkı bitmişse, kullanıcı 7 adımı doldurup sonunda öğrenmesin:
-    // en başta söyle. (Hak durumu alınamazsa sessizce devam edilir; asıl kontrol
-    // zaten masal üretilirken backend'de yapılıyor.)
+    // Masal hakkı yoksa kullanıcı 7 adımı doldurup sonunda öğrenmesin: en başta söyle ve hak
+    // alma seçeneği sun. (Haklar alınamazsa sessizce devam edilir; asıl kontrol zaten masal
+    // yazılırken backend'de yapılıyor.)
     if (_isFirstStep) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _checkQuota());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkCredits());
     }
   }
 
-  Future<void> _checkQuota() async {
-    final quota = await (widget.quotaLookup ?? StoryService().fetchQuota)();
-    if (!mounted || quota == null || !quota.isExhausted) return;
+  Future<void> _checkCredits() async {
+    final credits = await (widget.creditsLookup ?? CreditsService.instance.refresh)();
+    if (!mounted || credits == null || credits.hasCredits) return;
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => MagicDialog(
-        title: 'Bugünlük bu kadar ✨',
-        message: quota.exhaustedMessage,
-        actions: [
-          MagicDialogAction('Tamam', () => Navigator.of(ctx).pop(), kind: MagicActionKind.primary),
-        ],
-      ),
-    );
-    // Kullanıcı bu sırada ilerlemiş olabilir; hangi adımda olursa olsun ana menüye dön.
-    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    final bought = await CreditsPaywall.offer(context, credits: credits, billing: widget.billing);
+    // Hak alınmadıysa: kullanıcı bu sırada ilerlemiş olabilir; hangi adımda olursa olsun ana menüye dön.
+    if (!bought && mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   /// Seçilen değeri isteğe yazıp sıradaki adıma (ya da son adımdan sonra

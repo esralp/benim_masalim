@@ -115,7 +115,7 @@ void main() {
       await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp']);
       for (final e in sizes.entries) {
         phone(tester, e.value.width, e.value.height);
-        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
         await tester.pump(const Duration(milliseconds: 300));
 
         final areas = find.byType(ShrunkHitArea);
@@ -139,7 +139,7 @@ void main() {
       for (final e in sizes.entries) {
         final screen = Offset.zero & e.value;
         phone(tester, e.value.width, e.value.height);
-        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.byType(Scrollable), findsNothing, reason: '${e.key}: sayfada kaydırılabilir alan olmamalı');
@@ -173,13 +173,13 @@ void main() {
 
       for (final size in const [Size(390, 844), Size(412, 915), Size(430, 932)]) {
         phone(tester, size.width, size.height);
-        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
         await tester.pump(const Duration(milliseconds: 300));
         expect(scaleAt(size), closeTo(1.0, 0.001), reason: '$size: sığıyor, küçültülmemeli');
       }
 
       phone(tester, 320, 568);
-      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.getRect(find.byType(ShrunkHitArea).first).width / 110.0, lessThan(1.0), reason: 'çok kısa ekranda küçülmeli');
     });
@@ -189,7 +189,7 @@ void main() {
       await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp', 'ayicik_bos_kazan.webp']);
       for (final size in const [Size(390, 844), Size(320, 568)]) {
         phone(tester, size.width, size.height);
-        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
         await tester.pump(const Duration(milliseconds: 300));
 
         final box = tester.getRect(find.byType(Draggable<SelectionOption>).first);
@@ -218,7 +218,7 @@ void main() {
         (tester) async {
       await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp', 'ayicik_bos_kazan.webp']);
       phone(tester, 390, 844);
-      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
       await tester.pump(const Duration(milliseconds: 300));
 
       Finder asset(String name) => find.byWidgetPredicate(
@@ -242,7 +242,7 @@ void main() {
     testWidgets('komşu kutuyla binen kenara dokunmak hiçbirini seçmez; kutunun ortası seçer', (tester) async {
       await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp']);
       phone(tester, 320, 568); // en dar ekran: yerleşim kutuları 42 px binişir
-      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
       await tester.pump(const Duration(milliseconds: 300));
 
       final draggables = find.byType(Draggable<SelectionOption>);
@@ -267,7 +267,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp']);
       phone(tester, 390, 844);
-      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, quotaLookup: () async => null)));
+      await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
       await tester.pump(const Duration(milliseconds: 300));
 
       for (final option in storySteps[0].options) {

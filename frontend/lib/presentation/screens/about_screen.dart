@@ -118,12 +118,27 @@ class AboutScreen extends StatelessWidget {
                             '(Anthropic) yalnızca çocuğun yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '
                             'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n\n'
                             'Sunucumuzda şunlar tutulur:\n'
-                            '• Günlük masal hakkını saymak için telefona verilen rastgele, kimliksiz bir numara ve '
-                            'günlük sayaç. Yaklaşık 8 gün sonra otomatik silinir.\n'
+                            '• Masal haklarını bu telefona bağlamak için: telefonun uygulamaya özel kimliğinden geri '
+                            'döndürülemez biçimde türetilen bir hesap numarası, kalan ücretsiz ve satın alınmış masal '
+                            'hakları ve hak hareketleri. Böylece uygulama silinip yeniden yüklense de haklar korunur. '
+                            'Satın alınmış hakkı olmayan hesaplar 2 yıl kullanılmazsa otomatik silinir.\n'
+                            '• Satın alırsanız: Google Play sipariş numarası, ürün ve tarih. Ödeme ve kart bilgilerinizi '
+                            'Google işler; bize gelmez. 2 yıl sonra otomatik silinir.\n'
+                            '• Kötüye kullanımı önlemek için günlük masal sayacı. Yaklaşık 8 gün sonra otomatik silinir. '
+                            'Telefona verilen rastgele oturum numarasının hesap numarasıyla eşleşmesi ise 400 gün sonra '
+                            'otomatik silinir.\n'
                             '• Bir masalı bildirirseniz: masalın metni ve başlığı (çocuğun adı çıkarılarak), yazdığınız '
                             'neden ve bu numara. '
                             '30 gün sonra otomatik silinir.\n\n'
                             'Teknik hata kayıtlarına masal metni ve başlığı yazılmaz. Ad ya da e-posta istenmez.',
+                      ),
+                      const _Section(
+                        icon: Icons.auto_stories_outlined,
+                        title: 'Masal hakları',
+                        body: 'Uygulamayı ilk kez yükleyen her cihaza 3 ücretsiz masal hediye edilir; uygulamayı ilk '
+                            'kullandığınız günden 1 ay sonra başlayarak her ay 1 ücretsiz masal daha kazanılır. Daha fazlası '
+                            'için Google Play üzerinden masal hakkı satın alınabilir; satın almadan önce bir yetişkin sorusu '
+                            'sorulur. Kalan haklar ana menüdeki masal hakkı rozetinde görünür.',
                       ),
                       const _Section(
                         icon: Icons.shield_outlined,
@@ -139,8 +154,8 @@ class AboutScreen extends StatelessWidget {
                             've masallarını silmek için Profiller ekranında profilin üzerine uzun basın. '
                             'Uygulamada en az bir profil kalmak zorundadır; her şeyi silmek için uygulamayı '
                             'telefondan kaldırabilirsiniz.'
-                            '${hasContact ? '\n\nSunucumuzdaki kayıtların (günlük sayaç, bildirimler) silinmesini '
-                                'istemek için bize yazın: $contactEmail' : ''}',
+                            '${hasContact ? '\n\nSunucumuzdaki kayıtların (masal hakları, sayaçlar, bildirimler) '
+                                'silinmesini istemek için bize yazın: $contactEmail' : ''}',
                         selectable: hasContact,
                       ),
                       if (_hasPrivacyPolicy)

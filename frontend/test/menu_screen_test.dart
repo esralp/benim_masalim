@@ -279,7 +279,7 @@ void main() {
     });
 
     testWidgets('onay zaten verildiyse hiç sorulmaz', (tester) async {
-      SharedPreferences.setMockInitialValues({'parental_notice_v3_accepted': true});
+      SharedPreferences.setMockInitialValues({'parental_notice_v4_accepted': true});
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
       await tester.pump(const Duration(milliseconds: 200));
@@ -304,6 +304,7 @@ void main() {
       expect(find.byType(AboutScreen), findsOneWidget);
       expect(find.text('Masallar yapay zekâ ile yazılır'), findsOneWidget);
       expect(find.text('Verileriniz nerede?'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Çocuk güvenliği'), 250, scrollable: find.byType(Scrollable).first);
       expect(find.text('Çocuk güvenliği'), findsOneWidget);
       // ListView tembel çalışır: alttaki bölümler görünene kadar kaydır.
       await tester.scrollUntilVisible(find.text('Silmek için'), 250, scrollable: find.byType(Scrollable).first);

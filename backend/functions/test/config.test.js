@@ -16,15 +16,15 @@ test("yanlış yazılmış ya da başka değerler korumayı AÇIK bırakır (hat
   }
 });
 
-test("günlük hak: varsayılan 5; .env ile yükseltilebilir", () => {
-  assert.equal(dailyStoryLimitPerUser({}), 5);
+test("günlük cihaz freni: varsayılan 20; .env ile değiştirilebilir", () => {
+  assert.equal(dailyStoryLimitPerUser({}), 20);
   assert.equal(dailyStoryLimitPerUser({ DAILY_STORY_LIMIT_PER_USER: "1000" }), 1000);
   assert.equal(dailyStoryLimitPerUser({ DAILY_STORY_LIMIT_PER_USER: " 50 " }), 50);
 });
 
-test("günlük hak: hatalı değerler sınırı KALDIRMAZ, varsayılan 5'e döner", () => {
+test("günlük cihaz freni: hatalı değerler sınırı KALDIRMAZ, varsayılan 20'ye döner", () => {
   for (const value of ["0", "-3", "abc", "", "2.5", "1e9", "NaN", "Infinity", "10 masal", "99999999999999999999"]) {
-    assert.equal(dailyStoryLimitPerUser({ DAILY_STORY_LIMIT_PER_USER: value }), 5, `"${value}" varsayılana dönmeli`);
+    assert.equal(dailyStoryLimitPerUser({ DAILY_STORY_LIMIT_PER_USER: value }), 20, `"${value}" varsayılana dönmeli`);
   }
 });
 

@@ -46,6 +46,79 @@ Onay düğmesi, çocuğun geçemeyeceği bir çarpma sorusunun (yetişkin kapıs
 6. **Gizlilik politikasının son hâli.** Metin yayında; düzeltme gerekirse kaynak metin ve yayındaki sayfa
    birlikte güncellenir, önemli değişiklikte uygulama ebeveynden yeniden onay ister.
 
+## Araştırma sonucu varılan cevaplar (22 Kasım 2026, hukuki görüş değildir)
+
+Bu bölüm, hukukçu incelemesi yapılmadan, yayımlanmış kaynaklar ve kodun gerçek davranışı üzerinden
+hazırlandı. Kesin değildir; özellikle (A) için Google'dan teyit alınmalı.
+
+**A. Yurt dışına aktarım: iki ayrı akış var**
+
+1. *Anthropic (ABD) akışı: büyük ihtimalle kişisel veri aktarımı sayılmaz.* Koddan doğrulandı: Anthropic'e
+   giden istekte ad, anonim numara, cihaz bilgisi ya da başka bir tanımlayıcı yok (`callClaude`, metadata
+   alanı gönderilmiyor). Giden şey yaş, cinsiyet ve masal seçimleri. Anthropic bunları bir kişiyle
+   eşleştiremez; sunucumuz da masal metnini anonim numarayla birlikte saklamaz. KVKK m.3/1-d'deki
+   "belirlenebilir kişi" ölçütüne göre bu veri seti tek başına kimseyi belirlemiyor.
+   **Kalan risk:** Ebeveynin serbest metin kutularına kimliği belirleyici bir şey yazması (soyad, adres, okul
+   adı gibi). Önlem: kutuların altına "kişisel bilgi yazmayın" uyarısı eklenmeli (yapılacak).
+2. *Firebase / Google Cloud (AB, Belçika) akışı: kişisel veri aktarımıdır.* Anonim oturum numarası, Google'ın
+   işlediği IP adresi, günlük sayaç ve bildirimler takma adlı (pseudonymous) kişisel veri sayılmalı.
+   Olağan faaliyet akışında, düzenli bir aktarım olduğu için arızi aktarım + açık rıza yolu uygun değil.
+   - **Google, Türkiye standart sözleşmesini (Turkish SCCs) sunuyor.** Cloud Data Processing Addendum,
+     Ek 3 "Turkey", m.2.1–2.6 (son değişiklik 23 Ekim 2025): fatura adresi Türkiye'deyse ve Google
+     seçimlik ek koşulları kabul için sunmuşsa, bunlar sözleşmeye eklenir. Kuruma bildirim **müşterinin**
+     sorumluluğunda: imzadan sonra 5 iş günü içinde (KEP, fiziki ya da Standart Sözleşme Bildirim Modülü).
+     İmzalayanın yetki belgesi de bildirime eklenir.
+   - Cloud Firestore ve Cloud Functions, Google Cloud hizmeti olarak bu eke girer. Firebase Authentication
+     ise Firebase'in kendi veri işleme koşullarına tabi; bu koşullarda Türkiye'ye özgü bir madde bulunamadı.
+     Google'a sorulmalı.
+   - **Yapılacak:** Faturalandırma hesabının adresinin Türkiye olduğunu kontrol etmek; Cloud Console →
+     IAM ve Yönetici → Gizlilik ve Güvenlik sayfasında Türkiye sözleşmesi seçeneğine bakmak; yoksa Google
+     Cloud destekten istemek; kabul edilirse 5 iş günü içinde Kuruma bildirmek.
+
+**B. Hukuki sebep ve ebeveyn penceresi: açık rıza değil, yalnızca aydınlatma**
+
+- *Masalın yazılması:* sözleşmenin ifası (m.5/2-c). Ebeveyn, veli sıfatıyla çocuğu için ücretsiz hizmeti
+  kullanıyor ve yaş/cinsiyet/seçimler masalı yazmak için gerekli. (Ayrıca A.1'e göre giden veri büyük
+  ihtimalle kişisel veri değil.)
+- *Anonim numara, günlük sayaç, uygulama doğrulaması:* meşru menfaat (m.5/2-f): kötüye kullanımı ve
+  maliyet aşımını önlemek. *Bildirilen masallar:* meşru menfaat (içerik güvenliği).
+- Kurum rehberine göre önce açık rıza dışındaki şartlara bakılır. 2026/347 sayılı ilke kararına göre başka
+  bir hukuki sebebe dayanılıyorsa ayrıca açık rıza metni sunulmamalı, yalnızca aydınlatma yapılmalı.
+- **Sonuç:** Penceredeki "Devam ederek ... izin verdiğinizi onaylarsınız" cümlesi çıkarılmalı. Pencere
+  "Ebeveyn bilgilendirmesi" (aydınlatma) olmalı, düğme "Okudum, devam et". Yetişkin sorusu kalmalı (Google
+  Play Aileler politikası ve çocuğun kendi başına geçmemesi için). Gizlilik politikasının 5., 8. ve 11.
+  bölümlerindeki "ebeveyn onayı" ifadeleri de buna göre düzeltilmeli. 2023/1041 sorunu bu şekilde ortadan
+  kalkar, çünkü hizmet artık rızaya bağlanmıyor.
+
+**C. Kullanım koşulları:** KVKK ve Google Play açısından zorunlu değil. Önerilir: yapay zekâ içeriğinin
+hatalı olabileceği, ebeveyn gözetiminin yerini tutmadığı, serbest metin kutularının kullanım kuralları,
+hizmetin değişebileceği ya da durabileceği, uygulanacak hukuk (Türkiye). Tüketici mevzuatı (6502) nedeniyle
+sorumluluğu tamamen dışlayan maddeler haksız şart sayılabilir; metin ölçülü tutulmalı.
+
+**D. VERBİS:** Kayıt yükümlülüğü YOK. Albatix Software'in 2 çalışanı var ve henüz geliri yok, yani 50 çalışan ve
+100 milyon TL bilanço eşiklerinin çok altında. Ana faaliyet de özel nitelikli veri işleme değil. Aydınlatma,
+veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri devam eder.
+
+## Ücretli masallar eklendi (22 Kasım 2026) – yayından önce bakılacaklar
+
+Uygulamaya masal hakları eklendi: cihaz başına 3 hediye masal, her ay 1 ücretsiz masal, sonrası Google Play
+üzerinden uygulama içi satın alma (`masal_1`, şimdilik 30 TL). Ayrıntı: `docs/odeme-sistemi.md`.
+
+- **Yeni işlenen veriler:** Android ID'den sunucuda gizli anahtarla geri döndürülemez biçimde türetilen cihaz
+  hesap numarası (takma adlı kişisel veri sayılmalı), hak hareketleri ve Google Play satın alma kaydı (sipariş
+  numarası, ürün, zaman, durum; kart bilgisi gelmez). Saklama: 2 yıl (hak/satın alma), 400 gün (oturum
+  eşleşmesi). Gizlilik politikasının kaynak metni (`backend/hosting/gizlilik.html`) ve uygulama metinleri
+  güncellendi; **Claude'daki yayındaki sayfa henüz güncellenmedi** (hukuk adımlarıyla birlikte yayımlanacak).
+- **Hukuki sebep:** hak ve satın alma kayıtları için sözleşmenin ifası (m.5/2-c); cihaz hesap numarasıyla
+  kötüye kullanımın önlenmesi için meşru menfaat (m.5/2-f). Yine açık rıza gerekmiyor (bkz. B).
+- **Kullanım koşulları artık daha önemli:** ücretli dijital içerik var. Fiyatın satın almadan önce gösterildiği
+  (Google Play), masal yazılamazsa hakkın iade edildiği, hakların cihaza bağlı olduğu ve iade yolu (Google Play)
+  yazılmalı. Mesafeli Sözleşmeler Yönetmeliği'ne göre anında ifa edilen elektronik hizmetlerde cayma hakkı
+  istisnası için tüketicinin önceden bilgilendirilmesi gerekir; bunun Google Play akışında ve kullanım
+  koşullarında nasıl karşılanacağı netleştirilmeli.
+- **Google Play beyanları:** Veri güvenliği formuna "Cihaz veya diğer kimlikler" ve "Satın alma geçmişi",
+  IARC anketine "dijital satın alma: evet" eklendi (`docs/play-console-rehberi.md`).
+
 ## Ön inceleme bulguları (20 Kasım 2026, hukuki görüş değildir)
 
 1. **Yurt dışına aktarım (m.9):** Anthropic'in DPA'sı ticari koşullara otomatik dahil ve yalnızca AB standart
@@ -84,6 +157,10 @@ Onay düğmesi, çocuğun geçemeyeceği bir çarpma sorusunun (yetişkin kapıs
 - VERBİS istisnaları (2025/1572 uygulama esasları): https://www.alomaliye.com/2026/01/13/kisisel-verileri-koruma-kurulunun-2025-1572-sayili-kararinin-uygulama-esaslari/
 - Anthropic – Data Processing Addendum: https://www.anthropic.com/legal/data-processing-addendum
 - KVKK – Yurt dışına aktarım: https://www.kvkk.gov.tr/Icerik/2053/Yurtdisina-Aktarim
+- Google Cloud – Data Processing Addendum (Ek 3, Turkey): https://cloud.google.com/terms/data-processing-addendum
+- Google Cloud – Gizlilik bildirimi (KVKK bölümü): https://cloud.google.com/terms/cloud-privacy-notice
+- Firebase – Data Processing and Security Terms: https://firebase.google.com/terms/data-processing-terms
+- KVKK – Standart sözleşmeler: https://www.kvkk.gov.tr/Icerik/7929/Standart-Sozlesmeler
 - KVKK – Standart sözleşme bildirim modülü duyurusu: https://www.kvkk.gov.tr/Icerik/8043/Standart-Sozlesme-Bildirim-Modulu-Hakkinda-Kamuoyu-Duyurusu
 - Anthropic – Guidelines for organizations serving minors: https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors
 - Anthropic – API veri saklama: https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention

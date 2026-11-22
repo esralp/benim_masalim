@@ -14,10 +14,27 @@ test("firebase.json firestore.indexes.json dosyasını deploy eder", () => {
 });
 
 test("expireAt yazılan her koleksiyon grubu için TTL ilkesi tanımlı", () => {
-  // usage/{gün} -> usage, usage/{gün}/users/{uid} -> users, .../reportUsers/{uid} -> reportUsers, reports -> reports
-  const expected = ["usage", "users", "reportUsers", "reports"];
+  // usage/{gün} -> usage, .../users/{uid} (eski kayıtlar) -> users, .../devices/{hesap} -> devices,
+  // .../reportUsers/{uid} -> reportUsers, reports -> reports, ve masal hakları (ledger.js):
+  // accounts, accounts/{hesap}/ledger -> ledger, purchases, uidBindings
+  const expected = ["usage", "users", "devices", "reportUsers", "reports", "accounts", "ledger", "purchases", "uidBindings"];
   const ttl = indexes.fieldOverrides.filter((f) => f.ttl === true && f.fieldPath === "expireAt").map((f) => f.collectionGroup);
   assert.deepEqual([...ttl].sort(), [...expected].sort());
+});
+
+test("ledger.js'in yazdığı her koleksiyonun TTL ilkesi var (yeni koleksiyon eklenirse bu test hatırlatır)", () => {
+  const ledgerSource = fs.readFileSync(path.join(__dirname, "..", "ledger.js"), "utf8");
+  const groups = new Set();
+  for (const m of ledgerSource.matchAll(/db\.doc\(`([^`]+)`\)/g)) {
+    const segments = m[1].split("/");
+    groups.add(segments[segments.length - 2]); // koleksiyon adı, sondan bir önceki parça
+  }
+  const ttl = new Set(indexes.fieldOverrides.filter((f) => f.ttl === true).map((f) => f.collectionGroup));
+  for (const g of groups) {
+    // usage/{gün} belgesinin koleksiyonu "usage"dır; yolu "usage/${day}" olduğu için sondan bir önceki parça.
+    assert.ok(ttl.has(g), `${g} koleksiyonunun TTL ilkesi yok`);
+  }
+  assert.ok(groups.size >= 5, [...groups].join(","));
 });
 
 test("her fieldOverride CLI'ın zorunlu alanlarını taşır (collectionGroup, fieldPath, indexes[])", () => {

@@ -25,6 +25,21 @@ test("politika çocuğun adının gönderilmediğini ve bildirimlerden çıkarı
   assert.match(policy, /çocuğun adı çıkarılarak/);
 });
 
+test("politika masal haklarını ve satın almaları gerçeğe uygun anlatır (süreler ledger.js ile AYNI)", () => {
+  const ledgerSource = fs.readFileSync(path.join(__dirname, "..", "ledger.js"), "utf8");
+  const ledgerDays = (name) => Number(ledgerSource.match(new RegExp("const " + name + " = ([0-9]+);"))[1]);
+  assert.equal(ledgerDays("ACCOUNT_RETENTION_DAYS"), 730, "politika '2 yıl' diyor; değişirse metni güncelle");
+  assert.equal(ledgerDays("PURCHASE_RETENTION_DAYS"), 730);
+  assert.equal(ledgerDays("LEDGER_RETENTION_DAYS"), 730);
+  assert.match(policy, /2 yıl kullanılmazsa otomatik silinir/);
+  assert.match(policy, new RegExp(`eşleşme ${ledgerDays("BINDING_RETENTION_DAYS")} gün sonra otomatik silinir`));
+  assert.match(policy, /Android ID/);
+  assert.match(policy, /geri döndürülemez biçimde/);
+  assert.match(policy, /Google Play/);
+  assert.match(policy, /kart bilgileri(niz)? bize gelmez/);
+  assert.match(policy, /3 ücretsiz masal/);
+});
+
 test("politika gerçek sağlayıcıları ve bölgeyi söyler", () => {
   assert.match(policy, /Anthropic/);
   assert.match(policy, /Türkiye dışındaki/);

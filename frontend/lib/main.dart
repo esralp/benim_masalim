@@ -11,6 +11,8 @@ import 'presentation/screens/global_state.dart';
 import 'presentation/screens/loading_animation_screen.dart';
 import 'presentation/screens/saved_stories.dart';
 import 'presentation/screens/splash_screen.dart';
+import 'presentation/widgets/magic_snack.dart';
+import 'services/billing_service.dart';
 import 'services/flutter_story_service.dart';
 import 'utils/sound_helper.dart';
 
@@ -30,6 +32,9 @@ void _registerFontLicenses() {
     }
   });
 }
+
+/// Ekran bağımsız bildirimler için (ör. arka planda onaylanan bir ödeme).
+final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// Başlatma adımlarından biri hata verirse uygulama AÇILMAMAZLIK etmesin:
 /// hatayı kaydedip devam ederiz. Ör. Firebase ayarı eksik bir platformda
@@ -78,7 +83,28 @@ void main() async {
   // yeniden yüklenmediği sürece). Başarımlar da profillerin içinde yüklenir.
   await _safely('profiller', GlobalState.loadProfiles);
 
+  // Google Play ödemeleri: uygulama açıkken tamamlanan ödemeler (ör. onay bekleyen bir ödeme sonradan
+  // onaylanınca) yakalanıp sunucuya doğrulatılır.
+  await _safely('ödeme', () async {
+    PlayBilling.instance.onBackgroundMessage = (message) {
+      final messenger = rootMessengerKey.currentState;
+      if (messenger != null) showMagicSnack(messenger, message);
+    };
+    PlayBilling.instance.start();
+  });
+
   runApp(BenimMasalimApp(hasExistingProfile: GlobalState.profiles.isNotEmpty));
+
+  // Uygulama kapalıyken tamamlanmış ya da yarım kalmış satın almaları tamamla (hak ekletilir).
+  if (Firebase.apps.isNotEmpty) {
+    unawaited(Future<void>.delayed(const Duration(seconds: 3), () async {
+      final credited = await PlayBilling.instance.restore();
+      if (credited > 0) {
+        final messenger = rootMessengerKey.currentState;
+        if (messenger != null) showMagicSnack(messenger, 'Ödemen onaylandı: masal hakkın eklendi ✨');
+      }
+    }));
+  }
 
   // Kaydedilmemiş masallardan kalan resimleri sessizce temizle (ilk karenin
   // çizilmesini geciktirmemek için uygulama açıldıktan sonra).
@@ -94,6 +120,7 @@ class BenimMasalimApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Benim Masalım',
+      scaffoldMessengerKey: rootMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(

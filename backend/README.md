@@ -1,19 +1,21 @@
 # Masal Uygulaması — Backend Kurulumu
 
-Backend üç Cloud Function'dan oluşur:
+Backend şu Cloud Function'lardan oluşur:
 
-- `generateStory`: Claude ile masal metnini, fal.ai ile resimleri üretir.
-- `getQuota`: Kullanıcının bugünkü kalan masal hakkını söyler (hak DÜŞMEZ).
-  Uygulama bunu masal sihirbazının en başında çağırır; hakkı bitmiş kullanıcı
-  7 adımı doldurmadan haberdar olur.
+- `generateStory`: Claude ile masal metnini, fal.ai ile resimleri üretir. Önce bir **masal hakkı**
+  harcar (hak yoksa `resource-exhausted` + `reason: no-credits`); masal yazılamazsa hakkı geri verir.
+- `getCredits`: Cihazın masal haklarını söyler (hak DÜŞMEZ). Cihaz ilk kez görülüyorsa hesabı açar
+  (3 hoş geldin masalı).
+- `redeemPurchase`: Google Play satın almasını Google'a sorarak doğrular, hak ekler, ürünü tüketir.
+- `syncVoidedPurchases`: 6 saatte bir iade edilen satın almaları kontrol eder (kullanılmamış hak geri alınır).
 - `reportStory`: Kullanıcının bildirdiği uygunsuz masalları Firestore'a kaydeder
   (kullanıcı başına günde en fazla 10 bildirim).
 
-Hepsi sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
-(yani Play Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder.
+Masal hakları ve ödeme sisteminin kuralları, güvenliği ve kurulumu: **`docs/odeme-sistemi.md`**.
 
-> **Yeni fonksiyon:** `getQuota` deploy edilene kadar uygulama kota ön kontrolünü
-> sessizce atlar (masal üretimi yine çalışır). Deploy edince otomatik devreye girer.
+Hepsi sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
+(yani Play Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder. Masal yazdırma ve satın
+alma çağrılarında App Check jetonu tek kullanımlıktır.
 
 ## Ön koşullar
 - Node.js 22
@@ -26,7 +28,7 @@ Hepsi https://console.firebase.google.com → **masal-app-35811** projesinde:
 1. **Authentication → Sign-in method → Anonymous → Etkinleştir.**
    Uygulama kullanıcıdan e-posta istemeden görünmez bir kimlik alır.
 2. **Firestore Database → Veritabanı oluştur** (production mode, bölge: `europe-west1`).
-   Günlük kotalar (`usage`) ve bildirimler (`reports`) burada tutulur.
+   Masal hakları (`accounts`, `purchases`), günlük frenler (`usage`) ve bildirimler (`reports`) burada tutulur.
 3. **App Check → Apps → Android uygulaması → Play Integrity → Kaydet.**
    - SHA-256 parmak izi istenir. Play Console → Uygulama bütünlüğü → Uygulama imzalama
      sayfasındaki "App signing key certificate" SHA-256'sını, ayrıca kendi upload
@@ -47,19 +49,20 @@ eklemek) angarya olur. Bunun yerine sunucuda App Check zorunluluğu geçici olar
    APP_CHECK_ENFORCEMENT=off
    DAILY_STORY_LIMIT_PER_USER=1000
    ```
-   İkincisi, kullanıcı başına günlük masal hakkını (varsayılan 5) yükseltir; uygulamayı yalnızca
-   sen kullanırken sürekli "bugünlük hakkın doldu" demesin diye. Pozitif tam sayı olmalı; hatalı
-   bir değer varsayılan 5'e döner (sınırı kazara kaldırmasın).
+   İkincisi, bir cihazın günlük masal frenini (varsayılan 20) yükseltir. Masal HAKLARINI değiştirmez
+   (3 hediye + ayda 1 + satın alınanlar; bkz. `credits.js`). Pozitif tam sayı olmalı; hatalı bir değer
+   varsayılan 20'ye döner (sınırı kazara kaldırmasın).
 2. `firebase deploy --only functions`
 3. Sunucu günlüğünde "App Check zorunluluğu KAPALI" uyarısı görünür.
 
 `.env` git'e girmez, yani kapatma yalnızca bu bilgisayardan yapılan deploy'u etkiler. Varsayılan
 her zaman AÇIK'tır; yalnızca tam olarak `off` kapatır (`config.js`).
 
-Kapalıyken de geçerli olanlar: anonim oturum şartı, günlük genel limit (`GLOBAL_DAILY_STORY_LIMIT`,
-her zaman 300) ve Anthropic harcama limiti.
+Kapalıyken de geçerli olanlar: anonim oturum şartı, masal hakları, ücretsiz masalların günlük genel
+freni (`GLOBAL_DAILY_FREE_STORY_LIMIT`, her zaman 300), satın almanın Google'a sorularak doğrulanması
+ve Anthropic harcama limiti.
 
-**YAYINDAN ÖNCE:** `.env` dosyasını sil (iki ayar da varsayılana döner: App Check açık, günlük hak 5),
+**YAYINDAN ÖNCE:** `.env` dosyasını sil (iki ayar da varsayılana döner: App Check açık, günlük fren 20),
 tekrar deploy et ve aşağıdaki
 App Check adımlarını (SHA parmak izleri, Play Integrity) tamamla.
 
@@ -155,11 +158,11 @@ deploy edilmemiş ya da bozuk olabilir; bu "güvenli" anlamına gelmez.
 | `REQUEST_DEADLINE_MS` | 270 sn | Bir masal isteği en çok bu kadar sürer; dolunca dış çağrılar iptal edilir ve hak iade edilir |
 | `CLAUDE_TIMEOUT_MS` / `FAL_TIMEOUT_MS` | 100 sn / 60 sn | Tek bir Claude / fal.ai denemesinin süre sınırı |
 
-Günlük kota "günü" **Türkiye saatine** göre (gece yarısı sıfırlanır).
+Günlük fren "günü" **Türkiye saatine** göre (gece yarısı sıfırlanır).
 
 ## Zaman aşımı ve hak iadesi nasıl çalışır?
-Masal üretilemezse (Claude/fal.ai hatası, süre dolması) kullanıcının günlük hakkı
-geri verilir. Google fonksiyonu 300 sn'de sert biçimde öldürdüğü için iade o anda
+Masal üretilemezse (Claude/fal.ai hatası, süre dolması) kullanıcının harcanan masal
+hakkı (aynı türden: aylık, hediye ya da satın alınan) ve günlük sayaç geri verilir. Google fonksiyonu 300 sn'de sert biçimde öldürdüğü için iade o anda
 çalışamaz; bu yüzden kendi sınırımız (270 sn) daha kısa. Süre dolunca ya da bir
 görsel isteği hata verince diğer görsel istekleri de iptal edilir, böylece iade
 edilmiş bir masal için fal.ai'ye boşuna ücret ödenmez. fal.ai çağrıları yalnızca

@@ -2,12 +2,15 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import '../../services/credits_service.dart';
 import 'about_screen.dart';
+import 'credits_screen.dart';
 import 'story_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
 import 'global_state.dart';
 import 'story_request.dart';
+import '../widgets/credits_badge.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magical_clouds.dart';
 import '../widgets/parental_notice.dart';
@@ -25,8 +28,31 @@ class LoadingAnimationScreen extends StatefulWidget {
   State<LoadingAnimationScreen> createState() => _LoadingAnimationScreenState();
 }
 
-class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
+class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with WidgetsBindingObserver {
   bool _isPrecaching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Masal hakları (köşedeki rozet). İlk açılışta cihaz hesabı da burada açılır: 3 hoş geldin
+    // masalı ve aylık ücretsiz masal takvimi bu andan başlar. Sorun olursa rozet görünmez.
+    CreditsService.instance.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Uygulamaya geri dönülünce (ör. bir gün sonra) aylık ücretsiz masal açılmış olabilir.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) CreditsService.instance.refresh();
+  }
+
+  void _openCredits() => Navigator.push(context, AppRoutes.slide(const CreditsScreen()));
 
   @override
   void didChangeDependencies() {
@@ -219,6 +245,18 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> {
                   SizedBox(height: h * 0.04),
                 ],
               ),
+              ),
+            ),
+          ),
+
+          // ─── MASAL HAKLARI ───
+          Positioned(
+            top: 0,
+            left: 14,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: CreditsBadge(onTap: _openCredits),
               ),
             ),
           ),

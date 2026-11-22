@@ -1,15 +1,20 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
+const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { Anthropic } = require("@anthropic-ai/sdk");
 const { validateStoryInput } = require("./validation");
 const { dayKey } = require("./time");
 const { appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
 const { shapeOf } = require("./logsafe");
 const { fetchWithRetry } = require("./retry");
+const { PRODUCTS } = require("./credits");
+const { validateDeviceId, accountIdFor, purchaseDocId } = require("./identity");
+const { createPlayClient, evaluatePurchase, PlayApiError } = require("./play");
+const { createLedger } = require("./ledger");
 
 initializeApp();
 const db = getFirestore();
@@ -18,6 +23,10 @@ const db = getFirestore();
 // açık yazılmıyor. Kurulum adımları README.md dosyasında.
 const claudeApiKey = defineSecret("CLAUDE_API_KEY");
 const falApiKey = defineSecret("FAL_API_KEY");
+// Cihaz kimliğini geri döndürülemeyen hesap numarasına çeviren gizli anahtar (bkz. identity.js).
+// Uzun, rastgele bir değer olmalı ve ASLA değiştirilmemeli: değişirse bütün hesaplar (haklar,
+// satın alınmış masallar) sıfırlanır.
+const accountIdSalt = defineSecret("ACCOUNT_ID_SALT");
 
 // Fonksiyonun Google tarafındaki zaman aşımı. Aşağıdaki REQUEST_DEADLINE_MS
 // bundan KÜÇÜK olmak zorunda (bkz. generateStory).
@@ -41,11 +50,17 @@ setGlobalOptions({
 const CLAUDE_MODEL = "claude-sonnet-5-5";
 
 // ─── KOTALAR ───
-// Bir kullanıcı (cihaz) günde en fazla kaç masal üretebilir.
-const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 5; bkz. config.js
-// Tüm uygulamada günde en fazla kaç masal üretilebilir. Bu bir "acil fren":
-// kotalar bir şekilde aşılsa bile günlük faturanın üst sınırını belirler.
-const GLOBAL_DAILY_STORY_LIMIT = 300;
+// Masal hakları (3 hoş geldin hediyesi, aylık 1 ücretsiz, satın alınanlar) credits.js ve ledger.js'te.
+// Aşağıdakiler yalnızca kötüye kullanım ve maliyet frenleridir.
+//
+// Bir cihaz, hakkı olsa bile günde en fazla kaç masal üretebilir (kötüye kullanım freni).
+const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 20; bkz. config.js
+// Tüm uygulamada günde en fazla kaç ÜCRETSİZ masal üretilebilir. Bu bir "acil fren": bir şey ters
+// gitse bile ücretsiz masalların günlük faturasının üst sınırını belirler. Doldurulduğunda kimsenin
+// ücretsiz hakkı silinmez, ertesi gün kullanılır.
+const GLOBAL_DAILY_FREE_STORY_LIMIT = 300;
+// Satın alınmış masallar için genel acil fren (ücreti ödenmiş masallar; çok yüksek tutuldu).
+const GLOBAL_DAILY_PAID_STORY_LIMIT = 3000;
 // Bir kullanıcının günde en fazla kaç masalı bildirebileceği (spam koruması).
 const DAILY_REPORT_LIMIT_PER_USER = 10;
 // Kota belgeleri bu kadar gün sonra silinebilir (Firestore TTL ilkesi açılırsa).
@@ -75,49 +90,44 @@ function expireAtTimestamp(days = USAGE_TTL_DAYS) {
   return Timestamp.fromMillis(Date.now() + days * 24 * 60 * 60 * 1000);
 }
 
+const ledger = createLedger({
+  db,
+  ts: (ms) => Timestamp.fromMillis(ms),
+  dayKey,
+  dailyLimitPerDevice: DAILY_STORY_LIMIT_PER_USER,
+  globalFreeLimit: GLOBAL_DAILY_FREE_STORY_LIMIT,
+  globalPaidLimit: GLOBAL_DAILY_PAID_STORY_LIMIT,
+});
+
+const play = createPlayClient();
+
+/** İsteği yapan oturumu ve cihaz hesabını belirler (bkz. identity.js). */
+function resolveAccount(request) {
+  const uid = requireUser(request);
+  const deviceId = validateDeviceId(request.data?.deviceId);
+  return { uid, accountId: accountIdFor(deviceId, accountIdSalt.value()) };
+}
+
 /**
- * Kullanıcının bugünkü masal hakkından 1 tane düşer. Hak kalmadıysa hata
- * fırlatır. Üretim başarısız olursa hakkı geri vermek için bir fonksiyon döner.
- * Transaction kullanıyoruz ki aynı anda gelen iki istek sayacı bozmasın.
+ * Masal için hak ayırır. Üretim başarısız olursa hakkı geri vermek için bir fonksiyon döner
+ * (en fazla bir kez çalışır).
  */
-async function reserveQuota(uid) {
-  const day = dayKey();
-  const globalRef = db.doc(`usage/${day}`);
-  const userRef = db.doc(`usage/${day}/users/${uid}`);
-
-  await db.runTransaction(async (tx) => {
-    const [userSnap, globalSnap] = await Promise.all([tx.get(userRef), tx.get(globalRef)]);
-    const userCount = userSnap.exists ? userSnap.get("count") || 0 : 0;
-    const globalCount = globalSnap.exists ? globalSnap.get("count") || 0 : 0;
-
-    if (userCount >= DAILY_STORY_LIMIT_PER_USER) {
-      throw new HttpsError(
-        "resource-exhausted",
-        `Bugünlük masal hakkın doldu (${DAILY_STORY_LIMIT_PER_USER} masal). Yarın yeni masallar seni bekliyor!`
-      );
-    }
-    if (globalCount >= GLOBAL_DAILY_STORY_LIMIT) {
-      logger.warn("Global günlük masal limiti doldu", { day, globalCount });
-      throw new HttpsError("resource-exhausted", "Masal ustamız bugün çok yoruldu, lütfen yarın tekrar dene.");
-    }
-
-    const expireAt = expireAtTimestamp();
-    tx.set(userRef, { count: userCount + 1, updatedAt: FieldValue.serverTimestamp(), expireAt }, { merge: true });
-    tx.set(globalRef, { count: globalCount + 1, expireAt }, { merge: true });
-  });
-
+async function reserveStory(accountId, uid) {
+  const reservation = await ledger.reserveStoryCredit(accountId, uid);
   let refunded = false;
-  return async function refund() {
-    if (refunded) return; // Aynı hak iki kez iade edilmesin.
-    refunded = true;
-    try {
-      await Promise.all([
-        userRef.set({ count: FieldValue.increment(-1) }, { merge: true }),
-        globalRef.set({ count: FieldValue.increment(-1) }, { merge: true }),
-      ]);
-    } catch (e) {
-      logger.error("Kota iadesi başarısız", e);
-    }
+  return {
+    credits: reservation.credits,
+    claimKind: reservation.claim.kind,
+    async refund() {
+      if (refunded) return null; // Aynı hak iki kez iade edilmesin.
+      refunded = true;
+      try {
+        return await ledger.refundStoryCredit(accountId, reservation.claim);
+      } catch (e) {
+        logger.error("Hak iadesi başarısız", { message: e.message });
+        return null;
+      }
+    },
   };
 }
 
@@ -362,19 +372,24 @@ function editSceneKeepingCharacter(referenceImageUrl, scenePrompt, apiKey, signa
 
 exports.generateStory = onCall(
   {
-    secrets: [claudeApiKey, falApiKey],
+    secrets: [claudeApiKey, falApiKey, accountIdSalt],
     // App Check: isteğin Play Store'dan indirilmiş GERÇEK uygulamamızdan
     // geldiğini doğrular. Script, Postman veya kopya uygulamalardan gelen
     // istekler fonksiyon kodu hiç çalışmadan reddedilir.
     // (Geliştirme sırasında kapatılabilir: bkz. config.js)
     enforceAppCheck: ENFORCE_APP_CHECK,
+    // Tek kullanımlık jeton (replay koruması): yakalanan bir jetonla, sahte cihaz kimlikleri
+    // gönderilerek tekrar tekrar hoş geldin hediyesi alınamaz. Fonksiyonun servis hesabında
+    // "Firebase App Check Token Verifier" rolü olmalıdır (bkz. docs/odeme-sistemi.md).
+    consumeAppCheckToken: ENFORCE_APP_CHECK,
   },
   async (request) => {
-    const uid = requireUser(request);
-    const input = validateStoryInput(request.data);
+    const input = validateStoryInput(request.data); // Geçersiz istek için hak harcanmaz.
+    const { uid, accountId } = resolveAccount(request);
 
-    const refund = await reserveQuota(uid);
-    logger.info("Masal üretimi başladı", { uid, skipImages: input.skipImages });
+    const reservation = await reserveStory(accountId, uid);
+    const refund = reservation.refund;
+    logger.info("Masal üretimi başladı", { uid, credit: reservation.claimKind, skipImages: input.skipImages });
 
     // Tüm dış çağrılar (Claude, fal.ai) bu sinyali paylaşır. Süre dolunca ya
     // da bir çağrı hata verince iptal edilir; böylece hâlâ süren çağrılar
@@ -391,6 +406,7 @@ exports.generateStory = onCall(
         logger.info("Görseller atlandı", { uid });
         return {
           pages: story.pages.map((p) => ({ page: p.page, text: p.text, imageUrl: null })),
+          credits: reservation.credits,
         };
       }
 
@@ -417,6 +433,7 @@ exports.generateStory = onCall(
           { page: firstPage.page, text: firstPage.text, imageUrl: referenceImageUrl },
           ...restPages.map((page, i) => ({ page: page.page, text: page.text, imageUrl: restImageUrls[i] })),
         ],
+        credits: reservation.credits,
       };
     } catch (error) {
       // Hâlâ süren kardeş istekleri durdur, sonra kullanıcının hakkını geri ver.
@@ -432,28 +449,117 @@ exports.generateStory = onCall(
 );
 
 /**
- * Kullanıcının bugünkü kalan masal hakkını söyler. Uygulama, kullanıcı 7
- * adımı doldurduktan sonra "hakkın bitmiş" demek yerine en başta kontrol eder.
- * Hak DÜŞMEZ; sadece okur.
+ * Cihazın masal haklarını söyler (hak DÜŞMEZ). Cihaz ilk kez görülüyorsa hesabı açar: 3 hoş geldin
+ * hakkı verilir ve aylık ücretsiz masal dönemleri bu andan sayılır.
+ * `accountTag`, Google Play satın almasında hesap numarası (obfuscatedAccountId) olarak kullanılır;
+ * sunucu satın almayı doğrularken bunun bu cihaza ait olduğunu kontrol eder.
  */
-exports.getQuota = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (request) => {
-  const uid = requireUser(request);
-  const day = dayKey();
-  const [userSnap, globalSnap] = await Promise.all([
-    db.doc(`usage/${day}/users/${uid}`).get(),
-    db.doc(`usage/${day}`).get(),
-  ]);
-  const userUsed = userSnap.exists ? userSnap.get("count") || 0 : 0;
-  const globalUsed = globalSnap.exists ? globalSnap.get("count") || 0 : 0;
-
-  const userRemaining = Math.max(0, DAILY_STORY_LIMIT_PER_USER - userUsed);
-  const globalRemaining = Math.max(0, GLOBAL_DAILY_STORY_LIMIT - globalUsed);
-  return {
-    limit: DAILY_STORY_LIMIT_PER_USER,
-    remaining: Math.min(userRemaining, globalRemaining),
-    globalExhausted: globalRemaining === 0,
-  };
+exports.getCredits = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, secrets: [accountIdSalt] }, async (request) => {
+  const { uid, accountId } = resolveAccount(request);
+  const credits = await ledger.getOrCreateAccount(accountId, uid);
+  return { credits, accountTag: accountId, products: Object.keys(PRODUCTS) };
 });
+
+const PURCHASE_TOKEN = /^[A-Za-z0-9._:\-]{10,1000}$/;
+
+/**
+ * Google Play satın almasını doğrular ve masal hakkı olarak ekler.
+ *
+ * Uygulamanın "ödedim" demesine güvenilmez: jeton Google'a sorulur. Ödeme tamamlanmışsa hak eklenir ve
+ * ürün Google'da tüketilir. Aynı jeton ikinci kez gelirse hak EKLENMEZ (ağ kopup uygulama tekrar
+ * denese de güvenli). Bekleyen ödemelerde (ör. nakit) hak, ödeme tamamlanınca eklenir: uygulama her
+ * açılışta tamamlanmamış satın almaları buraya tekrar gönderir.
+ */
+exports.redeemPurchase = onCall(
+  { enforceAppCheck: ENFORCE_APP_CHECK, consumeAppCheckToken: ENFORCE_APP_CHECK, secrets: [accountIdSalt] },
+  async (request) => {
+    const { uid, accountId } = resolveAccount(request);
+    const productId = request.data?.productId;
+    const purchaseToken = request.data?.purchaseToken;
+    if (typeof productId !== "string" || !Object.hasOwn(PRODUCTS, productId)) {
+      throw new HttpsError("invalid-argument", "Bilinmeyen ürün.");
+    }
+    if (typeof purchaseToken !== "string" || !PURCHASE_TOKEN.test(purchaseToken)) {
+      throw new HttpsError("invalid-argument", "Satın alma bilgisi geçersiz.");
+    }
+
+    let purchase;
+    try {
+      purchase = await play.getProductPurchase(productId, purchaseToken);
+    } catch (e) {
+      if (e instanceof PlayApiError && e.kind === "not-found") {
+        throw new HttpsError("not-found", "Satın alma bulunamadı.", { reason: "not-found" });
+      }
+      // Kurulum eksikse (servis hesabı Play Console'a davet edilmemiş) ya da Google'a ulaşılamıyorsa:
+      // ödeme Google'da duruyor; uygulama daha sonra tekrar dener, hak kaybolmaz.
+      logger.error("Satın alma doğrulanamadı", { kind: e.kind, status: e.status, message: e.message });
+      throw new HttpsError("unavailable", "Ödemen şu an doğrulanamadı. Hakkın birazdan otomatik eklenecek.", {
+        reason: "verify-unavailable",
+      });
+    }
+
+    const evaluation = evaluatePurchase(purchase, { accountId });
+    if (evaluation.status === "pending") return { status: "pending" };
+    if (evaluation.status === "wrong-account") {
+      throw new HttpsError("permission-denied", "Bu satın alma başka bir cihaza ait.", { reason: "wrong-account" });
+    }
+    if (evaluation.status !== "ok") {
+      throw new HttpsError("failed-precondition", "Ödeme tamamlanmamış görünüyor.", { reason: evaluation.status });
+    }
+
+    const tokenHash = purchaseDocId(purchaseToken);
+    const result = await ledger.recordPurchase({
+      accountId,
+      uid,
+      productId,
+      tokenHash,
+      evaluation,
+      // Google ürünü tüketilmiş gösteriyorsa yalnızca bizde zaten kaydı olan jeton kabul edilir.
+      allowCreate: !evaluation.consumed,
+    });
+
+    let consumed = result.consumed || evaluation.consumed;
+    if (!consumed) {
+      try {
+        await play.consumeProductPurchase(productId, purchaseToken);
+        await ledger.markConsumed(tokenHash);
+        consumed = true;
+      } catch (e) {
+        // Hak zaten eklendi; uygulama ürünü kendi tarafında tüketir (consumed: false) ya da bir sonraki
+        // açılışta tekrar dener. İkinci deneme hak EKLEMEZ (jeton kayıtlı).
+        logger.error("Satın alma tüketilemedi", { kind: e.kind, status: e.status, message: e.message });
+      }
+    }
+
+    logger.info("Satın alma işlendi", {
+      uid,
+      productId,
+      alreadyRedeemed: result.alreadyRedeemed,
+      test: evaluation.test,
+    });
+    return { status: result.alreadyRedeemed ? "already" : "credited", consumed, credits: result.credits };
+  }
+);
+
+/**
+ * İade edilen ya da iptal edilen satın almaları (Google'ın "voided purchases" listesi) düzenli olarak
+ * uygular: o satın almadan gelen hak hâlâ kullanılmamışsa geri alınır. Aynı iade iki kez uygulanmaz.
+ */
+exports.syncVoidedPurchases = onSchedule(
+  { schedule: "every 6 hours", timeZone: "Europe/Istanbul", timeoutSeconds: 300 },
+  async () => {
+    // Google, kaydın "iade edildi olarak görüldüğü" zamana göre filtreler; çakışan pencereler
+    // zararsızdır (aynı iade ikinci kez uygulanmaz).
+    const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    try {
+      const voided = await play.listVoidedPurchases(since);
+      const applied = await ledger.applyVoidedPurchases(voided, purchaseDocId);
+      logger.info("İadeler kontrol edildi", { seen: voided.length, applied });
+    } catch (e) {
+      logger.error("İadeler kontrol edilemedi", { kind: e.kind, status: e.status, message: e.message });
+    }
+  }
+);
 
 /**
  * Google Play, yapay zekâ içerik üreten uygulamalarda kullanıcının uygunsuz

@@ -192,7 +192,7 @@ void main() {
     });
 
     testWidgets('eski sürüm (v1, v2) onayları geçerli SAYILMAZ: metin değiştiği için yeniden sorulur', (tester) async {
-      SharedPreferences.setMockInitialValues({'parental_notice_v1_accepted': true, 'parental_notice_v2_accepted': true});
+      SharedPreferences.setMockInitialValues({'parental_notice_v1_accepted': true, 'parental_notice_v2_accepted': true, 'parental_notice_v3_accepted': true});
       expect(await GlobalState.hasAcceptedParentalNotice(), isFalse);
     });
   });

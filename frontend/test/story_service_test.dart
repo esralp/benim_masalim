@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:benim_masalim/presentation/screens/story_request.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:benim_masalim/services/credits_service.dart';
 import 'package:benim_masalim/services/flutter_story_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -197,11 +198,29 @@ void main() {
     StoryGenerationException map(String code, [String message = '']) =>
         service.exceptionFor(FirebaseFunctionsException(code: code, message: message));
 
-    test('resource-exhausted: hak doldu; backend mesajı korunur; tekrar denenmez', () {
-      final e = map('resource-exhausted', 'Bugünlük masal hakkın doldu (5 masal).');
+    test('resource-exhausted (günlük fren): backend mesajı korunur; tekrar denenmez', () {
+      final e = map('resource-exhausted', 'Bugün çok masal yazdık (20 masal).');
       expect(e.kind, GenerationFailure.quotaExhausted);
       expect(e.retryable, isFalse);
-      expect(e.message, 'Bugünlük masal hakkın doldu (5 masal).');
+      expect(e.message, 'Bugün çok masal yazdık (20 masal).');
+    });
+
+    test('resource-exhausted + no-credits: hak alma penceresi için ayrı tür; güncel haklar taşınır ve yayınlanır', () {
+      CreditsService.instance.debugReset();
+      final e = service.exceptionFor(FirebaseFunctionsException(
+        code: 'resource-exhausted',
+        message: 'Masal hakkın kalmadı.',
+        details: {
+          'reason': 'no-credits',
+          'credits': {'total': 0, 'welcomeLeft': 0, 'paidCredits': 0, 'monthlyAvailable': false, 'nextMonthlyAt': '2026-12-22T10:00:00.000Z'},
+        },
+      ));
+      expect(e.kind, GenerationFailure.noCredits);
+      expect(e.retryable, isFalse);
+      expect(e.credits?.total, 0);
+      expect(e.credits?.nextMonthlyAt, DateTime.utc(2026, 12, 22, 10).toLocal());
+      expect(CreditsService.instance.state.value, e.credits, reason: 'menüdeki rozet de güncellenmeli');
+      CreditsService.instance.debugReset();
     });
 
     test('invalid-argument ve failed-precondition: seçimler değişmeli; tekrar denenmez', () {
@@ -222,7 +241,7 @@ void main() {
     });
 
     test('mesaj gelmezse anlamlı bir varsayılan mesaj kullanılır', () {
-      expect(map('resource-exhausted').message, contains('hakkın doldu'));
+      expect(map('resource-exhausted').message, contains('Yarın'));
       expect(map('invalid-argument').message, contains('farklı seçimler'));
     });
 
@@ -244,20 +263,33 @@ void main() {
     );
   });
 
-  test('QuotaStatus mesajları', () {
-    const normal = QuotaStatus(limit: 5, remaining: 0, globalExhausted: false);
-    expect(normal.isExhausted, isTrue);
-    expect(normal.exhaustedMessage, contains('5 masal'));
+  test('CreditsState: sunucu cevabı okunur; bozuk alanlar güvenli tarafta (0 / yok) yorumlanır', () {
+    final ok = CreditsState.fromMap({
+      'total': 4,
+      'welcomeLeft': 2,
+      'welcomeTotal': 3,
+      'paidCredits': 1,
+      'monthlyAvailable': true,
+      'nextMonthlyAt': '2026-12-22T10:00:00.000Z',
+    });
+    expect(ok.total, 4);
+    expect(ok.hasCredits, isTrue);
+    expect(ok.monthlyAvailable, isTrue);
+    expect(ok.nextMonthlyAt, DateTime.utc(2026, 12, 22, 10).toLocal());
 
-    const global = QuotaStatus(limit: 5, remaining: 0, globalExhausted: true);
-    expect(global.exhaustedMessage, contains('çok yoruldu'));
-
-    expect(const QuotaStatus(limit: 5, remaining: 2, globalExhausted: false).isExhausted, isFalse);
+    final bad = CreditsState.fromMap({'total': -3, 'welcomeLeft': 'x', 'paidCredits': double.nan, 'monthlyAvailable': 'evet', 'nextMonthlyAt': 'dün'});
+    expect(bad.total, 0);
+    expect(bad.hasCredits, isFalse);
+    expect(bad.welcomeLeft, 0);
+    expect(bad.paidCredits, 0);
+    expect(bad.monthlyAvailable, isFalse);
+    expect(bad.nextMonthlyAt, isNull);
   });
 
-  test('Firebase hazır değilken fetchQuota null döner (çökmez); masal üretimi anlaşılır hata verir', () async {
+  test('Firebase hazır değilken haklar null döner (çökmez); masal üretimi anlaşılır hata verir', () async {
     final service = StoryService(httpClient: MockClient((_) async => http.Response('', 200)));
-    expect(await service.fetchQuota(), isNull);
+    CreditsService.instance.debugReset();
+    expect(await CreditsService.instance.refresh(), isNull);
 
     const request = StoryRequest(childId: 'c', name: 'Ela', age: 6, gender: 'kız');
     await expectLater(

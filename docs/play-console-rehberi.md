@@ -35,12 +35,19 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
    (masal-app-35811) Play Integrity için bağla.
 6. **API anahtarı kısıtı:** Google Cloud Console → APIs & Services → Credentials → Android anahtarı →
    paket adı `com.benimmasalim.benim_masalim` + SHA-1 parmak izleri.
-7. **Backend'i yayın moduna al:** `backend/functions/.env` dosyasını sil →
-   `firebase deploy --only functions` → `node test_backend.js` (✅ GÜVENLİ görmelisin).
-   Bu adımdan sonra App Check zorunlu ve günlük hak 5'tir.
-8. **Dahili testten kur ve dene:** masal üret, oku, kaydet, kütüphaneden aç, bildir.
-9. (İsteğe bağlı, en son) Firebase Console → App Check → Authentication → **Enforce**.
-10. **Anthropic:** hesapta yeterli kredi ve aylık harcama limiti olduğundan emin ol (console.anthropic.com).
+7. **Ödeme sistemi (masal hakları):** `docs/odeme-sistemi.md` adımlarını uygula. Kısaca:
+   `ACCOUNT_ID_SALT` gizli anahtarı, Play Console'da `masal_1` ürünü (30 TL), "Google Play Android
+   Developer API" ve servis hesabına Play Console izni, App Check jeton doğrulayıcı rolü, lisans test
+   kullanıcıları.
+8. **Backend'i yayın moduna al:** `backend/functions/.env` dosyasını sil →
+   `firebase deploy --only functions,firestore` → `node test_backend.js` (✅ GÜVENLİ görmelisin).
+   Bu adımdan sonra App Check zorunlu, masal üretimi ve satın alma tek kullanımlık jeton ister,
+   günlük cihaz freni 20'dir.
+9. **Dahili testten kur ve dene:** masal üret (3 hediye masal), oku, kaydet, kütüphaneden aç, bildir;
+   haklar bitince lisans test hesabıyla masal hakkı satın al; uygulamayı silip yeniden yükleyince
+   hediye masalların YENİLENMEDİĞİNİ ve satın alınmış hakkın korunduğunu kontrol et.
+10. (İsteğe bağlı, en son) Firebase Console → App Check → Authentication → **Enforce**.
+11. **Anthropic:** hesapta yeterli kredi ve aylık harcama limiti olduğundan emin ol (console.anthropic.com).
     Anthropic'in "Guidelines for Organizations Serving Minors" rehberi (16 Mart 2026) okundu:
     - **Zorunlu:** kullanıcıya yapay zekâ ile etkileşimde olduğunu söylemek. Uygulama bunu ebeveyn
       bilgilendirmesinde, Hakkında ekranında ve her masalın sonunda söylüyor; bu not KALMALI.
@@ -50,7 +57,7 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
       bildirim yolu (var: bayrak simgesi). Anthropic bir "çocuk güvenliği sistem komutu" sağlayabileceğini
       söylüyor; destekten istenip mevcut komuta eklenmesi değerlendirilebilir.
     - Anthropic uyumu dönem dönem denetleyebilir; ihlal oranı yüksek olursa hesap askıya alınabilir.
-11. Aşağıdaki **Uygulama içeriği** formlarını ve **Mağaza girişini** doldur, incelemeye gönder.
+12. Aşağıdaki **Uygulama içeriği** formlarını ve **Mağaza girişini** doldur, incelemeye gönder.
 
 ---
 
@@ -81,7 +88,8 @@ Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke 
 ### İçerik derecelendirmesi (IARC anketi)
 Dürüst ve temkinli cevap ver:
 - Kullanıcılar birbiriyle iletişim kurabiliyor / içerik paylaşabiliyor mu? **Hayır.**
-- Konum paylaşımı? **Hayır.** Dijital satın alma? **Hayır.** Sınırsız internet erişimi (tarayıcı)? **Hayır.**
+- Konum paylaşımı? **Hayır.** Sınırsız internet erişimi (tarayıcı)? **Hayır.**
+- Dijital satın alma? **Evet** (uygulama içi masal hakkı; satın almadan önce yetişkin sorusu).
 - Şiddet / korku: Masallar çocuğa uygun yazdırılır ama ton seçeneklerinde **"Korkunç"** var ve içerik
   yapay zekâ ile üretiliyor. Hafif, fantastik gerilim olabileceğini dikkate alarak cevapla.
 
@@ -103,8 +111,9 @@ gerektiği yerde **Dolandırıcılığı önleme, güvenlik**):
 | Kişisel bilgiler → **Ad** | **Toplanmıyor**: çocuğun adı telefondan çıkmaz (yapay zekâya yer tutucu ad gider, bildirimlerden ad çıkarılır) | Formda işaretleme |
 | Kişisel bilgiler → **Diğer bilgiler** | Yaş ve cinsiyet (masal yazılırken gönderilir) | Zorunlu. Geçici işleme **değil** (yapay zekâ hizmeti 30 güne kadar saklayabilir) |
 | Uygulama etkinliği → **Diğer kullanıcı içeriği** | Kendi yazılan masal seçeneği; bildirilen masalın metni ve nedeni | İsteğe bağlı |
-| Kimlikler → **Kullanıcı kimlikleri** | Firebase anonim oturum numarası | Günlük hak sayımı, kötüye kullanımı önleme |
-| Cihaz veya diğer kimlikler | Firebase kurulum kimliği, App Check / Play Integrity | Güvenlik, dolandırıcılığı önleme |
+| Kimlikler → **Kullanıcı kimlikleri** | Firebase anonim oturum numarası | Kötüye kullanımı önleme |
+| **Cihaz veya diğer kimlikler** | Android ID'den sunucuda geri döndürülemez biçimde türetilen cihaz hesap numarası; Firebase kurulum kimliği, App Check / Play Integrity | Uygulama işlevselliği (masal hakları), dolandırıcılığı önleme. Ham Android ID saklanmaz ama form "toplanıyor" kabul eder |
+| Finansal bilgiler → **Satın alma geçmişi** | Google Play sipariş numarası, ürün, zaman, durum (kart bilgisi bize gelmez) | Uygulama işlevselliği (hak ekleme), dolandırıcılığı önleme (iade edilen ödeme) |
 
 "Paylaşılmıyor" neden doğru: Play'in tanımına göre veriyi **sizin adınıza işleyen hizmet
 sağlayıcılara** (bizde Google Firebase ve Anthropic) aktarmak "paylaşım" sayılmaz.
@@ -139,6 +148,7 @@ Ebeveynler için:
 • Masallar yapay zekâ ile yazılır; bu, uygulamada ve her masalın sonunda belirtilir. Çocuğunuzla birlikte okumanızı öneririz.
 • İlk masaldan önce kısa bir bilgilendirme gösterilir ve onayınız istenir; onay ve uygulama dışına giden bağlantılar bir yetişkin sorusuyla korunur.
 • Uygulamada reklam yoktur.
+• İlk 3 masal hediye; her ay 1 masal daha ücretsiz. Daha fazlası için uygulama içinden masal hakkı alınabilir; satın almalar yetişkin sorusuyla korunur.
 • Çocuk profilleri ve kaydedilen masallar yalnızca telefonunuzda saklanır.
 • Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bize bildirebilirsiniz.
 
@@ -159,6 +169,10 @@ Masal yazmak için internet bağlantısı gerekir; kaydedilen masallar internets
 ## 4. Yayından sonra
 
 - Play Console → **Android vitals**: çökme ve donma (ANR) oranlarını izle.
-- Firebase → Functions günlükleri: "Global günlük masal limiti doldu" uyarısı çıkıyorsa
-  `GLOBAL_DAILY_STORY_LIMIT` (300) yükseltilmeli ya da kullanıcı sayısı/maliyet yeniden hesaplanmalı.
+- Firebase → Functions günlükleri: kullanıcılar "Masal ustamız bugün çok yoruldu" görüyorsa ücretsiz
+  masalların günlük genel freni (`GLOBAL_DAILY_FREE_STORY_LIMIT`, 300) dolmuştur; kullanıcı sayısı ve
+  maliyete göre yükseltilmeli. "Satın alma doğrulanamadı" / "İadeler kontrol edilemedi" hataları servis
+  hesabının Play Console iznini gösterir (`docs/odeme-sistemi.md`).
+- Firestore → `purchases` koleksiyonu: satın almalar; `accounts`: cihaz hesapları ve haklar. Bir
+  ebeveyn "ödedim ama hak gelmedi" derse sipariş numarasıyla (`orderId`) `purchases` içinde arayın.
 - Google Cloud bütçe uyarısı ve Anthropic harcama limitini düzenli kontrol et.

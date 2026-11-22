@@ -149,7 +149,7 @@ class MagicDialog extends StatelessWidget {
   }
 
   Widget _buildActions() {
-    final buttons = [for (final a in actions) _MagicButton(action: a)];
+    final buttons = [for (final a in actions) MagicButton(action: a)];
     if (buttons.length <= 2) {
       return Row(
         children: [
@@ -223,10 +223,11 @@ class _Ornament extends StatelessWidget {
   }
 }
 
-class _MagicButton extends StatelessWidget {
+/// Popup butonu; ekranlarda da (ör. Masal Haklarım) aynı görünüm için kullanılabilir.
+class MagicButton extends StatelessWidget {
   final MagicDialogAction action;
 
-  const _MagicButton({required this.action});
+  const MagicButton({super.key, required this.action});
 
   @override
   Widget build(BuildContext context) {

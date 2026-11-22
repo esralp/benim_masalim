@@ -1,0 +1,341 @@
+import 'package:benim_masalim/presentation/screens/credits_screen.dart';
+import 'package:benim_masalim/presentation/screens/loading_animation_screen.dart';
+import 'package:benim_masalim/presentation/widgets/credits_badge.dart';
+import 'package:benim_masalim/presentation/widgets/credits_paywall.dart';
+import 'package:benim_masalim/services/billing_service.dart';
+import 'package:benim_masalim/services/credits_service.dart';
+import 'package:benim_masalim/services/device_identity.dart';
+import 'package:benim_masalim/utils/turkish_date.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_helpers.dart';
+
+const _three = CreditsState(total: 3, welcomeLeft: 3, paidCredits: 0, monthlyAvailable: false);
+
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844) * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+/// [action] bir düğmeye bağlanır; sonucu [results]'a yazılır.
+Future<List<bool>> _host(WidgetTester tester, Future<bool> Function(BuildContext) action) async {
+  final results = <bool>[];
+  await tester.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(onPressed: () async => results.add(await action(context)), child: const Text('AÇ')),
+        ),
+      ),
+    ),
+  ));
+  await tester.tap(find.text('AÇ'));
+  await tester.pumpAndSettle();
+  return results;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    GoogleFonts.berkshireSwash();
+    GoogleFonts.fredoka(fontWeight: FontWeight.w600);
+    await GoogleFonts.pendingFonts();
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    CreditsService.instance.debugReset();
+    DeviceIdentity.debugReset();
+  });
+  tearDown(() => CreditsService.instance.debugReset());
+
+  group('satın alma akışı (yetişkin kapısı → mağaza → doğrulama)', () {
+    testWidgets('yetişkin kapısı geçilmeden mağaza AÇILMAZ; Vazgeç satın almaz', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling();
+      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      expect(find.text('Yetişkin Kapısı'), findsOneWidget);
+      expect(billing.bought, isEmpty);
+
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(billing.bought, isEmpty);
+      expect(results, [false]);
+    });
+
+    testWidgets('doğru cevap → satın alma → hak eklendi bildirimi; true döner', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling();
+      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      await solveParentalGate(tester);
+      await tester.pumpAndSettle();
+      expect(billing.bought, [kStoryProductId]);
+      expect(find.text('Masal hakkın eklendi ✨'), findsOneWidget);
+      expect(results, [true]);
+    });
+
+    testWidgets('mağaza kullanılamıyorsa anlaşılır pencere; satın alma denenmez', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling(product: null);
+      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      await solveParentalGate(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Satın alma kullanılamıyor'), findsOneWidget);
+      expect(billing.bought, isEmpty);
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+      expect(results, [false]);
+    });
+
+    testWidgets('bekleyen ödeme: hak henüz eklenmedi, otomatik ekleneceği söylenir', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling(result: const PurchaseResult(PurchaseOutcome.pending));
+      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      await solveParentalGate(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Ödemen onay bekliyor'), findsOneWidget);
+      expect(find.textContaining('otomatik eklenecek'), findsOneWidget);
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+      expect(results, [false]);
+    });
+
+    testWidgets('hata: mağazanın/sunucunun mesajı gösterilir; vazgeçme sessizdir', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling(result: const PurchaseResult(PurchaseOutcome.failed, 'Google Play\'e şu an ulaşılamıyor.'));
+      await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      await solveParentalGate(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Satın alma tamamlanamadı'), findsOneWidget);
+      expect(find.text('Google Play\'e şu an ulaşılamıyor.'), findsOneWidget);
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+
+      billing.result = const PurchaseResult(PurchaseOutcome.canceled);
+      await tester.tap(find.text('AÇ'));
+      await tester.pumpAndSettle();
+      await solveParentalGate(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing, reason: 'vazgeçen kullanıcıya pencere gösterilmez');
+    });
+
+    testWidgets('hak alma penceresi: fiyat mağazadan; mağaza yoksa fiyatsız düğme; "Şimdi değil" satın almaz', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling();
+      final results = await _host(tester, (c) => CreditsPaywall.offer(c, credits: _three, billing: billing));
+      expect(find.text('1 masal · ₺30,00'), findsOneWidget);
+      expect(find.textContaining('yetişkin sorusu'), findsOneWidget);
+      await tester.tap(find.text('Şimdi değil'));
+      await tester.pumpAndSettle();
+      expect(results, [false]);
+      expect(billing.bought, isEmpty);
+
+      final noStore = FakeBilling(product: null);
+      await _host(tester, (c) => CreditsPaywall.offer(c, billing: noStore));
+      expect(find.text('Masal hakkı al'), findsOneWidget);
+      expect(find.textContaining('tarihinde hazır'), findsNothing, reason: 'tarih bilinmiyorsa yazılmaz');
+    });
+  });
+
+  group('Masal Haklarım ekranı', () {
+    testWidgets('toplam, hoş geldin hediyesi, aylık masal tarihi ve satın alınanlar görünür', (tester) async {
+      _phone(tester);
+      final next = DateTime(DateTime.now().year, 12, 22);
+      CreditsService.instance.state.value = CreditsState(
+        total: 3,
+        welcomeLeft: 2,
+        paidCredits: 1,
+        monthlyAvailable: false,
+        nextMonthlyAt: next,
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: CreditsScreen(billing: FakeBilling(), loadCredits: () async => CreditsService.instance.state.value),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Masal Haklarım'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('masal yazabilirsin'), findsOneWidget);
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.text(formatTurkishDate(next)), findsOneWidget);
+      expect(find.text('1 masal · ₺30,00'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('silip yeniden yüklesen de korunur'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('3 ücretsiz masal hediye'), findsOneWidget);
+    });
+
+    testWidgets('aylık masal hazırsa "Hazır!"; hak yoksa "masal hakkın kalmadı"', (tester) async {
+      _phone(tester);
+      CreditsService.instance.state.value = const CreditsState(total: 1, welcomeLeft: 0, paidCredits: 0, monthlyAvailable: true);
+      await tester.pumpWidget(MaterialApp(
+        home: CreditsScreen(billing: FakeBilling(), loadCredits: () async => CreditsService.instance.state.value),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Hazır!'), findsOneWidget);
+      expect(find.text('Kullanıldı'), findsOneWidget);
+
+      CreditsService.instance.state.value = const CreditsState(total: 0, welcomeLeft: 0, paidCredits: 0, monthlyAvailable: false);
+      await tester.pump();
+      expect(find.text('masal hakkın kalmadı'), findsOneWidget);
+    });
+
+    testWidgets('satın alma düğmesi yetişkin kapısından geçer; yarım kalanı tamamla düğmesi mağazaya sorar', (tester) async {
+      _phone(tester);
+      CreditsService.instance.state.value = _three;
+      final billing = FakeBilling(restoreCredited: 1);
+      await tester.pumpWidget(MaterialApp(
+        home: CreditsScreen(billing: billing, loadCredits: () async => CreditsService.instance.state.value),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('1 masal · ₺30,00'));
+      await tester.pumpAndSettle();
+      expect(find.text('Yetişkin Kapısı'), findsOneWidget);
+      await solveParentalGate(tester);
+      await tester.pumpAndSettle();
+      expect(billing.bought, [kStoryProductId]);
+
+      await tester.pump(const Duration(seconds: 5)); // bildirim kapansın
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yarım kalan satın almayı tamamla'));
+      await tester.pumpAndSettle();
+      expect(billing.restoreCalls, 1);
+      expect(find.text('Yarım kalan satın alman tamamlandı ✨'), findsOneWidget);
+    });
+
+    testWidgets('haklar yüklenemezse anlaşılır mesaj ve Tekrar dene', (tester) async {
+      _phone(tester);
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: CreditsScreen(
+          billing: FakeBilling(),
+          loadCredits: () async {
+            calls++;
+            if (calls > 1) CreditsService.instance.state.value = _three;
+            return CreditsService.instance.state.value;
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('şu an yüklenemedi'), findsOneWidget);
+      await tester.tap(find.text('Tekrar dene'));
+      await tester.pumpAndSettle();
+      expect(find.text('masal yazabilirsin'), findsOneWidget);
+    });
+  });
+
+  group('menü rozeti', () {
+    testWidgets('haklar bilinmiyorken görünmez; bilinince "3 masal hakkı"; hak yoksa "Masal hakkı al"', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: CreditsBadge(onTap: () {})))));
+      expect(find.textContaining('masal hakkı'), findsNothing);
+      CreditsService.instance.state.value = _three;
+      await tester.pump();
+      expect(find.text('3 masal hakkı'), findsOneWidget);
+      CreditsService.instance.state.value = const CreditsState(total: 0, welcomeLeft: 0, paidCredits: 0, monthlyAvailable: false);
+      await tester.pump();
+      expect(find.text('Masal hakkı al'), findsOneWidget);
+    });
+
+    testWidgets('ana menüde rozet var; dokununca Masal Haklarım açılır', (tester) async {
+      _phone(tester);
+      CreditsService.instance.state.value = _three;
+      await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('3 masal hakkı'), findsOneWidget);
+      await tester.tap(find.text('3 masal hakkı'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.byType(CreditsScreen), findsOneWidget);
+    });
+  });
+
+  group('CreditsService (sunucu cevapları)', () {
+    test('refresh: hak durumu ve hesap etiketi okunur; aynı anda gelen çağrılar tek isteğe birleşir', () async {
+      var calls = 0;
+      CreditsService.instance.debugCall = (name, data, {limitedUse = false}) async {
+        calls++;
+        expect(name, 'getCredits');
+        expect(limitedUse, isFalse);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return {
+          'accountTag': 'abc123',
+          'credits': {'total': 3, 'welcomeLeft': 3, 'paidCredits': 0, 'monthlyAvailable': false},
+        };
+      };
+      final results = await Future.wait([CreditsService.instance.refresh(), CreditsService.instance.refresh()]);
+      expect(calls, 1);
+      expect(results.first?.total, 3);
+      expect(CreditsService.instance.accountTag, 'abc123');
+      expect(CreditsService.instance.state.value?.welcomeLeft, 3);
+    });
+
+    test('refresh hata verirse null döner ve önceki değer korunur', () async {
+      CreditsService.instance.state.value = _three;
+      CreditsService.instance.debugCall = (name, data, {limitedUse = false}) async => throw FirebaseFunctionsException(code: 'unavailable', message: 'x');
+      expect(await CreditsService.instance.refresh(), isNull);
+      expect(CreditsService.instance.state.value, _three);
+    });
+
+    test('redeem: tek kullanımlık jetonla çağrılır; sonuçlar doğru sınıflandırılır', () async {
+      Map<String, dynamic> reply = {};
+      Object? error;
+      CreditsService.instance.debugCall = (name, data, {limitedUse = false}) async {
+        expect(name, 'redeemPurchase');
+        expect(limitedUse, isTrue, reason: 'hak ekleyen çağrı tek kullanımlık App Check jetonu kullanmalı');
+        expect(data, {'productId': kStoryProductId, 'purchaseToken': 'tok'});
+        final e = error;
+        if (e != null) throw e;
+        return reply;
+      };
+      Future<RedeemResult> redeem() => CreditsService.instance.redeem(productId: kStoryProductId, purchaseToken: 'tok');
+
+      reply = {'status': 'credited', 'consumed': true, 'credits': {'total': 4, 'paidCredits': 1}};
+      var r = await redeem();
+      expect(r.status, RedeemStatus.credited);
+      expect(r.consumed, isTrue);
+      expect(CreditsService.instance.state.value?.total, 4);
+
+      reply = {'status': 'already', 'consumed': false};
+      r = await redeem();
+      expect(r.status, RedeemStatus.credited);
+      expect(r.consumed, isFalse, reason: 'sunucu tüketemediyse uygulama tüketmeli');
+
+      reply = {'status': 'pending'};
+      expect((await redeem()).status, RedeemStatus.pending);
+
+      for (final code in ['not-found', 'failed-precondition', 'permission-denied', 'invalid-argument']) {
+        error = FirebaseFunctionsException(code: code, message: 'x');
+        expect((await redeem()).status, RedeemStatus.rejected, reason: code);
+      }
+      error = FirebaseFunctionsException(code: 'permission-denied', message: 'x', details: {'reason': 'wrong-account'});
+      expect((await redeem()).message, contains('başka bir cihazda'));
+
+      for (final code in ['unavailable', 'internal', 'deadline-exceeded']) {
+        error = FirebaseFunctionsException(code: code, message: 'x');
+        expect((await redeem()).status, RedeemStatus.retryLater, reason: '$code: ödeme kaybolmamalı, sonra tekrar denenmeli');
+      }
+    });
+  });
+
+  test('Türkçe tarih: bu yıl içindeyse yılsız, değilse yıllı', () {
+    final now = DateTime(2026, 11, 22);
+    expect(formatTurkishDate(DateTime(2026, 12, 22), now: now), '22 Aralık');
+    expect(formatTurkishDate(DateTime(2027, 1, 5), now: now), '5 Ocak 2027');
+    expect(formatTurkishDate(DateTime(2026, 2, 1), now: now), '1 Şubat');
+  });
+
+  test('cihaz kimliği: Android dışında alınamaz (masal hakkı gösterilmez, uygulama çökmez)', () async {
+    await expectLater(DeviceIdentity.androidId(), throwsA(isA<DeviceIdentityUnavailable>()));
+    DeviceIdentity.debugOverride = 'a1b2c3d4e5f60718';
+    expect(await DeviceIdentity.androidId(), 'a1b2c3d4e5f60718');
+  });
+}

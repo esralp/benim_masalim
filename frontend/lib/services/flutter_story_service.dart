@@ -15,6 +15,9 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../presentation/screens/story_request.dart';
+import 'backend_client.dart';
+import 'credits_service.dart';
+import 'device_identity.dart';
 import 'name_privacy.dart';
 
 /// fal.ai'ye kredi yüklenince bunu `true` yap: masallar resimli üretilir.
@@ -43,37 +46,28 @@ enum GenerationFailure {
   /// istek tekrar denenirse aynı hatayı verir. Kullanıcı seçimlerini değiştirmeli.
   changeChoices,
 
-  /// Günlük masal hakkı doldu: bugün yeni masal üretilemez.
+  /// Günlük fren doldu (cihaz başına günlük sınır ya da genel acil fren): bugün yeni masal yok.
+  /// Masal hakkı silinmez; yarın kullanılabilir.
   quotaExhausted,
+
+  /// Masal hakkı kalmadı: ödeme penceresi gösterilir ([StoryGenerationException.credits]).
+  noCredits,
 }
 
 class StoryGenerationException implements Exception {
   final String message;
   final GenerationFailure kind;
 
-  StoryGenerationException(this.message, {this.kind = GenerationFailure.transient});
+  /// [GenerationFailure.noCredits] için sunucunun bildirdiği güncel haklar (sonraki ücretsiz masal tarihi).
+  final CreditsState? credits;
+
+  StoryGenerationException(this.message, {this.kind = GenerationFailure.transient, this.credits});
 
   /// "Tekrar Dene" düğmesi bu hata için anlamlı mı?
   bool get retryable => kind == GenerationFailure.transient;
 
   @override
   String toString() => message;
-}
-
-/// Kullanıcının bugünkü masal hakkı (backend'deki `getQuota` cevabı).
-class QuotaStatus {
-  final int limit;
-  final int remaining;
-  final bool globalExhausted;
-
-  const QuotaStatus({required this.limit, required this.remaining, required this.globalExhausted});
-
-  bool get isExhausted => remaining <= 0;
-
-  /// Hak bittiğinde kullanıcıya gösterilecek mesaj.
-  String get exhaustedMessage => globalExhausted
-      ? 'Masal ustamız bugün çok yoruldu, lütfen yarın tekrar dene.'
-      : 'Bugünlük masal hakkın doldu ($limit masal). Yarın yeni masallar seni bekliyor!';
 }
 
 /// Masal görsellerinin cihazdaki yeri.
@@ -168,42 +162,14 @@ class StoryService {
     }
   }
 
-  /// Backend sadece kimliği olan kullanıcılara cevap veriyor. Kullanıcıdan
-  /// e-posta/şifre istememek için "anonim giriş" kullanıyoruz: Firebase
-  /// cihaza görünmez, rastgele bir kullanıcı kimliği (uid) verir. Günlük
-  /// masal kotası da bu kimliğe göre tutulur.
+  /// Backend sadece kimliği olan kullanıcılara cevap veriyor (anonim oturum; bkz. BackendClient).
   Future<void> _ensureSignedIn() async {
-    final auth = FirebaseAuth.instance;
-    if (auth.currentUser != null) return;
     try {
-      await auth.signInAnonymously();
+      await BackendClient.ensureSignedIn();
     } on FirebaseAuthException {
       throw StoryGenerationException(
         'Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.',
       );
-    }
-  }
-
-  /// Bugünkü kalan masal hakkını sorar. Hak DÜŞMEZ. Herhangi bir sorun olursa
-  /// (internet yok, fonksiyon henüz yayında değil...) null döner; çağıran
-  /// taraf bunu "bilmiyoruz, devam et" diye yorumlamalı: gerçek kontrol zaten
-  /// masal üretilirken backend'de yapılıyor.
-  Future<QuotaStatus?> fetchQuota() async {
-    if (Firebase.apps.isEmpty) return null;
-    try {
-      await _ensureSignedIn();
-      final result = await _functions
-          .httpsCallable('getQuota', options: HttpsCallableOptions(timeout: const Duration(seconds: 8)))
-          .call<Map<String, dynamic>>();
-      final data = result.data;
-      return QuotaStatus(
-        limit: (data['limit'] as num).toInt(),
-        remaining: (data['remaining'] as num).toInt(),
-        globalExhausted: data['globalExhausted'] == true,
-      );
-    } catch (e) {
-      debugPrint('Kota sorgulanamadı (önemli değil): $e');
-      return null;
     }
   }
 
@@ -217,19 +183,24 @@ class StoryService {
     final prepared = buildRequestPayload(request);
     final Map<String, dynamic> data;
     try {
-      final callable = _functions.httpsCallable(
+      data = await BackendClient.callWithDevice(
         'generateStory',
-        options: HttpsCallableOptions(
-          // Backend'in kendi sınırı 270 sn (bkz. REQUEST_DEADLINE_MS); biraz
-          // üstünde bekleyip backend'in hata cevabını almaya şans tanıyoruz.
-          timeout: const Duration(seconds: 280),
-        ),
+        prepared.payload,
+        // Backend'in kendi sınırı 270 sn (bkz. REQUEST_DEADLINE_MS); biraz üstünde bekleyip
+        // backend'in hata cevabını almaya şans tanıyoruz.
+        timeout: const Duration(seconds: 280),
+        // Masal hak düşer: tek kullanımlık App Check jetonu (backend: consumeAppCheckToken).
+        limitedUseAppCheckToken: true,
       );
-
-      final result = await callable.call<Map<String, dynamic>>(prepared.payload);
-      data = result.data;
     } on FirebaseFunctionsException catch (e) {
       throw _exceptionFor(e);
+    } on FirebaseAuthException {
+      throw StoryGenerationException('Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.');
+    } on DeviceIdentityUnavailable {
+      throw StoryGenerationException(
+        'Bu cihaz doğrulanamadı, bu yüzden masal yazılamıyor. Uygulamayı güncelleyip tekrar dene.',
+        kind: GenerationFailure.changeChoices,
+      );
     } on SocketException {
       throw StoryGenerationException(
         'İnternet bağlantısı yok gibi görünüyor. Bağlanıp tekrar dene.',
@@ -238,6 +209,9 @@ class StoryService {
       debugPrint('generateStory beklenmeyen hata: $e');
       throw StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar dene.');
     }
+
+    // Cevap güncel hakları da taşır: menüdeki rozet hemen güncellenir.
+    CreditsService.instance.apply(data['credits']);
 
     final List<Map<dynamic, dynamic>> rawPages;
     try {
@@ -327,9 +301,19 @@ class StoryService {
     final backendMessage = (e.message ?? '').trim().isEmpty ? null : e.message!.trim();
     switch (e.code) {
       case 'resource-exhausted':
-        // Backend zaten kullanıcıya uygun bir mesaj gönderiyor.
+        if (BackendClient.reasonOf(e) == 'no-credits') {
+          final details = e.details;
+          final credits = details is Map && details['credits'] is Map ? CreditsState.fromMap(details['credits'] as Map) : null;
+          if (credits != null) CreditsService.instance.state.value = credits;
+          return StoryGenerationException(
+            'Masal hakkın kalmadı.',
+            kind: GenerationFailure.noCredits,
+            credits: credits,
+          );
+        }
+        // Günlük fren: backend zaten kullanıcıya uygun bir mesaj gönderiyor.
         return StoryGenerationException(
-          backendMessage ?? 'Bugünlük masal hakkın doldu. Yarın yeni masallar seni bekliyor!',
+          backendMessage ?? 'Bugün çok masal yazdık. Yarın yeni masallar seni bekliyor!',
           kind: GenerationFailure.quotaExhausted,
         );
       case 'invalid-argument':

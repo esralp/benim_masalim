@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/billing_service.dart';
 import '../../services/flutter_story_service.dart';
+import '../widgets/credits_paywall.dart';
 import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magical_clouds.dart';
@@ -18,10 +20,15 @@ class GeneratingStoryScreen extends StatefulWidget {
   @visibleForTesting
   final StoryService? service;
 
+  /// Testlerde gerçek Google Play yerine sahte mağaza (masal hakkı bittiğinde).
+  @visibleForTesting
+  final BillingGateway? billing;
+
   const GeneratingStoryScreen({
     super.key,
     required this.request,
     this.service,
+    this.billing,
   });
 
   @override
@@ -90,13 +97,13 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
   }
 
   /// Masal hazırlanırken çıkmak isteyene uyarı. Sunucu çıktıktan sonra da
-  /// masalı üretmeye devam eder ve günlük hakkından düşer, masal ise kaybolur.
+  /// masalı üretmeye devam eder ve masal hakkı kullanılmış olur, masal ise kaybolur.
   Future<void> _confirmLeave() async {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => MagicDialog(
         title: 'Masal hazırlanıyor ✨',
-        message: 'Şimdi çıkarsan bu masal kaybolacak ve günlük masal hakkından düşülecek. Yine de çıkmak istiyor musun?',
+        message: 'Şimdi çıkarsan bu masal kaybolacak ve kullanılan masal hakkı geri gelmeyecek. Yine de çıkmak istiyor musun?',
         actions: [
           MagicDialogAction('Çık', () => Navigator.of(ctx).pop(true)),
           MagicDialogAction('Beklerim', () => Navigator.of(ctx).pop(false), kind: MagicActionKind.primary),
@@ -113,10 +120,15 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
   /// yalnızca geçici sorunlarda anlamlıdır; hak bittiğinde ya da seçimler
   /// reddedildiğinde aynı isteği yeniden göndermek aynı hatayı verir.
   void _showErrorDialog(StoryGenerationException error) {
+    if (error.kind == GenerationFailure.noCredits) {
+      _offerCredits(error);
+      return;
+    }
     final String title;
     final List<MagicDialogAction> Function(BuildContext ctx) actions;
 
     switch (error.kind) {
+      case GenerationFailure.noCredits: // _offerCredits ile yukarıda ele alındı
       case GenerationFailure.quotaExhausted:
         title = 'Bugünlük bu kadar ✨';
         actions = (ctx) => [
@@ -169,6 +181,19 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
         actions: actions(ctx),
       ),
     );
+  }
+
+  /// Masal hakkı bitmişse (ör. başka bir yerde kullanıldı): hak alma penceresi. Hak alınırsa masal
+  /// kendiliğinden yazılmaya devam eder; alınmazsa ana menüye dönülür (seçimler kaybolmaz diye
+  /// sorulmaz: hak olmadan aynı seçimlerle yazılamaz).
+  Future<void> _offerCredits(StoryGenerationException error) async {
+    final bought = await CreditsPaywall.offer(context, credits: error.credits, billing: widget.billing);
+    if (!mounted) return;
+    if (bought) {
+      _generate();
+    } else {
+      _goHome();
+    }
   }
 
   // İçerik (ayıcık, kitaplar, düşünce balonu, yazılar) 390x844'lük bir ekrana

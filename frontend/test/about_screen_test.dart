@@ -128,10 +128,10 @@ void main() {
       expect(find.textContaining('silinmesini istemek için'), findsNothing);
 
       await _pumpAbout(tester, email: 'destek@example.com');
+      await _scrollTo(tester, find.textContaining('silinmesini istemek için'));
+      expect(find.textContaining('destek@example.com'), findsWidgets);
       await _scrollTo(tester, find.text('İletişim'));
       expect(find.text('destek@example.com'), findsOneWidget);
-      await tester.scrollUntilVisible(find.textContaining('silinmesini istemek için'), -250, scrollable: find.byType(Scrollable).first);
-      expect(find.textContaining('destek@example.com'), findsWidgets);
     });
 
     testWidgets('silme metni gerçeği söyler: son profil silinemez, her şeyi silmek için uygulamayı kaldırmak gerekir', (tester) async {
@@ -160,6 +160,20 @@ void main() {
           reason: 'Hakkında metni günlük sayaç süresini ($usageDays gün) söylemeli');
       expect(find.textContaining('$reportDays gün sonra otomatik silinir'), findsOneWidget,
           reason: 'Hakkında metni bildirim süresini ($reportDays gün) söylemeli');
+    });
+
+    testWidgets('masal hakları ve satın alma kayıtlarının süreleri backend (ledger.js) ile AYNI', (tester) async {
+      final ledger = File('../backend/functions/ledger.js').readAsStringSync();
+      int days(String name) => int.parse(RegExp('const $name = (\\d+);').firstMatch(ledger)!.group(1)!);
+      expect(days('ACCOUNT_RETENTION_DAYS'), 730, reason: 'metin "2 yıl" diyor');
+      expect(days('PURCHASE_RETENTION_DAYS'), 730, reason: 'metin "2 yıl" diyor');
+
+      await _pumpAbout(tester);
+      expect(find.textContaining('2 yıl kullanılmazsa otomatik silinir'), findsOneWidget);
+      expect(find.textContaining('${days('BINDING_RETENTION_DAYS')} gün sonra'), findsOneWidget);
+      expect(find.textContaining('kart bilgilerinizi Google işler'), findsOneWidget);
+      await _scrollTo(tester, find.textContaining('3 ücretsiz masal'));
+      expect(find.textContaining('3 ücretsiz masal'), findsOneWidget);
     });
 
     testWidgets('ebeveyn bilgilendirmesi de bildirim süresini backend ile aynı söyler', (tester) async {

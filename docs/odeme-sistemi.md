@@ -1,0 +1,117 @@
+# Benim Masalım – Masal hakları ve ödeme sistemi
+
+## Kurallar
+
+| Kural | Ayrıntı | Nerede |
+|---|---|---|
+| Hoş geldin hediyesi | Bir cihaza **ilk kez** yükleyen herkese **3 ücretsiz masal**. Uygulamayı silip yeniden yüklemek yenilemez. | `backend/functions/credits.js` → `WELCOME_CREDITS` |
+| Aylık ücretsiz masal | Uygulamanın ilk kullanıldığı günden **1 ay sonra** başlar, her ay **1** masal. Birikmez. | `credits.js` |
+| Ücretli masal | Google Play'de `masal_1` ürünü = 1 masal hakkı. **Fiyat Play Console'dan** ayarlanır (şimdilik 30 TL); uygulama fiyatı Play'den okur, kodda fiyat yoktur. | `credits.js` → `PRODUCTS` |
+| Harcama sırası | Önce bu ayın ücretsiz masalı, sonra hediye, en son satın alınan. Masal yazılamazsa hak geri verilir. | `credits.js` |
+| Günlük fren | Bir cihaz günde en fazla 20 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 300 sınırı. | `config.js`, `index.js` |
+
+## Nasıl çalışır, neden güvenli
+
+- **Cihaz tanıma:** Uygulama Android'in uygulamaya özel kimliğini (ANDROID_ID) gönderir. Bu kimlik uygulama
+  silinip yeniden yüklense de değişmez. Sunucu onu gizli bir anahtarla (`ACCOUNT_ID_SALT`) geri döndürülemez bir
+  **hesap numarasına** çevirir; ham kimlik hiçbir yere yazılmaz. Haklar Firestore'da bu hesapta tutulur.
+- **Hakları yalnızca sunucu değiştirir.** Uygulama hak sayısını sadece gösterir; Firestore'a uygulamadan erişim
+  kapalıdır (`firestore.rules`). Her değişiklik transaction ile yapılır: aynı hak iki kez harcanamaz.
+- **Sahte istek:** Masal yazdırma ve satın alma çağrıları App Check ister ve jeton **tek kullanımlıktır**
+  (`consumeAppCheckToken`). Uygulamayı kopyalayan ya da değiştiren biri, sahte cihaz kimlikleri göndererek
+  tekrar tekrar hediye masal alamaz. Ayrıca bir oturum tek bir cihaz hesabına bağlanır.
+- **Ödeme doğrulama:** Uygulamanın "ödedim" demesine güvenilmez. Satın alma jetonu sunucuya gelir, sunucu
+  **Google'a sorar** (Google Play Developer API). Ödeme tamamlanmışsa hak eklenir, sonra ürün Google'da
+  tüketilir. Satın alma, Google'a verilen hesap numarasıyla bu cihaza bağlıdır; aynı jeton ikinci kez hak
+  eklemez.
+- **Yarım kalan ödemeler:** İnternet koparsa ya da ödeme "beklemede" kalırsa, uygulama her açılışta tamamlanmamış
+  satın almaları tekrar sunucuya gönderir. "Masal Haklarım → Yarım kalan satın almayı tamamla" düğmesi de aynısını
+  yapar.
+- **İadeler:** 6 saatte bir Google'ın iade listesi kontrol edilir. İade edilen ödemeden gelen hak henüz
+  kullanılmadıysa geri alınır (`syncVoidedPurchases`).
+- **Çocuk güvenliği:** Her satın almadan önce yetişkin sorusu (çarpma) sorulur. Ödeme ekranı Google Play'indir.
+
+### Bilinen sınırlar (bilerek kabul edilen)
+- Cihaz **fabrika ayarlarına** döndürülürse ya da telefonda **yeni bir Android kullanıcısı** açılırsa kimlik
+  değişir ve yeniden 3 hediye masal alınabilir. Bunu yapmak zahmetli olduğu için kötüye kullanım beklenmiyor.
+  İleride gerekirse Google'ın "Play Integrity – device recall" özelliği eklenebilir (fabrika ayarına dönmede de
+  hatırlar).
+- Haklar **telefona** bağlıdır. Yeni telefona geçen ya da telefonu sıfırlayan kullanıcının kullanılmamış
+  satın alınmış hakları otomatik taşınmaz. Kullanıcı yazarsa Firestore'daki `purchases` kaydından (sipariş
+  numarası) bulunup elle taşınabilir. Uygulama ve politika bunu kullanıcıya söylüyor.
+- Kullanılmış bir masalın parası iade edilirse masal geri alınamaz. Tekrarlayan iade kötüye kullanımını
+  Google Play kendisi sınırlar.
+
+## Kurulum (bir kez, sırasıyla)
+
+### 1. Gizli anahtar: `ACCOUNT_ID_SALT`
+Uzun, rastgele bir değer olmalı ve **ASLA değiştirilmemeli** (değişirse bütün haklar ve satın alınmış masallar
+sıfırlanır). `backend` klasöründe, cmd'de:
+
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))" > salt.txt
+firebase functions:secrets:set ACCOUNT_ID_SALT --data-file salt.txt
+del salt.txt
+```
+
+### 2. Google Play Android Developer API'yi aç
+https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com?project=masal-app-35811 → **Etkinleştir**.
+
+### 3. Deploy
+```
+set FUNCTIONS_DISCOVERY_TIMEOUT=60
+firebase deploy --only functions,firestore
+```
+- Yeni fonksiyonlar: `getCredits`, `redeemPurchase`, `syncVoidedPurchases` (zamanlanmış; Cloud Scheduler
+  API'si deploy sırasında kendiliğinden açılır).
+- Eski `getQuota` silinecek; "Would you like to proceed with deletion?" sorusuna **y**.
+- `firestore` kısmı yeni koleksiyonların otomatik silme (TTL) kurallarını yükler.
+
+### 4. Servis hesabına Play Console izni
+Sunucunun satın almaları Google'a sorabilmesi için:
+1. Firebase Console → Proje ayarları → **Proje numarası**nı kopyala.
+2. Play Console → **Kullanıcılar ve izinler** → **Yeni kullanıcı davet et** →
+   e-posta: `PROJE_NUMARASI-compute@developer.gserviceaccount.com`
+3. **Uygulama izinleri** → Benim Masalım → şunları işaretle:
+   - **Finansal verileri, siparişleri ve iptal anketi yanıtlarını görüntüleme**
+   - **Siparişleri ve abonelikleri yönetme**
+4. Davet et. (İznin etkinleşmesi birkaç saat, bazen 24 saate kadar sürebilir. Bu sürede satın alma
+   "doğrulanamadı" görünür; ödeme kaybolmaz, izin gelince uygulama tamamlar.)
+
+### 5. Play Console'da ürünü oluştur
+Önce Dahili test kanalına bir AAB yüklenmiş olmalı (ödeme izni uygulamanın içinde gelir).
+Play Console → **Para kazanma** → **Ürünler** → **Uygulama içi ürünler** → **Ürün oluştur**:
+- Ürün kimliği: `masal_1` (birebir böyle; sonradan değiştirilemez)
+- Ad: `1 Masal Hakkı` · Açıklama: `Benim Masalım'da 1 yeni masal yazdırma hakkı.`
+- Fiyat: **₺30,00** → Kaydet → **Etkinleştir**
+Fiyatı daha sonra buradan değiştirebilirsin; uygulama güncellemesi gerekmez.
+
+### 6. Test kullanıcıları
+Play Console → **Ayarlar** → **Lisans testi** → kendi Gmail adresini (ve test edecekleri) ekle. Bu hesaplarla
+yapılan satın almalardan ücret alınmaz.
+
+### 7. App Check jeton doğrulayıcı rolü (yayından önce, App Check açılınca)
+`.env` silinip App Check zorunlu olunca, tek kullanımlık jeton için fonksiyonun servis hesabına rol gerekir:
+Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gserviceaccount.com` → **Rol ekle** →
+**Firebase App Check Token Verifier**. Bu rol yoksa App Check açıkken masal yazma ve satın alma çalışmaz.
+
+## Test senaryoları (Dahili test sürümüyle)
+1. İlk açılış: menüde **"3 masal hakkı"** rozeti.
+2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi**, fiyat Play'den (₺30,00).
+3. "1 masal" → yetişkin sorusu → Google Play ekranı (test kartı) → "Masal hakkın eklendi" → sihirbaz devam eder.
+4. Satın alınan hakla masal yaz → rozet 0.
+5. Uygulamayı **sil, yeniden yükle** → rozet yine 0 (hediye yenilenmez). Satın alıp kullanmadığın hak varsa korunur.
+6. Satın alma ekranında vazgeç → hiçbir şey olmaz. Uçak modunda satın al → internet gelince ya da yeniden
+   açınca hak eklenir.
+7. Play Console → Sipariş yönetimi → test siparişini iade et → 6 saat içinde (kullanılmadıysa) hak geri alınır.
+
+## Veri modeli (Firestore)
+| Koleksiyon | İçerik | Silinme |
+|---|---|---|
+| `accounts/{hesap}` | hoş geldin hakkı, satın alınan haklar, aylık dönem, hesap açılış tarihi | Satın alınmış hakkı yoksa 2 yıl kullanılmayınca |
+| `accounts/{hesap}/ledger/{id}` | hak hareketleri (hediye, harcama, iade, satın alma, geri alma) | 2 yıl |
+| `purchases/{jeton-hash}` | sipariş numarası, ürün, hak sayısı, tüketildi mi, iade edildi mi | 2 yıl |
+| `uidBindings/{uid}` | anonim oturum → hesap bağı | 400 gün |
+| `usage/{gün}`, `usage/{gün}/devices/{hesap}` | günlük frenler | 8 gün |
+
+Bu süreler gizlilik politikasında ve Hakkında ekranında yazıyor; değişirse testler hatırlatır.

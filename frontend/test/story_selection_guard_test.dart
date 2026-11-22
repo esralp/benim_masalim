@@ -1,10 +1,12 @@
 import 'package:benim_masalim/presentation/screens/story_request.dart';
 import 'package:benim_masalim/presentation/screens/story_selection_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_steps.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
+import 'package:benim_masalim/services/credits_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import 'test_helpers.dart';
 
 const _baseRequest = StoryRequest(childId: 'test', name: 'Ela', age: 6, gender: 'kız');
 
@@ -58,7 +60,7 @@ void main() {
       final observer = _PushObserver();
       await tester.pumpWidget(MaterialApp(
         navigatorObservers: [observer],
-        home: StorySelectionScreen(request: _baseRequest, stepIndex: step, quotaLookup: () async => null),
+        home: StorySelectionScreen(request: _baseRequest, stepIndex: step, creditsLookup: () async => null),
       ));
       await precacheShelf(tester);
       observer.pushed.clear(); // ana sayfanın kendi açılışını say(ma)
@@ -92,58 +94,92 @@ void main() {
     expect(midTransitionX.map((x) => x.round()).toSet(), hasLength(1), reason: 'geçiş eğrisi/hızı adımlara göre değişmemeli: $midTransitionX');
   });
 
-  testWidgets('günlük hak bitmişse en başta uyarır ve ana ekrana döner', (tester) async {
-    phoneSize(tester);
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: ElevatedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => StorySelectionScreen(
-                  request: _baseRequest,
-                  quotaLookup: () async => const QuotaStatus(limit: 5, remaining: 0, globalExhausted: false),
-                ),
-              )),
-              child: const Text('BAŞLAT'),
+  Widget launcher(Widget screen) => MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
+                child: const Text('BAŞLAT'),
+              ),
             ),
           ),
         ),
+      );
+
+  const noCredits = CreditsState(total: 0, welcomeLeft: 0, paidCredits: 0, monthlyAvailable: false);
+
+  testWidgets('masal hakkı yoksa EN BAŞTA hak alma penceresi; "Şimdi değil" ana ekrana döner, satın alma denenmez', (tester) async {
+    phoneSize(tester);
+    final billing = FakeBilling();
+    await tester.pumpWidget(launcher(StorySelectionScreen(
+      request: _baseRequest,
+      creditsLookup: () async => CreditsState(
+        total: 0,
+        welcomeLeft: 0,
+        paidCredits: 0,
+        monthlyAvailable: false,
+        nextMonthlyAt: DateTime(DateTime.now().year, 12, 22),
       ),
-    ));
+      billing: billing,
+    )));
     await tester.tap(find.text('BAŞLAT'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bugünlük bu kadar ✨'), findsOneWidget);
-    expect(find.textContaining('5 masal'), findsOneWidget);
+    expect(find.text('Yeni bir masal için'), findsOneWidget);
+    expect(find.textContaining('22 Aralık'), findsOneWidget, reason: 'sonraki ücretsiz masalın tarihi');
+    expect(find.text('1 masal · ₺30,00'), findsOneWidget, reason: 'fiyat mağazadan gelir');
 
-    await tester.tap(find.text('Tamam'));
+    await tester.tap(find.text('Şimdi değil'));
     await tester.pumpAndSettle();
 
     expect(find.byType(StorySelectionScreen), findsNothing);
     expect(find.text('BAŞLAT'), findsOneWidget);
+    expect(billing.bought, isEmpty);
   });
 
-  testWidgets('hakkı olan kullanıcıya uyarı gösterilmez', (tester) async {
+  testWidgets('hak yokken satın alırsa (yetişkin kapısından sonra) sihirbaz devam eder', (tester) async {
+    phoneSize(tester);
+    final billing = FakeBilling();
+    await tester.pumpWidget(launcher(StorySelectionScreen(
+      request: _baseRequest,
+      creditsLookup: () async => noCredits,
+      billing: billing,
+    )));
+    await tester.tap(find.text('BAŞLAT'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1 masal · ₺30,00'));
+    await tester.pumpAndSettle();
+    expect(billing.bought, isEmpty, reason: 'yetişkin kapısı geçilmeden satın alma başlamamalı');
+    await solveParentalGate(tester);
+    await tester.pumpAndSettle();
+
+    expect(billing.bought, [kStoryProductId]);
+    expect(find.text('Temanı Seç!'), findsOneWidget, reason: 'sihirbazda kalınmalı');
+    expect(find.text('Masal hakkın eklendi ✨'), findsOneWidget);
+  });
+
+  testWidgets('hakkı olan kullanıcıya pencere gösterilmez', (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(MaterialApp(
       home: StorySelectionScreen(
         request: _baseRequest,
-        quotaLookup: () async => const QuotaStatus(limit: 5, remaining: 3, globalExhausted: false),
+        creditsLookup: () async => const CreditsState(total: 2, welcomeLeft: 2, paidCredits: 0, monthlyAvailable: false),
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Bugünlük bu kadar ✨'), findsNothing);
+    expect(find.text('Yeni bir masal için'), findsNothing);
     expect(find.text('Temanı Seç!'), findsOneWidget);
   });
 
   testWidgets('hak durumu alınamazsa (null) sessizce devam edilir', (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(MaterialApp(
-      home: StorySelectionScreen(request: _baseRequest, quotaLookup: () async => null),
+      home: StorySelectionScreen(request: _baseRequest, creditsLookup: () async => null),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Bugünlük bu kadar ✨'), findsNothing);
+    expect(find.text('Yeni bir masal için'), findsNothing);
     expect(find.text('Temanı Seç!'), findsOneWidget);
   });
 

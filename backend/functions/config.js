@@ -13,8 +13,8 @@
  * Yalnızca tam olarak "off" kapatır; "false", "0", boş ya da yanlış yazılmış her değer
  * korumayı AÇIK bırakır (hata durumunda güvenli taraf).
  *
- * Kapalıyken de kimlik doğrulama (anonim oturum), kullanıcı başına ve günlük genel masal
- * limitleri ile Anthropic harcama limiti geçerlidir.
+ * Kapalıyken de kimlik doğrulama (anonim oturum), masal hakları, günlük frenler ve Anthropic
+ * harcama limiti geçerlidir. Satın alma doğrulaması (Google Play) her zaman sunucuda yapılır.
  */
 function appCheckEnforced(env = process.env) {
   return env.APP_CHECK_ENFORCEMENT !== "off";
@@ -32,18 +32,19 @@ function positiveIntFromEnv(name, fallback, env = process.env) {
 }
 
 /**
- * Bir kullanıcının (cihazın) günlük masal hakkı. Varsayılan 5.
+ * Bir cihazın günde en fazla kaç masal üretebileceği (hakkı olsa bile). Varsayılan 20.
  *
- * Geliştirme sırasında (uygulamayı yalnızca sen kullanırken) `functions/.env` dosyasında
- * yükseltilebilir:
+ * Bu bir KÖTÜYE KULLANIM FRENİDİR, masal hakkı değildir: haklar (3 hoş geldin hediyesi, aylık 1
+ * ücretsiz masal, satın alınanlar) credits.js'te. Satın alan bir ebeveyni engellememek için yüksek
+ * tutuldu. Geliştirme sırasında `functions/.env` dosyasında değiştirilebilir:
  *
  *     DAILY_STORY_LIMIT_PER_USER=1000
  *
- * Tüm uygulama için günlük genel sınır (GLOBAL_DAILY_STORY_LIMIT, 300) bundan bağımsızdır ve
- * her zaman geçerlidir: harcamanın acil freni odur.
+ * Ücretsiz masallar için günlük genel sınır (GLOBAL_DAILY_FREE_STORY_LIMIT, 300) bundan bağımsızdır
+ * ve her zaman geçerlidir: harcamanın acil freni odur.
  */
 function dailyStoryLimitPerUser(env = process.env) {
-  return positiveIntFromEnv("DAILY_STORY_LIMIT_PER_USER", 5, env);
+  return positiveIntFromEnv("DAILY_STORY_LIMIT_PER_USER", 20, env);
 }
 
 module.exports = { appCheckEnforced, positiveIntFromEnv, dailyStoryLimitPerUser };

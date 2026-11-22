@@ -1,0 +1,252 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createLedger } = require("../ledger");
+const { purchaseDocId } = require("../identity");
+const { dayKey } = require("../time");
+
+/**
+ * Bellekte çalışan sahte Firestore: yalnızca ledger.js'in kullandığı kadar (doc, runTransaction,
+ * tx.get, tx.set merge). Gerçek Firestore gibi, transaction'da bir YAZMADAN SONRA OKUMA yapılırsa
+ * hata verir; yazmalar transaction başarıyla bitince topluca uygulanır.
+ */
+function fakeDb() {
+  const store = new Map();
+  return {
+    store,
+    doc: (path) => ({ path }),
+    async runTransaction(fn) {
+      const writes = [];
+      const tx = {
+        get: async (ref) => {
+          if (writes.length) throw new Error("Firestore: transaction'da yazmadan sonra okuma yapılamaz");
+          const has = store.has(ref.path);
+          return { exists: has, data: () => (has ? structuredClone(store.get(ref.path)) : undefined) };
+        },
+        set: (ref, data, opts) => writes.push({ path: ref.path, data: structuredClone(data), merge: opts?.merge === true }),
+      };
+      const result = await fn(tx);
+      for (const w of writes) {
+        store.set(w.path, w.merge && store.has(w.path) ? { ...store.get(w.path), ...w.data } : w.data);
+      }
+      return result;
+    },
+  };
+}
+
+const T = (iso) => Date.parse(iso);
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+
+function setup({ start = "2026-11-22T10:00:00Z", dailyLimit = 20, globalFree = 300, globalPaid = 3000 } = {}) {
+  const db = fakeDb();
+  let nowMs = T(start);
+  const ledger = createLedger({
+    db,
+    now: () => nowMs,
+    ts: (ms) => ({ ms }),
+    dayKey,
+    dailyLimitPerDevice: dailyLimit,
+    globalFreeLimit: globalFree,
+    globalPaidLimit: globalPaid,
+  });
+  return {
+    db,
+    ledger,
+    setNow: (iso) => (nowMs = T(iso)),
+    account: (id = A) => db.store.get(`accounts/${id}`),
+    ledgerTypes: (id = A) =>
+      [...db.store.entries()].filter(([k]) => k.startsWith(`accounts/${id}/ledger/`)).map(([, v]) => v.type).sort(),
+  };
+}
+
+const reasonOf = (e) => e.details?.reason;
+const okEval = (extra = {}) => ({ status: "ok", quantity: 1, consumed: false, test: false, orderId: "GPA.1", purchaseTimeMs: 1, ...extra });
+
+test("ilk açılış: hesap 3 hoş geldin hakkıyla açılır; tekrar sormak hakkı değiştirmez", async () => {
+  const s = setup();
+  const first = await s.ledger.getOrCreateAccount(A, "uid1");
+  assert.equal(first.total, 3);
+  assert.equal(first.welcomeLeft, 3);
+  assert.equal(first.monthlyAvailable, false);
+  assert.equal((await s.ledger.getOrCreateAccount(A, "uid1")).total, 3);
+  assert.deepEqual(s.ledgerTypes(), ["welcome"]);
+  assert.equal(s.db.store.get("uidBindings/uid1").accountId, A);
+});
+
+test("UYGULAMAYI SİLİP YENİDEN YÜKLEMEK hoş geldin hakkını yenilemez (yeni oturum, aynı cihaz)", async () => {
+  const s = setup();
+  await s.ledger.getOrCreateAccount(A, "uid-ilk");
+  for (let i = 0; i < 3; i++) await s.ledger.reserveStoryCredit(A, "uid-ilk");
+
+  // Yeniden yükleme: anonim oturum (uid) yeni, cihaz hesabı aynı.
+  const again = await s.ledger.getOrCreateAccount(A, "uid-yeni");
+  assert.equal(again.total, 0);
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "uid-yeni"), (e) => e.code === "resource-exhausted" && reasonOf(e) === "no-credits");
+  assert.deepEqual(s.ledgerTypes().filter((t) => t === "welcome"), ["welcome"], "hediye yalnızca bir kez verilir");
+});
+
+test("hak bitince 'no-credits' hatası güncel hak bilgisini de taşır (uygulama ödeme ekranını gösterir)", async () => {
+  const s = setup();
+  for (let i = 0; i < 3; i++) await s.ledger.reserveStoryCredit(A, "u");
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u"), (e) => {
+    assert.equal(reasonOf(e), "no-credits");
+    assert.equal(e.details.credits.total, 0);
+    assert.equal(e.details.credits.nextMonthlyAt, "2026-12-22T10:00:00.000Z");
+    return true;
+  });
+});
+
+test("tek oturum farklı cihaz kimlikleri deneyerek yeni hesap açamaz (device-mismatch)", async () => {
+  const s = setup();
+  await s.ledger.getOrCreateAccount(A, "uid1");
+  await assert.rejects(s.ledger.getOrCreateAccount(B, "uid1"), (e) => e.code === "permission-denied" && reasonOf(e) === "device-mismatch");
+  await assert.rejects(s.ledger.reserveStoryCredit(B, "uid1"), (e) => reasonOf(e) === "device-mismatch");
+  assert.equal(s.account(B), undefined, "B hesabı açılmamalı");
+});
+
+test("aylık ücretsiz masal: ilk ay yok, 1 ay dolunca 1 tane; kullanınca sonraki aya kadar yok; birikmez", async () => {
+  const s = setup({ start: "2026-01-15T09:00:00Z" });
+  for (let i = 0; i < 3; i++) await s.ledger.reserveStoryCredit(A, "u"); // hoş geldin bitti
+
+  s.setNow("2026-02-15T08:59:00Z");
+  assert.equal((await s.ledger.getOrCreateAccount(A, "u")).total, 0);
+
+  s.setNow("2026-02-15T09:00:00Z");
+  const feb = await s.ledger.getOrCreateAccount(A, "u");
+  assert.equal(feb.monthlyAvailable, true);
+  assert.equal(feb.total, 1);
+  const r = await s.ledger.reserveStoryCredit(A, "u");
+  assert.equal(r.claim.kind, "monthly");
+  assert.equal(r.credits.total, 0);
+  assert.equal(r.credits.nextMonthlyAt, "2026-03-15T09:00:00.000Z");
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u"), (e) => reasonOf(e) === "no-credits");
+
+  s.setNow("2026-06-20T00:00:00Z"); // Mart, Nisan, Mayıs kullanılmadı: yine yalnızca 1
+  assert.equal((await s.ledger.getOrCreateAccount(A, "u")).total, 1);
+});
+
+test("hak ayırma ve iade: başarısız masalda AYNI hak ve günlük sayaçlar geri verilir", async () => {
+  const s = setup();
+  const r = await s.ledger.reserveStoryCredit(A, "u");
+  assert.equal(r.claim.kind, "welcome");
+  assert.equal(r.credits.total, 2);
+  const day = dayKey(new Date(T("2026-11-22T10:00:00Z")));
+  assert.equal(s.db.store.get(`usage/${day}/devices/${A}`).count, 1);
+  assert.equal(s.db.store.get(`usage/${day}`).freeCount, 1);
+
+  const back = await s.ledger.refundStoryCredit(A, r.claim);
+  assert.equal(back.total, 3);
+  assert.equal(s.account().welcomeLeft, 3);
+  assert.equal(s.account().generatedCount, 0);
+  assert.equal(s.db.store.get(`usage/${day}/devices/${A}`).count, 0);
+  assert.equal(s.db.store.get(`usage/${day}`).freeCount, 0);
+  assert.deepEqual(s.ledgerTypes(), ["consume", "refund", "welcome"]);
+});
+
+test("günlük cihaz freni: hak olsa bile sınır dolunca durur (daily-limit); ertesi gün açılır", async () => {
+  const s = setup({ dailyLimit: 2 });
+  await s.ledger.reserveStoryCredit(A, "u");
+  await s.ledger.reserveStoryCredit(A, "u");
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u"), (e) => reasonOf(e) === "daily-limit");
+  assert.equal(s.account().welcomeLeft, 1, "reddedilen istek hak harcamamalı");
+  s.setNow("2026-11-23T10:00:00Z");
+  assert.equal((await s.ledger.reserveStoryCredit(A, "u")).claim.kind, "welcome");
+});
+
+test("genel ücretsiz fren dolunca: ücretsiz hak SİLİNMEZ; satın alınmış hak varsa onunla devam edilir", async () => {
+  const s = setup({ globalFree: 1 });
+  await s.ledger.getOrCreateAccount(A, "ua"); // uygulama açılışta hesabı açar
+  await s.ledger.reserveStoryCredit(B, "ub"); // genel ücretsiz kotayı B doldurdu
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "ua"), (e) => reasonOf(e) === "global-limit");
+  assert.equal(s.account(A).welcomeLeft, 3);
+
+  await s.ledger.recordPurchase({ accountId: A, uid: "ua", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true });
+  const r = await s.ledger.reserveStoryCredit(A, "ua");
+  assert.equal(r.claim.kind, "paid");
+  assert.equal(s.account(A).welcomeLeft, 3);
+});
+
+test("satın alma: hak bir kez eklenir; aynı jeton tekrar gelirse eklenmez (ağ kopup tekrar denense de)", async () => {
+  const s = setup();
+  const first = await s.ledger.recordPurchase({ accountId: A, uid: "u", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true });
+  assert.equal(first.alreadyRedeemed, false);
+  assert.equal(first.credits.paidCredits, 1);
+  assert.equal(first.credits.total, 4);
+
+  const again = await s.ledger.recordPurchase({ accountId: A, uid: "u", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true });
+  assert.equal(again.alreadyRedeemed, true);
+  assert.equal(again.credits.paidCredits, 1);
+  assert.equal(s.account().paidCredits, 1);
+  assert.deepEqual(s.ledgerTypes(), ["purchase", "welcome"]);
+});
+
+test("satın alma: başka cihazın jetonu kullanılamaz; Google'da tüketilmiş ama bizde kaydı olmayan jeton reddedilir", async () => {
+  const s = setup();
+  await s.ledger.recordPurchase({ accountId: A, uid: "ua", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true });
+  await assert.rejects(
+    s.ledger.recordPurchase({ accountId: B, uid: "ub", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true }),
+    (e) => reasonOf(e) === "wrong-account"
+  );
+  await assert.rejects(
+    s.ledger.recordPurchase({ accountId: A, uid: "ua", productId: "masal_1", tokenHash: "h2", evaluation: okEval({ consumed: true }), allowCreate: false }),
+    (e) => reasonOf(e) === "already-consumed"
+  );
+  await assert.rejects(
+    s.ledger.recordPurchase({ accountId: A, uid: "ua", productId: "bedava_100", tokenHash: "h3", evaluation: okEval(), allowCreate: true }),
+    (e) => e.code === "invalid-argument"
+  );
+  assert.equal(s.account(A).paidCredits, 1);
+  assert.equal(s.account(B), undefined);
+});
+
+test("satın alma: birden çok adet (quantity) kadar hak; satın alınmış hak varken hesap silinmez (expireAt null)", async () => {
+  const s = setup();
+  await s.ledger.recordPurchase({ accountId: A, uid: "u", productId: "masal_1", tokenHash: "h1", evaluation: okEval({ quantity: 2 }), allowCreate: true });
+  assert.equal(s.account().paidCredits, 2);
+  assert.equal(s.account().expireAt, null);
+  const p = s.db.store.get("purchases/h1");
+  assert.equal(p.accountId, A);
+  assert.equal(p.credits, 2);
+  assert.equal(p.consumed, false);
+
+  await s.ledger.markConsumed("h1");
+  assert.equal(s.db.store.get("purchases/h1").consumed, true);
+
+  await s.ledger.reserveStoryCredit(A, "u"); // hoş geldin
+  await s.ledger.reserveStoryCredit(A, "u");
+  await s.ledger.reserveStoryCredit(A, "u");
+  await s.ledger.reserveStoryCredit(A, "u"); // paid
+  await s.ledger.reserveStoryCredit(A, "u"); // paid
+  assert.equal(s.account().paidCredits, 0);
+  assert.ok(s.account().expireAt && s.account().expireAt.ms > T("2028-11-01T00:00:00Z"), "2 yıl sonra silinecek");
+});
+
+test("iade (voided): kullanılmamış satın alınmış hak geri alınır, bir kez; kullanılmışsa hak sıfırın altına düşmez", async () => {
+  const s = setup();
+  const tokA = "token-A-1234567890";
+  const tokB = "token-B-1234567890";
+  await s.ledger.recordPurchase({ accountId: A, uid: "ua", productId: "masal_1", tokenHash: purchaseDocId(tokA), evaluation: okEval(), allowCreate: true });
+  await s.ledger.recordPurchase({ accountId: B, uid: "ub", productId: "masal_1", tokenHash: purchaseDocId(tokB), evaluation: okEval(), allowCreate: true });
+  // B hoş geldin + satın alınan hakkını kullandı.
+  for (let i = 0; i < 4; i++) await s.ledger.reserveStoryCredit(B, "ub");
+  assert.equal(s.account(B).paidCredits, 0);
+
+  const list = [{ purchaseToken: tokA, voidedTimeMillis: "5" }, { purchaseToken: tokB }, { purchaseToken: "bilinmeyen-jeton-123" }, null];
+  assert.equal(await s.ledger.applyVoidedPurchases(list, purchaseDocId), 2);
+  assert.equal(s.account(A).paidCredits, 0);
+  assert.equal(s.account(A).welcomeLeft, 3, "ücretsiz haklara dokunulmaz");
+  assert.equal(s.account(B).paidCredits, 0);
+  assert.equal(s.account(A).refundedCount, 1);
+  assert.equal(s.db.store.get(`purchases/${purchaseDocId(tokA)}`).voided, true);
+
+  // Aynı liste tekrar gelirse hiçbir şey değişmez.
+  assert.equal(await s.ledger.applyVoidedPurchases(list, purchaseDocId), 0);
+  assert.equal(s.account(A).refundedCount, 1);
+});
+
+test("satın alma, hiç açılmamış bir cihaz hesabında da çalışır (hesap hoş geldin hakkıyla açılır)", async () => {
+  const s = setup();
+  const r = await s.ledger.recordPurchase({ accountId: A, uid: "u", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true });
+  assert.equal(r.credits.total, 4);
+  assert.equal(s.account().welcomeLeft, 3);
+});
