@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Kaynak metin. Claude'da yayınlanan Kullanım Koşulları sayfası (kTermsUrl) ile AYNI tutulmalı.
+     Yedek olarak Firebase Hosting ile de yayınlanabilir: firebase deploy --only hosting
+     Kurallar backend ile aynı olmalı; functions/test/terms.test.js denetler. -->
+<title>Benim Masalım Kullanım Koşulları</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<style>
+  /* Düzen: tek sütunlu, okunaklı bir metin; uygulamanın parşömen + koyu ahşap paleti (gizlilik politikasıyla aynı). */
+  :root {
+    --bg: #fbf1df;
+    --paper: #fffaf1;
+    --ink: #4a2b0f;
+    --text: #5b4335;
+    --muted: #8a6f5c;
+    --gold: #c99a3d;
+    --line: #ead6bb;
+    --accent-soft: #f6e6c6;
+    --display: "Fredoka", "Nunito Sans", system-ui, sans-serif;
+    --body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c140e; --paper: #261b13; --ink: #f6e3c4; --text: #e2cfb6; --muted: #b59b80;
+      --gold: #e2b65a; --line: #3d2e21; --accent-soft: #33261a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1c140e; --paper: #261b13; --ink: #f6e3c4; --text: #e2cfb6; --muted: #b59b80;
+    --gold: #e2b65a; --line: #3d2e21; --accent-soft: #33261a; color-scheme: dark;
+  }
+
+  body { background: var(--bg); color: var(--text); font: 16px/1.65 var(--body); }
+  .wrap {
+    max-width: 46rem; margin: 0 auto;
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  header { display: flex; flex-direction: column; gap: 6px; }
+  .app { font: 600 0.85rem/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+  h1 { font: 700 clamp(1.9rem, 5vw, 2.5rem)/1.15 var(--display); color: var(--ink); margin: 0; text-wrap: balance; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.95rem; }
+  .meta strong { color: var(--text); font-weight: 700; }
+
+  .summary { background: var(--accent-soft); border-radius: 16px; padding: 18px 20px; }
+  .summary h2 { margin-top: 0; }
+  section { display: flex; flex-direction: column; gap: 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h2 { font: 600 1.2rem/1.3 var(--display); color: var(--ink); margin: 0; text-wrap: balance; }
+  h2 .no { color: var(--gold); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  p { margin: 0; max-width: 68ch; }
+  ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 68ch; }
+  strong { color: var(--ink); }
+  a { color: var(--ink); text-decoration-color: var(--gold); text-underline-offset: 3px; overflow-wrap: anywhere; }
+  a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+
+  .contact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .email { font-weight: 700; color: var(--ink); user-select: all; overflow-wrap: anywhere; }
+  button {
+    font: 600 0.9rem/1 var(--display); color: var(--ink); background: var(--paper);
+    border: 2px solid var(--gold); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  }
+  button:hover { background: var(--accent-soft); }
+  button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .copied { color: var(--muted); font-size: 0.9rem; min-height: 1.2em; }
+  footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="app">Benim Masalım</span>
+    <h1>Kullanım Koşulları</h1>
+    <ul class="meta">
+      <li><strong>Yürürlük tarihi:</strong> 23 Kasım 2026</li>
+      <li><strong>Hizmet sağlayıcı:</strong> Albatix Software</li>
+      <li><strong>İletişim:</strong> developer@albatixsoft.com</li>
+    </ul>
+  </header>
+
+  <div class="summary">
+    <h2>Kısaca</h2>
+    <ul>
+      <li>Benim Masalım, çocuğunuz için <strong>yapay zekâ ile</strong> kişiselleştirilmiş masallar yazar. Masallar otomatik üretildiği için hatalı ya da beklenmedik olabilir; çocuğunuzla birlikte okumanızı öneririz.</li>
+      <li>Her cihaza <strong>3 ücretsiz masal</strong> hediye edilir; uygulamayı ilk kullandığınız günden 1 ay sonra başlayarak <strong>her ay 1 ücretsiz masal</strong> daha kazanılır. Daha fazlası için Google Play üzerinden masal hakkı satın alınır.</li>
+      <li>Masal yazılamazsa kullanılan hak otomatik olarak geri verilir.</li>
+      <li>Satın alınan masal hakkı hesabınıza anında eklenen dijital bir hizmettir; bu nedenle cayma hakkı yoktur. İade talepleri Google Play üzerinden yapılır.</li>
+    </ul>
+  </div>
+
+  <section>
+    <h2><span class="no">1.</span>Taraflar ve kapsam</h2>
+    <p>Bu koşullar, Google Play'de Türkiye'de sunulan <strong>Benim Masalım</strong> uygulamasının ("Uygulama") kullanımını düzenler.
+      Uygulamayı sunan: <strong>Albatix Software</strong> (Batuhan Özyildirim şahıs işletmesi), Orhan Gazi Mahallesi 1683. Sokak No:14A D:22,
+      Esenyurt/İstanbul, e-posta: developer@albatixsoft.com ("biz").</p>
+    <p>Uygulama çocuklar için tasarlanmıştır ancak <strong>kullanıcı ve sözleşmenin tarafı, uygulamayı indiren ebeveyn ya da yasal temsilcidir</strong>.
+      Ebeveyn, çocuğun uygulamayı kendi gözetiminde kullanmasından ve uygulama içindeki satın almalardan sorumludur. Uygulamayı indirerek ve
+      kullanarak bu koşulları kabul etmiş olursunuz.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">2.</span>Hizmet</h2>
+    <p>Uygulama, seçtiğiniz masal öğelerine (tema, mekân, görev, ders, ton, hava, yoldaş) göre çocuğunuzun kahraman olduğu, sayfa sayfa okunan
+      masallar yazar. Masalları kaydedebilir, kütüphaneden yeniden okuyabilirsiniz. Masal yazmak için internet bağlantısı gerekir; kaydedilen
+      masallar internetsiz de okunabilir.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">3.</span>Yapay zekâ ile üretilen içerik</h2>
+    <ul>
+      <li>Masallar bir yapay zekâ hizmeti tarafından otomatik olarak yazılır. Çocuğa uygun olmaları için filtreler ve kurallar kullanırız, ancak
+        içerik zaman zaman hatalı, tutarsız ya da beklenmedik olabilir.</li>
+      <li>Masallar eğlence amaçlıdır; tıbbi, psikolojik, eğitimsel ya da başka bir alanda profesyonel tavsiye yerine geçmez. Ebeveyn gözetiminin yerini tutmaz.</li>
+      <li>Uygunsuz bir içerik görürseniz masal ekranındaki bayrak simgesiyle bize bildirin; bildirimler incelenir.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="no">4.</span>Masal hakları</h2>
+    <ul>
+      <li><strong>Hoş geldin hediyesi:</strong> Uygulamayı bir cihaza ilk kez yükleyen herkese 3 ücretsiz masal hakkı verilir. Bu hediye cihaz başına
+        bir kez verilir; uygulamayı silip yeniden yüklemek hediyeyi yenilemez.</li>
+      <li><strong>Aylık ücretsiz masal:</strong> Uygulamayı ilk kullandığınız günden 1 ay sonra başlayarak her aylık dönemde 1 ücretsiz masal hakkı
+        kazanılır. Kullanılmayan aylık hak sonraki aya devretmez.</li>
+      <li><strong>Satın alınan haklar:</strong> Google Play üzerinden satın alınır; her masal için 1 hak kullanılır. Satın alınan haklar süresizdir.</li>
+      <li><strong>Kullanım sırası:</strong> Önce o ayın ücretsiz masalı, sonra hediye masallar, en son satın alınan masallar kullanılır.</li>
+      <li><strong>Masal yazılamazsa</strong> (bağlantı ya da sunucu sorunu gibi) kullanılan hak otomatik olarak geri verilir. Masal yazılırken
+        uygulamadan çıkarsanız masal kaybolur ve hak geri verilmez.</li>
+      <li>Haklar, uygulamanın kurulu olduğu <strong>cihaza bağlıdır</strong>. Cihazı sıfırlarsanız ya da yeni bir cihaza geçerseniz kullanılmamış satın
+        alınmış haklarınız için bize yazın; satın alma kaydıyla doğrulayıp taşırız.</li>
+      <li>Kötüye kullanımı önlemek için bir cihazda günlük masal sayısı sınırlıdır.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="no">5.</span>Ücretler, ödeme ve cayma hakkı</h2>
+    <ul>
+      <li>Masal hakkının güncel fiyatı satın almadan önce Google Play ödeme ekranında, vergiler dahil olarak gösterilir. Ödeme Google Play tarafından
+        alınır ve Google'ın koşullarına tabidir; ödeme ve kart bilgileriniz bize gelmez.</li>
+      <li>Masal hakkı, satın alma onaylandığı anda hesabınıza eklenen ve elektronik ortamda anında ifa edilen bir hizmettir. Mesafeli Sözleşmeler
+        Yönetmeliği'nin 15. maddesinin birinci fıkrasının (ğ) bendi uyarınca bu tür satın almalarda <strong>cayma hakkı kullanılamaz</strong>.</li>
+      <li><strong>İade:</strong> İade talepleri Google Play'in iade süreci üzerinden yapılır. Teknik bir sorun yaşarsanız bize de yazabilirsiniz. İade
+        edilen bir ödemeden gelen hak henüz kullanılmadıysa hesabınızdan geri alınır.</li>
+      <li>6502 sayılı Tüketicinin Korunması Hakkında Kanun'dan doğan yasal haklarınız saklıdır.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="no">6.</span>Kullanım kuralları</h2>
+    <p>Uygulamayı kullanırken şunları yapmamayı kabul edersiniz:</p>
+    <ul>
+      <li>Kendi yazdığınız masal seçeneklerine kişisel bilgi (soyad, adres, okul adı, telefon gibi) ya da çocuğa uygun olmayan, hakaret veya nefret
+        içeren ifadeler yazmak,</li>
+      <li>Uygulamayı ya da sunucularımızı otomatik araçlarla kullanmak, değiştirmek, kopyalamak, tersine mühendislik yapmak,</li>
+      <li>Ücretsiz hakları tekrar tekrar almak için cihaz bilgilerini değiştirmek gibi yollarla sistemi kötüye kullanmak.</li>
+    </ul>
+    <p>Bu kurallara aykırı kullanımda hizmeti sınırlayabilir ya da durdurabiliriz.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">7.</span>Fikri haklar</h2>
+    <p>Uygulamanın tasarımı, görselleri, karakterleri, yazılımı ve adı Albatix Software'e aittir ya da lisanslıdır. Uygulamada yazılan masalları
+      aileniz içinde kişisel olarak okuyabilir, saklayabilir ve paylaşabilirsiniz; masalları ve uygulamanın içeriğini ticari amaçla kullanamazsınız.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">8.</span>Gizlilik</h2>
+    <p>Kişisel verilerin nasıl işlendiği <a href="https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx" target="_blank" rel="noopener">Gizlilik Politikası</a>'nda
+      anlatılır. Çocuğun adı telefondan çıkmaz; masal yazılırken yalnızca yaş, cinsiyet ve masal seçimleri gönderilir.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">9.</span>Hizmetin değişmesi ve sona ermesi</h2>
+    <ul>
+      <li>Uygulamanın özelliklerini, ücretsiz hak kurallarını ve fiyatları değiştirebiliriz. Değişiklikler, değişiklikten önce satın alınmış hakları
+        etkilemez.</li>
+      <li>Hizmeti sona erdirmeye karar verirsek bunu uygulama içinde en az 30 gün önceden duyururuz. Kullanılmamış satın alınmış haklarınız için bu
+        sürede masal yazabilir ya da bize yazarak bedel iadesi talep edebilirsiniz.</li>
+      <li>Hizmeti kesintisiz ve hatasız sunmak için çalışırız; bakım, bağlantı ya da hizmet sağlayıcılarımızdan kaynaklanan kesintiler olabilir.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="no">10.</span>Sorumluluk</h2>
+    <p>Yapay zekâ ile üretilen içeriğin doğruluğunu ve her duruma uygunluğunu garanti edemeyiz. Kasıt ve ağır ihmal hâlleri ile kanunen
+      sınırlandırılamayan sorumluluklar dışında, uygulamanın kullanımından doğan dolaylı zararlardan sorumlu değiliz. Bu madde tüketici olarak
+      sahip olduğunuz yasal hakları sınırlamaz.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">11.</span>Koşulların değişmesi</h2>
+    <p>Bu koşulları değiştirirsek güncel hâlini bu sayfada yayımlarız ve yürürlük tarihini güncelleriz. Önemli değişiklikleri uygulama içinde duyururuz.
+      Değişiklikten sonra uygulamayı kullanmaya devam etmeniz güncel koşulları kabul ettiğiniz anlamına gelir.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">12.</span>Uygulanacak hukuk ve uyuşmazlıklar</h2>
+    <p>Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır. Uyuşmazlıklarda, Ticaret Bakanlığınca her yıl belirlenen parasal sınırlar içinde
+      yerleşim yerinizdeki ya da işlemi yaptığınız yerdeki <strong>tüketici hakem heyetlerine</strong>, bu sınırların üzerinde <strong>tüketici
+      mahkemelerine</strong> başvurabilirsiniz.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">13.</span>İletişim</h2>
+    <p>Sorularınız, iade ve hak taşıma talepleriniz için (Albatix Software, Orhan Gazi Mahallesi 1683. Sokak No:14A D:22, Esenyurt/İstanbul):</p>
+    <div class="contact">
+      <span class="email" id="email">developer@albatixsoft.com</span>
+      <button type="button" id="copy-email">Adresi kopyala</button>
+      <span class="copied" id="copy-status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 23 Kasım 2026</footer>
+</div>
+
+<script>
+  (function () {
+    var button = document.getElementById("copy-email");
+    var status = document.getElementById("copy-status");
+    var email = document.getElementById("email");
+    function selectText() {
+      var range = document.createRange();
+      range.selectNodeContents(email);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    button.addEventListener("click", function () {
+      var text = email.textContent;
+      try {
+        navigator.clipboard.writeText(text).then(function () {
+          status.textContent = "Kopyalandı";
+        }, function () {
+          selectText();
+          status.textContent = "Adres seçildi, kopyalayabilirsiniz";
+        });
+      } catch (e) {
+        selectText();
+        status.textContent = "Adres seçildi, kopyalayabilirsiniz";
+      }
+    });
+  })();
+</script>
+</body>
+</html>

@@ -157,6 +157,28 @@ void main() {
       expect(find.textContaining('3 ücretsiz masal hediye'), findsOneWidget);
     });
 
+    testWidgets('satın alma kartında "Kullanım koşulları" bağlantısı var ve açılır', (tester) async {
+      _phone(tester);
+      CreditsService.instance.state.value = _three;
+      final opened = <Uri>[];
+      await tester.pumpWidget(MaterialApp(
+        home: CreditsScreen(
+          billing: FakeBilling(),
+          loadCredits: () async => CreditsService.instance.state.value,
+          termsUrl: 'https://example.com/kosullar',
+          openUrl: (u) async {
+            opened.add(u);
+            return true;
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Kullanım koşulları'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Kullanım koşulları'));
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse('https://example.com/kosullar')]);
+    });
+
     testWidgets('aylık masal hazırsa "Hazır!"; hak yoksa "masal hakkın kalmadı"', (tester) async {
       _phone(tester);
       CreditsService.instance.state.value = const CreditsState(total: 1, welcomeLeft: 0, paidCredits: 0, monthlyAvailable: true);

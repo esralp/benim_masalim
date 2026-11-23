@@ -66,6 +66,52 @@ void main() {
       expect(find.textContaining(_policy), findsOneWidget);
     });
 
+    testWidgets('kullanım koşulları: bölüm ve düğme görünür, bağlantıyı açar; adres https değilse gösterilmez', (tester) async {
+      final opened = <Uri>[];
+      tester.view.physicalSize = const Size(390, 844) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: AboutScreen(
+          privacyPolicyUrl: _policy,
+          termsUrl: 'https://example.com/kosullar',
+          contactEmail: '',
+          openUrl: (u) async {
+            opened.add(u);
+            return true;
+          },
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+      await _scrollTo(tester, find.text('Kullanım koşullarını aç'));
+      expect(find.text('Kullanım koşulları'), findsOneWidget);
+      await tester.tap(find.text('Kullanım koşullarını aç'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(opened, [Uri.parse('https://example.com/kosullar')]);
+
+      await tester.pumpWidget(MaterialApp(home: AboutScreen(privacyPolicyUrl: _policy, termsUrl: 'http://example.com', contactEmail: '')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Kullanım koşullarını aç'), findsNothing);
+    });
+
+    test('uygulamadaki adresler yayınlanan metinlerle aynı: politika koşullara, koşullar politikaya bağlanır', () {
+      final policy = File('../backend/hosting/gizlilik.html').readAsStringSync();
+      final terms = File('../backend/hosting/kullanim-kosullari.html').readAsStringSync();
+      expect(isHttpsLink(kPrivacyPolicyUrl), isTrue);
+      expect(isHttpsLink(kTermsUrl), isTrue);
+      expect(policy.contains(kTermsUrl), isTrue, reason: 'gizlilik politikası kullanım koşullarına bağlanmalı');
+      expect(terms.contains(kPrivacyPolicyUrl), isTrue, reason: 'kullanım koşulları gizlilik politikasına bağlanmalı');
+      expect(policy.contains('Esenyurt/İstanbul') && terms.contains('Esenyurt/İstanbul'), isTrue);
+      expect(kProviderInfo, contains('Esenyurt/İstanbul'));
+    });
+
+    testWidgets('iletişim bölümü hizmet sağlayıcının unvanını ve adresini gösterir', (tester) async {
+      await _pumpAbout(tester, email: 'destek@example.com');
+      await _scrollTo(tester, find.text('İletişim'));
+      expect(find.textContaining('Albatix Software'), findsWidgets);
+      expect(find.textContaining('Esenyurt/İstanbul'), findsOneWidget);
+    });
+
     testWidgets('düğme bağlantıyı doğrudan tarayıcıda açar (yetişkin sorusu yok)', (tester) async {
       final opened = <Uri>[];
       await _pumpAbout(tester, url: _policy, open: (u) async {
@@ -104,7 +150,7 @@ void main() {
       await _scrollTo(tester, find.textContaining('silinmesini istemek için'));
       expect(find.textContaining('destek@example.com'), findsWidgets);
       await _scrollTo(tester, find.text('İletişim'));
-      expect(find.text('destek@example.com'), findsOneWidget);
+      expect(find.textContaining('destek@example.com'), findsWidgets);
     });
 
     testWidgets('silme metni gerçeği söyler: son profil silinemez, her şeyi silmek için uygulamayı kaldırmak gerekir', (tester) async {

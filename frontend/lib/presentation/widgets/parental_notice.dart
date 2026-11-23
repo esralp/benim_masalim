@@ -6,11 +6,13 @@ import '../screens/global_state.dart';
 import 'magic_dialog.dart';
 import 'routes.dart';
 
-/// İlk masaldan önce ebeveyne gösterilen kısa bilgilendirme ve onay.
+/// İlk masaldan önce ebeveyne gösterilen kısa bilgilendirme (KVKK m.10 aydınlatma; tam metin
+/// gizlilik politikasında, "Daha fazla bilgi" ile açılır).
 ///
-/// Çocuğun yaşı, cinsiyeti ve masal seçimleri masal yazılırken bir yapay zekâ hizmetine
-/// gönderildiği için, bunu ebeveynin bilmesi gerekir. Onay bir kez alınır ve cihazda
-/// saklanır. (Yetişkin sorusu kullanıcının kararıyla kaldırıldı, 23 Kasım 2026.)
+/// Bu bir AÇIK RIZA penceresi DEĞİLDİR: veriler sözleşmenin ifası ve meşru menfaat sebebiyle
+/// işlenir (gizlilik politikası, bölüm 5). Kurul'un 2026/347 sayılı ilke kararına göre başka bir
+/// hukuki sebep varken açık rıza istenmez; bu yüzden metin "onaylarsınız" demez, düğme
+/// "Okudum, devam et"tir. Okunduğu bilgisi bir kez cihazda saklanır.
 ///
 /// NOT: Metin kısa bir bilgilendirmedir, hukuki bir metin değildir. Yayına
 /// çıkmadan önce gizlilik politikasıyla birlikte gözden geçirilmelidir.
@@ -21,7 +23,7 @@ class ParentalNotice {
   ParentalNotice._();
 
   /// Onay zaten verildiyse hemen true döner. Değilse pencereyi gösterir;
-  /// "Anladım, devam et" denirse kaydeder ve true, vazgeçilirse false döner.
+  /// "Okudum, devam et" denirse kaydeder ve true, vazgeçilirse false döner.
   static Future<bool> ensureAccepted(BuildContext context) async {
     if (await GlobalState.hasAcceptedParentalNotice()) return true;
     if (!context.mounted) return false;
@@ -31,9 +33,10 @@ class ParentalNotice {
       barrierDismissible: false,
       builder: (ctx) => MagicDialog(
         icon: Icons.family_restroom_rounded,
-        title: 'Ebeveynler için kısa bilgi',
+        title: 'Ebeveyn bilgilendirmesi',
         content: Text(
-          'Benim Masalım, masalları yapay zekâ ile yazar.\n\n'
+          'Benim Masalım, masalları yapay zekâ ile yazar. Yapay zekâ bazen beklenmedik şeyler yazabilir; '
+          'masalları çocuğunuzla birlikte okumanızı öneririz.\n\n'
           '• Çocuğunuzun adı telefondan çıkmaz. Masal yazılırken masalı yazan yapay zekâ hizmetine '
           '(Anthropic) yalnızca yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, masala '
           'telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n'
@@ -42,8 +45,10 @@ class ParentalNotice {
           'Haklar, telefonun kimliğinden geri döndürülemez biçimde türetilen bir numarayla bu cihaza '
           'bağlanır.\n'
           '• Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bildirebilirsiniz. '
-          'Bildirdiğiniz masalın metni (çocuğun adı çıkarılarak) bize gönderilir ve 30 gün saklanır.\n\n'
-          'Devam ederek çocuğunuzun uygulamayı bu şekilde kullanmasına izin verdiğinizi onaylarsınız.',
+          'Bildirdiğiniz masalın metni (çocuğun adı çıkarılarak) bize gönderilir ve 30 gün saklanır.\n'
+          '• Kendi yazdığınız seçeneklere soyad, adres, okul gibi kişisel bilgiler yazmayın.\n\n'
+          'Veri sorumlusu Albatix Software\'dir. İşleme amaçları, hukuki sebepler ve haklarınız gizlilik '
+          'politikasında, ücretli masallar ve iade kullanım koşullarında yazar ("Daha fazla bilgi").',
           style: GoogleFonts.fredoka(
             fontSize: 15,
             fontWeight: FontWeight.w600,
@@ -53,7 +58,7 @@ class ParentalNotice {
         ),
         actions: [
           MagicDialogAction(
-            'Anladım, devam et',
+            'Okudum, devam et',
             () => Navigator.of(ctx).pop(true),
             kind: MagicActionKind.primary,
           ),

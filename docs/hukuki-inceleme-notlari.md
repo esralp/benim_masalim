@@ -20,7 +20,7 @@ değerlendirme içermez.
 | Bildirilen masal (başlık, metin, neden, anonim numara) | Firebase (AB) | — | 30 gün sonra otomatik silinir |
 | Teknik hata kayıtları (masal metni ve başlığı yazılmaz) | Google Cloud (AB) | — | Varsayılan 30 gün |
 
-İlk masaldan önce ebeveyne kısa bir bilgilendirme gösterilir ve "Anladım, devam et" ile onay alınır.
+İlk masaldan önce ebeveyne kısa bir bilgilendirme (aydınlatma) gösterilir; düğme "Okudum, devam et". Açık rıza istenmez.
 (23 Kasım 2026: yetişkin sorusu (çarpma) kullanıcının kararıyla uygulamanın her yerinden kaldırıldı:
 bilgilendirme, satın alma ve gizlilik bağlantısı. Satın almaları Google Play'in kendi ekranı onaylatır; ebeveynlere
 Play Store'da satın alma kimlik doğrulamasını açmaları öneriliyor.)
@@ -100,6 +100,28 @@ sorumluluğu tamamen dışlayan maddeler haksız şart sayılabilir; metin ölç
 **D. VERBİS:** Kayıt yükümlülüğü YOK. Albatix Software'in 2 çalışanı var ve henüz geliri yok, yani 50 çalışan ve
 100 milyon TL bilanço eşiklerinin çok altında. Ana faaliyet de özel nitelikli veri işleme değil. Aydınlatma,
 veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri devam eder.
+
+## Hukuk aşaması (23 Kasım 2026) – yapılanlar ve kalanlar
+
+**Yapıldı (kodda ve yayında):**
+- Ebeveyn penceresi açık rıza değil **aydınlatma**: "Ebeveyn bilgilendirmesi", düğme "Okudum, devam et"; "onaylarsınız"
+  cümlesi kalktı; veri sorumlusu ve kişisel bilgi uyarısı eklendi (2026/347 ilke kararı).
+- **Gizlilik politikası (sürüm 3, aynı adres)**: veri sorumlusunun kimliği ve adresi; hukuki sebepler KVKK m.5/2-c
+  (sözleşme) ve m.5/2-f (meşru menfaat), "açık rızaya dayanan işleme yok"; aktarılan kişiler ve yurt dışına aktarım
+  bölümü; KVKK m.11 hakları, başvuru yolu ve 30 gün; masal hakları ve satın almalar.
+- **Kullanım koşulları** yayımlandı: https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb (kaynak
+  `backend/hosting/kullanim-kosullari.html`): taraflar, yapay zekâ içeriği, masal hakları, ödeme, cayma hakkı istisnası
+  (Mesafeli Sözleşmeler Yönetmeliği m.15/1-ğ), iade (Google Play), kullanım kuralları, fikri haklar, hizmetin sona
+  ermesi, sorumluluk, uygulanacak hukuk (tüketici hakem heyeti/mahkemesi). Uygulamada Hakkında ve Masal Haklarım'dan açılır.
+- Serbest metin kutusunda "Kişisel bilgi yazma" uyarısı.
+- Metinlerin backend kurallarıyla aynı kaldığını testler denetler (`functions/test/terms.test.js`, `privacy-policy.test.js`).
+
+**Kalan (kullanıcı):**
+- Kullanım koşulları sayfası Share menüsünden **herkese açık** paylaşılmalı; iki sayfa gizli pencerede denenmeli.
+- **Google Cloud Türkiye standart sözleşmesi** kabul edilmeli ve imzadan sonra **5 iş günü içinde KVKK'ya bildirilmeli**.
+  Politika bu sözleşmenin kullanıldığını söylüyor; yayından önce tamamlanmalı (bkz. A.2).
+- Anthropic: kredi/limit kontrolü ve destek mesajı.
+- Metinler hukukçu incelemesinden geçmedi; imkân olursa bir avukata okutulması önerilir.
 
 ## Ücretli masallar eklendi (22 Kasım 2026) – yayından önce bakılacaklar
 

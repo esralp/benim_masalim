@@ -47,17 +47,30 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('ebeveyn bilgilendirmesi', () {
-    testWidgets('"Anladım, devam et" doğrudan onaylar (yetişkin sorusu YOK); onay kaydedilir ve true döner', (tester) async {
+    testWidgets('"Okudum, devam et" doğrudan onaylar (yetişkin sorusu YOK); onay kaydedilir ve true döner', (tester) async {
       await tester.pumpWidget(_host((c) => ParentalNotice.ensureAccepted(c)));
       await _open(tester);
       expect(find.textContaining('yetişkin sorusu'), findsNothing, reason: 'metin artık yetişkin sorusundan söz etmemeli');
 
-      await tester.tap(find.text('Anladım, devam et'));
+      await tester.tap(find.text('Okudum, devam et'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(await GlobalState.hasAcceptedParentalNotice(), isTrue);
       expect(find.text('SONUÇ: true'), findsOneWidget);
+    });
+
+    testWidgets('pencere AÇIK RIZA değil bilgilendirmedir (KVKK 2026/347): "onaylarsınız" demez; veri sorumlusunu ve kişisel bilgi uyarısını söyler',
+        (tester) async {
+      await tester.pumpWidget(_host((c) => ParentalNotice.ensureAccepted(c)));
+      await _open(tester);
+      expect(find.text('Ebeveyn bilgilendirmesi'), findsOneWidget);
+      expect(find.text('Okudum, devam et'), findsOneWidget);
+      expect(find.textContaining('onaylarsınız'), findsNothing);
+      expect(find.textContaining('izin verdiğinizi'), findsNothing);
+      expect(find.textContaining('Veri sorumlusu Albatix Software'), findsOneWidget);
+      expect(find.textContaining('kişisel bilgiler yazmayın'), findsOneWidget);
+      expect(find.textContaining('kullanım koşullarında'), findsOneWidget);
     });
 
     testWidgets('bilgilendirmeden Vazgeç: onay yok, false döner', (tester) async {

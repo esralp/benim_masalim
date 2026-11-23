@@ -8,7 +8,7 @@ import '../widgets/credits_paywall.dart';
 import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
-import 'about_screen.dart' show kContactEmail;
+import 'about_screen.dart' show kContactEmail, kTermsUrl, isHttpsLink, openExternalLink;
 
 const _ink = Color(0xFF4A2B0F);
 const _inkSoft = Color(0xFF6D4C41);
@@ -21,8 +21,19 @@ class CreditsScreen extends StatefulWidget {
   final BillingGateway? billing;
   final Future<CreditsState?> Function()? loadCredits;
   final String contactEmail;
+  final String termsUrl;
 
-  const CreditsScreen({super.key, this.billing, this.loadCredits, this.contactEmail = kContactEmail});
+  /// Bağlantıyı tarayıcıda açar (testlerde sahtesi verilir).
+  final Future<bool> Function(Uri uri)? openUrl;
+
+  const CreditsScreen({
+    super.key,
+    this.billing,
+    this.loadCredits,
+    this.contactEmail = kContactEmail,
+    this.termsUrl = kTermsUrl,
+    this.openUrl,
+  });
 
   @override
   State<CreditsScreen> createState() => _CreditsScreenState();
@@ -226,6 +237,14 @@ class _CreditsScreenState extends State<CreditsScreen> {
           ),
           const SizedBox(height: 6),
           MagicButton(action: MagicDialogAction('Yarım kalan satın almayı tamamla', _restore, kind: MagicActionKind.link)),
+          if (isHttpsLink(widget.termsUrl))
+            MagicButton(
+              action: MagicDialogAction(
+                'Kullanım koşulları',
+                () => openExternalLink(context, widget.termsUrl, openUrl: widget.openUrl),
+                kind: MagicActionKind.link,
+              ),
+            ),
         ],
       ),
     );

@@ -655,8 +655,16 @@ class _CustomOptionDialogState extends State<_CustomOptionDialog> {
                               ],
                               textAlign: TextAlign.center,
                               onSubmitted: (_) => _submit(),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 counterText: '',
+                                // Yazılan seçenek yapay zekâya gider: soyad, adres, okul gibi kişisel bilgi
+                                // yazılmasın (gizlilik politikası ve kullanım koşullarında da yazıyor).
+                                hintText: 'Kişisel bilgi yazma',
+                                hintStyle: GoogleFonts.fredoka(
+                                  color: const Color(0x995D3A1A),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                                 filled: true,
                                 fillColor: Colors.transparent,
                                 border: InputBorder.none,

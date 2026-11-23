@@ -227,7 +227,7 @@ void main() {
       // 1) Vazgeç → sihirbaz açılmaz, onay verilmiş sayılmaz.
       await tester.tap(find.text('Maceramı Başlat'));
       await tester.pumpAndSettle();
-      expect(find.text('Ebeveynler için kısa bilgi'), findsOneWidget);
+      expect(find.text('Ebeveyn bilgilendirmesi'), findsOneWidget);
       expect(find.textContaining('Anthropic'), findsOneWidget, reason: 'yapay zekâ sağlayıcısı adıyla söylenmeli');
       expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
       expect(find.textContaining('adı telefondan çıkmaz'), findsOneWidget, reason: 'ebeveyn adın gönderilmediğini bilmeli');
@@ -240,7 +240,7 @@ void main() {
       // 2) Anladım → sihirbaz açılır, onay kaydedilir.
       await tester.tap(find.text('Maceramı Başlat'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Anladım, devam et'));
+      await tester.tap(find.text('Okudum, devam et'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Yetişkin Kapısı'), findsNothing, reason: 'Maceramı Başlat\'ta yetişkin sorusu yok');
       await tester.pump();
@@ -256,7 +256,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Ebeveynler için kısa bilgi'), findsNothing);
+      expect(find.text('Ebeveyn bilgilendirmesi'), findsNothing);
       expect(find.byType(StorySelectionScreen), findsOneWidget);
     });
 
@@ -274,7 +274,7 @@ void main() {
       await tester.tap(find.byTooltip('Geri'));
       await tester.pumpAndSettle();
       expect(find.byType(AboutScreen), findsNothing);
-      expect(find.text('Ebeveynler için kısa bilgi'), findsOneWidget);
+      expect(find.text('Ebeveyn bilgilendirmesi'), findsOneWidget);
     });
 
     testWidgets('onay zaten verildiyse hiç sorulmaz', (tester) async {
@@ -286,7 +286,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Ebeveynler için kısa bilgi'), findsNothing);
+      expect(find.text('Ebeveyn bilgilendirmesi'), findsNothing);
       expect(find.byType(StorySelectionScreen), findsOneWidget);
     });
   });
@@ -314,7 +314,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Gizlilik politikasını aç'), 250, scrollable: find.byType(Scrollable).first);
       expect(find.text('Gizlilik politikası'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('İletişim'), 250, scrollable: find.byType(Scrollable).first);
-      expect(find.text(kContactEmail), findsOneWidget);
+      expect(find.textContaining(kContactEmail), findsWidgets);
     });
 
     testWidgets('lisans düğmesi lisans sayfasını açar; küçük ekranda da taşmaz', (tester) async {

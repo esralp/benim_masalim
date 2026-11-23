@@ -57,6 +57,8 @@
   p { margin: 0; max-width: 68ch; }
   ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 68ch; }
   strong { color: var(--ink); }
+  a { color: var(--ink); text-decoration-color: var(--gold); text-underline-offset: 3px; overflow-wrap: anywhere; }
+  a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
 
   .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
   table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 0.95rem; }
@@ -83,7 +85,7 @@
     <span class="app">Benim Masalım</span>
     <h1>Gizlilik Politikası</h1>
     <ul class="meta">
-      <li><strong>Yürürlük tarihi:</strong> 22 Kasım 2026</li>
+      <li><strong>Yürürlük tarihi:</strong> 23 Kasım 2026</li>
       <li><strong>Veri sorumlusu:</strong> Albatix Software</li>
       <li><strong>İletişim:</strong> developer@albatixsoft.com</li>
     </ul>
@@ -97,20 +99,23 @@
       <li>Uygulamada <strong>reklam yoktur</strong>; kullanım istatistiği (analitik) toplanmaz; ad soyad, e-posta ya da telefon numarası istenmez.</li>
       <li>İlk 3 masal ve her ay 1 masal ücretsizdir; daha fazlası <strong>Google Play</strong> üzerinden satın alınır. Masal hakları, telefonun kimliğinden <strong>geri döndürülemez biçimde türetilen</strong> bir numarayla bu cihaza bağlanır.</li>
       <li>Sunucumuzda masal hakları, satın alma kayıtları, günlük masal sayacı (8 gün) ve bildirdiğiniz masallar (30 gün) tutulur; süre dolunca otomatik silinir.</li>
+      <li>Açık rızanıza dayanan bir işleme yoktur; veriler hizmetin sunulması ve güvenliği için işlenir.</li>
     </ul>
   </div>
 
   <section>
     <h2><span class="no">1.</span>Kapsam ve veri sorumlusu</h2>
-    <p>Bu politika, Albatix Software tarafından geliştirilen ve Google Play'de Türkiye'de sunulan <strong>Benim Masalım</strong> uygulaması için geçerlidir.
-      Benim Masalım, çocuğunuz için yapay zekâ ile kişiselleştirilmiş masallar yazar. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK)
-      kapsamında veri sorumlusu Albatix Software'dir.</p>
+    <p>Bu politika, Google Play'de Türkiye'de sunulan <strong>Benim Masalım</strong> uygulaması için geçerlidir ve 6698 sayılı Kişisel Verilerin
+      Korunması Kanunu'nun (KVKK) 10. maddesi kapsamındaki aydınlatma metnidir. Benim Masalım, çocuğunuz için yapay zekâ ile kişiselleştirilmiş
+      masallar yazar.</p>
+    <p><strong>Veri sorumlusu:</strong> Albatix Software (Batuhan Özyildirim şahıs işletmesi), Orhan Gazi Mahallesi 1683. Sokak No:14A D:22,
+      Esenyurt/İstanbul. E-posta: developer@albatixsoft.com</p>
   </section>
 
   <section>
     <h2><span class="no">2.</span>Telefonunuzda kalan bilgiler</h2>
-    <p>Çocuk profilleri (ad, yaş, cinsiyet), kazanılan başarımlar, kaydedilen masallar ve ebeveyn onayı yalnızca telefonunuzda saklanır.
-      Bunlar bize gönderilmez ve telefon yedeklerine (Google Drive) eklenmez. Uygulamayı kaldırdığınızda hepsi silinir.</p>
+    <p>Çocuk profilleri (ad, yaş, cinsiyet), kazanılan başarımlar, kaydedilen masallar ve ebeveyn bilgilendirmesinin okunduğu bilgisi yalnızca
+      telefonunuzda saklanır. Bunlar bize gönderilmez ve telefon yedeklerine (Google Drive) eklenmez. Uygulamayı kaldırdığınızda hepsi silinir.</p>
   </section>
 
   <section>
@@ -122,7 +127,7 @@
     </ul>
     <p><strong>Çocuğun adı gönderilmez.</strong> Yapay zekâya adın yerine geçici bir takma ad verilir; masal telefona geldiğinde
       takma ad çocuğun gerçek adıyla değiştirilir. Kendi yazdığınız bir seçenekte çocuğun adı geçiyorsa o da gönderilmeden
-      önce takma adla değiştirilir.</p>
+      önce takma adla değiştirilir. Kendi yazdığınız seçeneklere soyad, adres, okul adı gibi kişisel bilgiler yazmayın.</p>
     <p><strong>Sunucumuz:</strong> Google Firebase (Cloud Functions), Avrupa Birliği (Belçika) bölgesi. Sunucumuz bu bilgileri yalnızca masalı
       yazdırmak için kullanır ve <strong>saklamaz</strong>.</p>
     <p><strong>Yapay zekâ hizmeti:</strong> Anthropic PBC (Claude). Bu hizmet verileri <strong>Türkiye dışındaki</strong> sunucularda işler.
@@ -162,35 +167,50 @@
   <section>
     <h2><span class="no">5.</span>İşleme amaçları ve hukuki sebepler</h2>
     <ul>
-      <li><strong>Masalın yazılması:</strong> yaş, cinsiyet ve masal seçimleri (çocuğun adı yalnızca telefonda kullanılır); ilk masaldan önce alınan ebeveyn onayına ve hizmetin sunulabilmesi için gerekli olmasına dayanır.</li>
-      <li><strong>Masal haklarının yönetilmesi ve satın almaların doğrulanması:</strong> cihaz hesap numarası, hak ve satın alma kayıtları; hizmetin (ücretsiz ve satın alınan masalların) sunulabilmesi için gerekli olmasına dayanır.</li>
-      <li><strong>Kötüye kullanımın önlenmesi:</strong> cihaz hesap numarası, anonim oturum numarası ve günlük sayaç; ücretsiz masalların tekrar tekrar alınmasını ve sahte isteklerin önlenmesine ilişkin meşru menfaatimize dayanır.</li>
-      <li><strong>Bildirilen içeriğin incelenmesi:</strong> bildirim içeriği; talebinize ve çocuk güvenliğine ilişkin meşru menfaatimize dayanır.</li>
-      <li><strong>Hataların giderilmesi:</strong> teknik kayıtlar; hizmetin sürekliliğine ilişkin meşru menfaatimize dayanır.</li>
+      <li><strong>Masalın yazılması:</strong> yaş, cinsiyet ve masal seçimleri (çocuğun adı yalnızca telefonda kullanılır); uygulamayı kullanan ebeveynle
+        kurulan sözleşmenin ifası için gerekli olmasına dayanır (KVKK m.5/2-c).</li>
+      <li><strong>Masal haklarının yönetilmesi ve satın almaların doğrulanması:</strong> cihaz hesap numarası, hak ve satın alma kayıtları; sözleşmenin
+        kurulması ve ifası için gerekli olmasına dayanır (KVKK m.5/2-c).</li>
+      <li><strong>Kötüye kullanımın önlenmesi:</strong> cihaz hesap numarası, anonim oturum numarası ve günlük sayaç; ücretsiz masalların tekrar tekrar
+        alınmasının ve sahte isteklerin önlenmesine ilişkin meşru menfaatimize dayanır (KVKK m.5/2-f).</li>
+      <li><strong>Bildirilen içeriğin incelenmesi:</strong> bildirim içeriği; çocuk güvenliğine ilişkin meşru menfaatimize dayanır (KVKK m.5/2-f).</li>
+      <li><strong>Hataların giderilmesi:</strong> teknik kayıtlar; hizmetin sürekliliğine ilişkin meşru menfaatimize dayanır (KVKK m.5/2-f).</li>
     </ul>
-    <p>Bilgiler, uygulama aracılığıyla elektronik ortamda ve otomatik yollarla toplanır. Masal yazmak için gereken bilgiler (yaş, cinsiyet,
-      masal seçimleri) yukarıda adı geçen hizmet sağlayıcılarımıza (Google ve Anthropic) yalnızca bu amaçla aktarılır; çocuğun adı aktarılmaz.</p>
+    <p>Açık rızanıza dayanan bir işleme faaliyetimiz yoktur. Bilgiler, uygulama aracılığıyla elektronik ortamda ve otomatik yollarla toplanır.</p>
   </section>
 
   <section>
-    <h2><span class="no">6.</span>Masal hakları ve satın almalar</h2>
+    <h2><span class="no">6.</span>Aktarılan kişiler ve yurt dışına aktarım</h2>
+    <ul>
+      <li><strong>Google (Firebase, Google Cloud):</strong> sunucumuz ve veritabanımız Avrupa Birliği'nde (Belçika) çalışır. Bu aktarım için KVKK'nın
+        9. maddesinde öngörülen standart sözleşme kullanılır.</li>
+      <li><strong>Anthropic PBC (ABD):</strong> masalı yazmak için yalnızca yaş, cinsiyet ve masal seçimleri gönderilir. Bu bilgiler çocuğun adı,
+        cihaz ya da oturum numarası gibi sizi veya çocuğunuzu tanımlayan herhangi bir bilgiyle birlikte gönderilmez.</li>
+      <li><strong>Google Play:</strong> satın almalarda ödemeyi Google alır ve kendi gizlilik politikasına göre işler.</li>
+    </ul>
+    <p>Bilgiler bunların dışında kimseye aktarılmaz, satılmaz ve reklam amacıyla kullanılmaz.</p>
+  </section>
+
+  <section>
+    <h2><span class="no">7.</span>Masal hakları ve satın almalar</h2>
     <p>Uygulamayı bir cihaza ilk kez yükleyen herkese 3 ücretsiz masal verilir; uygulamanın ilk kullanıldığı günden 1 ay sonra başlayarak her ay
       1 ücretsiz masal daha kazanılır (kullanılmayan aylık masal sonraki aya geçmez). Daha fazla masal için Google Play üzerinden masal hakkı
       satın alınabilir. Fiyat satın almadan önce Google Play'de gösterilir ve ödeme Google Play'in kendi ekranında onaylanır. Çocuğunuzun
       kendi başına satın almaması için Play Store ayarlarından her satın almada parola ya da parmak izi istenmesini açabilirsiniz.</p>
     <p>Ödemeyi <strong>Google</strong> kendi koşullarına ve gizlilik politikasına göre işler; ödeme ve kart bilgileriniz bize gelmez. Sunucumuz
       ödemenin gerçekliğini Google'a sorarak doğrular. Masal yazılamazsa kullanılan hak otomatik olarak geri verilir. İade talepleri Google Play
-      üzerinden yapılır; iade edilen bir ödemeden gelen hak henüz kullanılmadıysa geri alınır.</p>
+      üzerinden yapılır; iade edilen bir ödemeden gelen hak henüz kullanılmadıysa geri alınır. Ayrıntılar
+      <a href="https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb" target="_blank" rel="noopener">Kullanım Koşulları</a>'nda.</p>
   </section>
 
   <section>
-    <h2><span class="no">7.</span>Uygulama doğrulaması</h2>
+    <h2><span class="no">8.</span>Uygulama doğrulaması</h2>
     <p>Sunucumuza yalnızca gerçek uygulamamızdan istek gelmesi için Google Play Integrity ve Firebase App Check kullanılır. Bu doğrulama sırasında Google,
       uygulamanın ve cihazın değiştirilmemiş olduğunu kontrol eder. Bu bilgi kişisel bir profil oluşturmak ya da reklam için kullanılmaz.</p>
   </section>
 
   <section>
-    <h2><span class="no">8.</span>Kullanmadıklarımız</h2>
+    <h2><span class="no">9.</span>Kullanmadıklarımız</h2>
     <ul>
       <li>Reklam ve reklam kimliği yok (cihaz hesap numarası reklam için kullanılmaz ve kimseyle paylaşılmaz).</li>
       <li>Analitik, kullanım takibi ya da çökme raporlama aracı yok.</li>
@@ -200,9 +220,9 @@
   </section>
 
   <section>
-    <h2><span class="no">9.</span>Çocukların gizliliği ve güvenliği</h2>
-    <p>Benim Masalım çocuklar içindir ve bir ebeveynin gözetiminde kullanılmak üzere tasarlanmıştır. İlk masaldan önce ebeveyne bu bilgiler özetlenir
-      ve onayı istenir.</p>
+    <h2><span class="no">10.</span>Çocukların gizliliği ve güvenliği</h2>
+    <p>Benim Masalım çocuklar içindir ve bir ebeveynin gözetiminde kullanılmak üzere tasarlanmıştır. Uygulamayı kullanan ve sözleşmenin tarafı olan
+      ebeveyndir. İlk masaldan önce ebeveyne bu bilgiler özetlenir.</p>
     <ul>
       <li>Masalların yapay zekâ ile yazıldığı ebeveyn bilgilendirmesinde, Hakkında ekranında ve her masalın sonunda belirtilir.</li>
       <li>Masallar çocuğa uygun yazdırılır: uygunsuz kelime ve isteklere karşı filtreler kullanılır, uygunsuz seçimler reddedilir.</li>
@@ -211,9 +231,14 @@
   </section>
 
   <section>
-    <h2><span class="no">10.</span>Haklarınız ve verilerin silinmesi</h2>
-    <p>KVKK'nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini ya da silinmesini isteme
-      ve diğer haklarınızı kullanmak için bize yazabilirsiniz.</p>
+    <h2><span class="no">11.</span>Haklarınız ve başvuru</h2>
+    <p>KVKK'nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun
+      kullanılıp kullanılmadığını öğrenme, aktarıldığı kişileri bilme, eksik ya da yanlış işlenmişse düzeltilmesini, silinmesini veya yok edilmesini
+      ve bunların aktarıldığı kişilere bildirilmesini isteme, otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme
+      ve kanuna aykırı işleme nedeniyle zarara uğrarsanız zararın giderilmesini talep etme haklarına sahipsiniz.</p>
+    <p>Başvurularınızı e-postayla (developer@albatixsoft.com) ya da yazılı olarak yukarıdaki adrese iletebilirsiniz. Başvurunuz en geç
+      <strong>30 gün içinde</strong> ücretsiz olarak sonuçlandırılır. Cevabımızı yeterli bulmazsanız Kişisel Verileri Koruma Kurulu'na
+      şikâyette bulunabilirsiniz.</p>
     <ul>
       <li><strong>Telefondaki veriler:</strong> Masalları Kütüphane'de, profilleri Profiller ekranında üzerine uzun basarak silebilirsiniz. Uygulamada en az bir profil kalır; uygulamayı kaldırmak tüm verileri siler.</li>
       <li><strong>Sunucudaki kayıtlar:</strong> Yukarıdaki sürelerin sonunda kendiliğinden silinir. Daha erken silinmesini istemek için bize e-posta gönderin.</li>
@@ -221,19 +246,21 @@
   </section>
 
   <section>
-    <h2><span class="no">11.</span>Güvenlik</h2>
+    <h2><span class="no">12.</span>Güvenlik</h2>
     <p>Bilgiler şifreli bağlantıyla (HTTPS) aktarılır. Sunucu veritabanına uygulamadan doğrudan erişilemez; yapay zekâ hizmetinin erişim anahtarları
-      güvenli bir anahtar kasasında tutulur.</p>
+      ve cihaz hesap numarasını üreten gizli anahtar güvenli bir anahtar kasasında tutulur.</p>
   </section>
 
   <section>
-    <h2><span class="no">12.</span>Değişiklikler</h2>
-    <p>Bu politikayı değiştirirsek güncel hâlini bu sayfada yayımlarız; önemli değişikliklerde uygulama içinde yeniden onay isteriz.</p>
+    <h2><span class="no">13.</span>Değişiklikler</h2>
+    <p>Bu politikayı değiştirirsek güncel hâlini bu sayfada yayımlar ve yürürlük tarihini güncelleriz; önemli değişikliklerde uygulama içinde sizi
+      yeniden bilgilendiririz.</p>
   </section>
 
   <section>
-    <h2><span class="no">13.</span>İletişim</h2>
-    <p>Sorularınız, talepleriniz ve veri silme başvurularınız için:</p>
+    <h2><span class="no">14.</span>İletişim</h2>
+    <p>Sorularınız, talepleriniz ve veri silme başvurularınız için (Albatix Software, Orhan Gazi Mahallesi 1683. Sokak No:14A D:22,
+      Esenyurt/İstanbul):</p>
     <div class="contact">
       <span class="email" id="email">developer@albatixsoft.com</span>
       <button type="button" id="copy-email">Adresi kopyala</button>
@@ -241,7 +268,8 @@
     </div>
   </section>
 
-  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 22 Kasım 2026</footer>
+  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 23 Kasım 2026 ·
+    <a href="https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb" target="_blank" rel="noopener">Kullanım Koşulları</a></footer>
 </div>
 
 <script>

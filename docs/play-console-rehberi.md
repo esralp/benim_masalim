@@ -12,8 +12,9 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 ## 1. Yayın öncesi kontrol listesi (sırasıyla)
 
 1. **Gizlilik politikası** – Claude'da yayınlandı: `https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx`
-   (veri sorumlusu Albatix Software, iletişim developer@albatixsoft.com, yürürlük 20 Kasım 2026,
-   yalnızca Türkiye).
+   (veri sorumlusu Albatix Software, iletişim developer@albatixsoft.com, yürürlük 23 Kasım 2026,
+   yalnızca Türkiye). **Kullanım koşulları**: `https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb` (bu da
+   herkese açık paylaşılmalı; Play bunu zorunlu tutmaz ama uygulama içinden açılıyor).
    - Sayfa **herkese açık** paylaşıldı (20 Kasım 2026). Play'e göndermeden önce bir **gizli pencerede**
      (giriş yapmadan) açıldığını bir kez daha kontrol et; Play adresin herkese açık, giriş istemeyen ve
      düzenlenemeyen bir sayfa olmasını şart koşuyor. Paylaşım kapatılırsa ya da sayfa silinirse bağlantı
@@ -73,7 +74,7 @@ sertifikalı reklam SDK'ları kullanılabilir; ayrıntı için sohbet notlarına
 ### Uygulama erişimi
 **Tüm işlevler özel erişim gerektirmeden kullanılabilir.** Üyelik ya da giriş yok (anonim oturum
 uygulama içinde kendiliğinden açılır). İncelemeci için not: ilk masaldan önce ebeveyn bilgilendirmesi
-çıkar; "Anladım, devam et" yeterlidir. Uygulamada yetişkin sorusu (çarpma sorusu) yoktur.
+çıkar; "Okudum, devam et" yeterlidir. Uygulamada yetişkin sorusu (çarpma sorusu) yoktur.
 
 ### Ülkeler
 Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke eklenirse COPPA/GDPR için politika ve uygulama yeniden ele alınmalı).

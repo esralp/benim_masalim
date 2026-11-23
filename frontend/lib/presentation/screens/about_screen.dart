@@ -14,8 +14,16 @@ import '../widgets/magic_snack.dart';
 /// yayınlanabilir).
 const String kPrivacyPolicyUrl = 'https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx';
 
+/// Kullanım koşullarının adresi (Claude'da yayınlandı; herkese açık paylaşılmış olmalı).
+/// Kaynak metin: backend/hosting/kullanim-kosullari.html. Boşken bağlantı gösterilmez.
+const String kTermsUrl = 'https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb';
+
 /// Verilerin silinmesini istemek ve sorular için iletişim e-postası (gizlilik politikasıyla aynı).
 const String kContactEmail = 'developer@albatixsoft.com';
+
+/// Veri sorumlusu ve hizmet sağlayıcı (gizlilik politikası ve kullanım koşullarıyla aynı).
+const String kProviderInfo = 'Albatix Software (Batuhan Özyildirim şahıs işletmesi)\n'
+    'Orhan Gazi Mahallesi 1683. Sokak No:14A D:22, Esenyurt/İstanbul';
 
 const _ink = Color(0xFF4A2B0F);
 const _inkSoft = Color(0xFF6D4C41);
@@ -23,6 +31,26 @@ const _gold = Color(0xFFD9B45C);
 
 /// Dış bağlantıyı tarayıcıda açar. Testlerde değiştirilebilir.
 Future<bool> _launchExternally(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+
+/// Yalnızca geçerli bir HTTPS adresi bağlantı olarak sunulur.
+bool isHttpsLink(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+}
+
+/// Bağlantıyı tarayıcıda açar; açılamazsa anlaşılır bir bildirim gösterir.
+Future<void> openExternalLink(BuildContext context, String url, {Future<bool> Function(Uri uri)? openUrl}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  var opened = false;
+  try {
+    opened = await (openUrl ?? _launchExternally)(Uri.parse(url));
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
+    showMagicSnack(messenger, 'Bağlantı açılamadı. Adresi kopyalayıp tarayıcıya yapıştırabilirsin.');
+  }
+}
 
 /// "Hakkında ve gizlilik": ebeveynler için ne olduğunu açık dille anlatır.
 /// Yapay zekâ bildirimi, hangi verinin nereye gittiği, çocuk güvenliği, silme
@@ -34,35 +62,20 @@ Future<bool> _launchExternally(Uri uri) => launchUrl(uri, mode: LaunchMode.exter
 class AboutScreen extends StatelessWidget {
   /// Normalde sabitler kullanılır; testlerde farklı değerler verilebilir.
   final String privacyPolicyUrl;
+  final String termsUrl;
   final String contactEmail;
   final Future<bool> Function(Uri uri) openUrl;
 
   const AboutScreen({
     super.key,
     this.privacyPolicyUrl = kPrivacyPolicyUrl,
+    this.termsUrl = kTermsUrl,
     this.contactEmail = kContactEmail,
     this.openUrl = _launchExternally,
   });
 
-  /// Yalnızca geçerli bir HTTPS adresi bağlantı olarak sunulur.
-  bool get _hasPrivacyPolicy {
-    final uri = Uri.tryParse(privacyPolicyUrl);
-    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
-  }
-
-  /// Gizlilik politikasını tarayıcıda açar.
-  Future<void> _openPrivacyPolicy(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    var opened = false;
-    try {
-      opened = await openUrl(Uri.parse(privacyPolicyUrl));
-    } catch (_) {
-      opened = false;
-    }
-    if (!opened) {
-      showMagicSnack(messenger, 'Bağlantı açılamadı. Adresi kopyalayıp tarayıcıya yapıştırabilirsin.');
-    }
-  }
+  bool get _hasPrivacyPolicy => isHttpsLink(privacyPolicyUrl);
+  bool get _hasTerms => isHttpsLink(termsUrl);
 
   @override
   Widget build(BuildContext context) {
@@ -171,14 +184,31 @@ class AboutScreen extends StatelessWidget {
                             ),
                             icon: const Icon(Icons.open_in_new_rounded),
                             label: const Text('Gizlilik politikasını aç'),
-                            onPressed: () => _openPrivacyPolicy(context),
+                            onPressed: () => openExternalLink(context, privacyPolicyUrl, openUrl: openUrl),
+                          ),
+                        ),
+                      if (_hasTerms)
+                        _Section(
+                          icon: Icons.gavel_rounded,
+                          title: 'Kullanım koşulları',
+                          body: 'Masal hakları, ücretler, cayma hakkı ve iade kullanım koşullarında yazar.\n$termsUrl',
+                          selectable: true,
+                          footer: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _ink,
+                              side: const BorderSide(color: _gold, width: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            ),
+                            icon: const Icon(Icons.open_in_new_rounded),
+                            label: const Text('Kullanım koşullarını aç'),
+                            onPressed: () => openExternalLink(context, termsUrl, openUrl: openUrl),
                           ),
                         ),
                       if (hasContact)
                         _Section(
                           icon: Icons.mail_outline_rounded,
                           title: 'İletişim',
-                          body: contactEmail,
+                          body: '$contactEmail\n\n$kProviderInfo',
                           selectable: true,
                         ),
                       const SizedBox(height: 4),
