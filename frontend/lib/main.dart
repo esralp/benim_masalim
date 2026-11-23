@@ -11,8 +11,10 @@ import 'presentation/screens/global_state.dart';
 import 'presentation/screens/loading_animation_screen.dart';
 import 'presentation/screens/saved_stories.dart';
 import 'presentation/screens/splash_screen.dart';
+import 'presentation/widgets/home_assets.dart';
 import 'presentation/widgets/magic_snack.dart';
 import 'services/billing_service.dart';
+import 'services/credits_service.dart';
 import 'services/flutter_story_service.dart';
 import 'utils/sound_helper.dart';
 
@@ -59,29 +61,42 @@ void main() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   _registerFontLicenses();
 
-  // Firebase yalnızca yapılandırılmış platformlarda (şu an Android) başlar.
-  // iOS/macOS için `flutterfire configure` çalıştırılana kadar
-  // DefaultFirebaseOptions hata fırlatır; bunu yakalayıp uygulamayı yine açıyoruz.
-  await _safely('Firebase', () async {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Ana menünün görselleri ve yazı tipleri hemen çözülmeye başlar (aşağıdaki adımlarla aynı anda);
+  // menü açıldığında ilk karede eksiksiz görünür.
+  final homeReady = HomeAssets.warmUp();
 
-    // App Check: backend'e giden her isteğe "bu istek gerçek Benim Masalım
-    // uygulamasından geliyor" diyen bir jeton ekler. Release'te Google Play
-    // Integrity kullanılır; debug'da ise konsola yazılan debug jetonu
-    // (Firebase Console > App Check'e eklenmesi gerekir) kullanılır.
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: kReleaseMode ? AndroidProvider.playIntegrity : AndroidProvider.debug,
-      appleProvider: kReleaseMode ? AppleProvider.appAttestWithDeviceCheckFallback : AppleProvider.debug,
-    );
-  });
+  // Birbirinden bağımsız açılış adımları aynı anda yürür (Android'in açılış ekranı kısa sürsün).
+  await Future.wait([
+    // Firebase yalnızca yapılandırılmış platformlarda (şu an Android) başlar.
+    // iOS/macOS için `flutterfire configure` çalıştırılana kadar
+    // DefaultFirebaseOptions hata fırlatır; bunu yakalayıp uygulamayı yine açıyoruz.
+    _safely('Firebase', () async {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  await _safely('sesler', SoundHelper.preloadSounds); // Sesleri önceden yükle ki gecikme olmasın
-  await _safely('resim klasörü', StoryImages.init); // Masal resimlerinin klasörünü hazırla
+      // App Check: backend'e giden her isteğe "bu istek gerçek Benim Masalım
+      // uygulamasından geliyor" diyen bir jeton ekler. Release'te Google Play
+      // Integrity kullanılır; debug'da ise konsola yazılan debug jetonu
+      // (Firebase Console > App Check'e eklenmesi gerekir) kullanılır.
+      await FirebaseAppCheck.instance.activate(
+        androidProvider: kReleaseMode ? AndroidProvider.playIntegrity : AndroidProvider.debug,
+        appleProvider: kReleaseMode ? AppleProvider.appAttestWithDeviceCheckFallback : AppleProvider.debug,
+      );
+    }),
+    _safely('sesler', SoundHelper.preloadSounds), // Sesleri önceden yükle ki gecikme olmasın
+    _safely('resim klasörü', StoryImages.init), // Masal resimlerinin klasörünü hazırla
+    // Cihazda daha önce kaydedilmiş çocuk profili var mı diye bak.
+    // Varsa splash/tanışma ekranı bir daha gösterilmeyecek (uygulama silinip
+    // yeniden yüklenmediği sürece). Başarımlar da profillerin içinde yüklenir.
+    _safely('profiller', GlobalState.loadProfiles),
+    // Menüdeki rozet için son bilinen masal hakları (sunucu cevabı gelene kadar bu görünür).
+    _safely('masal hakları', CreditsService.instance.loadCached),
+  ]);
 
-  // Cihazda daha önce kaydedilmiş çocuk profili var mı diye bak.
-  // Varsa splash/tanışma ekranı bir daha gösterilmeyecek (uygulama silinip
-  // yeniden yüklenmediği sürece). Başarımlar da profillerin içinde yüklenir.
-  await _safely('profiller', GlobalState.loadProfiles);
+  final hasExistingProfile = GlobalState.profiles.isNotEmpty;
+  if (hasExistingProfile && Firebase.apps.isNotEmpty) {
+    // Uygulama menüyle açılacak: güncel haklar şimdiden istenir (menü açılınca rozet bu isteğe katılır).
+    unawaited(CreditsService.instance.refresh());
+  }
 
   // Google Play ödemeleri: uygulama açıkken tamamlanan ödemeler (ör. onay bekleyen bir ödeme sonradan
   // onaylanınca) yakalanıp sunucuya doğrulatılır.
@@ -93,7 +108,11 @@ void main() async {
     PlayBilling.instance.start();
   });
 
-  runApp(BenimMasalimApp(hasExistingProfile: GlobalState.profiles.isNotEmpty));
+  // Menü açılacaksa görselleri hazır olsun (genelde yukarıdaki adımlar bitmeden hazır olur; en fazla
+  // birkaç saniye beklenir). İlk kurulumda tanışma ekranı beklemeden açılır, menü görselleri bu sırada hazırlanır.
+  if (hasExistingProfile) await homeReady;
+
+  runApp(BenimMasalimApp(hasExistingProfile: hasExistingProfile));
 
   // Uygulama kapalıyken tamamlanmış ya da yarım kalmış satın almaları tamamla (hak ekletilir).
   if (Firebase.apps.isNotEmpty) {

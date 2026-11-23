@@ -11,6 +11,7 @@ import 'profile_screen.dart';
 import 'global_state.dart';
 import 'story_request.dart';
 import '../widgets/credits_badge.dart';
+import '../widgets/home_assets.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magical_clouds.dart';
 import '../widgets/parental_notice.dart';
@@ -36,7 +37,9 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Masal hakları (köşedeki rozet). İlk açılışta cihaz hesabı da burada açılır: 3 hoş geldin
-    // masalı ve aylık ücretsiz masal takvimi bu andan başlar. Sorun olursa rozet görünmez.
+    // masalı ve aylık ücretsiz masal takvimi bu andan başlar. Rozet bu sırada telefonda kayıtlı son
+    // değeri gösterir (bkz. CreditsService.loadCached); uygulama menüyle açılıyorsa istek main'de
+    // zaten başlamıştır, burada ona katılınır. Sorun olursa ve kayıtlı değer de yoksa rozet görünmez.
     CreditsService.instance.refresh();
   }
 
@@ -59,25 +62,30 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
     super.didChangeDependencies();
     if (!_isPrecaching) {
       _isPrecaching = true;
-      // İlerideki sayfalarda (hikaye oluşturma, okuma vb.) kullanılacak
-      // ağır görselleri önceden belleğe yüklüyoruz ki sayfa geçişinde gecikme olmasın.
-      precacheImage(const AssetImage('assets/images/arkaplan.jpg'), context);
-      precacheImage(const AssetImage('assets/images/ayicik_karistiriyor.webp'), context);
-      precacheImage(const AssetImage('assets/images/ayicik_alt_resim2.webp'), context);
-      precacheImage(const AssetImage('assets/images/parsomen_yirtik.webp'), context);
-      precacheImage(const AssetImage('assets/images/buton_ahsap_yeni.webp'), context);
-      precacheImage(const AssetImage('assets/images/buton_gumus_yeni.webp'), context);
-      precacheImage(const AssetImage('assets/images/buton_koyu_yeni.webp'), context);
-      // Seçim sihirbazı (ilk adım) ve kahraman ekleme ekranı: ağır görseller önceden çözülsün,
-      // sayfa geçişinde takılma olmasın.
-      precacheImage(const AssetImage('assets/images/ayicik_bos_kazan.webp'), context);
-      precacheImage(const AssetImage('assets/images/tema_kutusu.webp'), context);
-      precacheImage(const AssetImage('assets/images/gecis_efekti_on.webp'), context);
-      precacheImage(const AssetImage('assets/images/gecis_efekti_arka.webp'), context);
-      precacheImage(const AssetImage('assets/images/buton_kendi_tema.webp'), context);
-      precacheImage(const AssetImage('assets/images/waving_bear.webp'), context);
-      precacheImage(const AssetImage('assets/images/cimen.webp'), context);
+      // Menünün kendi görselleri açılışta hazırlanır (bkz. HomeAssets); ileriki sayfalarınkiler
+      // menü ilk çizildikten SONRA yüklenir ki onlarla yarışıp menüyü geciktirmesin.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _precacheNextScreens();
+      });
     }
+  }
+
+  /// İlerideki sayfalarda (hikaye oluşturma, okuma vb.) kullanılacak ağır görselleri önceden
+  /// belleğe yüklüyoruz ki sayfa geçişinde gecikme olmasın.
+  void _precacheNextScreens() {
+    precacheImage(const AssetImage('assets/images/arkaplan.jpg'), context);
+    precacheImage(const AssetImage('assets/images/ayicik_karistiriyor.webp'), context);
+    precacheImage(const AssetImage('assets/images/ayicik_alt_resim2.webp'), context);
+    precacheImage(const AssetImage('assets/images/parsomen_yirtik.webp'), context);
+    // Seçim sihirbazı (ilk adım) ve kahraman ekleme ekranı: ağır görseller önceden çözülsün,
+    // sayfa geçişinde takılma olmasın.
+    precacheImage(const AssetImage('assets/images/ayicik_bos_kazan.webp'), context);
+    precacheImage(const AssetImage('assets/images/tema_kutusu.webp'), context);
+    precacheImage(const AssetImage('assets/images/gecis_efekti_on.webp'), context);
+    precacheImage(const AssetImage('assets/images/gecis_efekti_arka.webp'), context);
+    precacheImage(const AssetImage('assets/images/buton_kendi_tema.webp'), context);
+    precacheImage(const AssetImage('assets/images/waving_bear.webp'), context);
+    precacheImage(const AssetImage('assets/images/cimen.webp'), context);
   }
 
   /// "Maceramı Başlat": ilk seferde ebeveyne kısa bir bilgilendirme gösterir
@@ -122,7 +130,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
             child: Container(
               decoration: const BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage('assets/images/arkaplan_iki_bulut.jpg'),
+                  image: AssetImage(HomeAssets.background),
                   fit: BoxFit.cover,
                 ),
               ),
@@ -158,7 +166,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
                             child: ImageFiltered(
                               imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                               child: Image.asset(
-                                'assets/images/kitap.webp',
+                                HomeAssets.book,
                                 fit: BoxFit.contain,
                                 color: const Color(0x735C3A14),
                                 colorBlendMode: BlendMode.srcIn,
@@ -168,7 +176,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
 
                           // KİTAP
                           Image.asset(
-                            'assets/images/kitap.webp',
+                            HomeAssets.book,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.medium,
                           ),
@@ -188,7 +196,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
                           child: ImageFiltered(
                             imageFilter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                             child: Image.asset(
-                              'assets/images/logo.webp',
+                              HomeAssets.logo,
                               fit: BoxFit.contain,
                               color: const Color(0x735C3A14),
                               colorBlendMode: BlendMode.srcIn,
@@ -197,7 +205,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
                         ),
                         // GERÇEK LOGO
                         Image.asset(
-                          'assets/images/logo.webp',
+                          HomeAssets.logo,
                           fit: BoxFit.contain,
                           filterQuality: FilterQuality.medium,
                         ),
@@ -210,7 +218,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
                     child: Column(
                       children: [
                         SignButton(
-                          asset: 'assets/images/buton_ahsap_yeni.webp',
+                          asset: HomeAssets.buttonWood,
                           label: 'Maceramı Başlat',
                           textColor: const Color(0xFFFFF0D0),
                           shadowColor: const Color(0xCC3A2208),
@@ -219,7 +227,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
                         ),
                         SizedBox(height: buttonGap),
                         SignButton(
-                          asset: 'assets/images/buton_gumus_yeni.webp',
+                          asset: HomeAssets.buttonSilver,
                           label: 'Kütüphane',
                           textColor: const Color(0xFF3E4A55),
                           shadowColor: const Color(0x88FFFFFF),
@@ -230,7 +238,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
                         ),
                         SizedBox(height: buttonGap),
                         SignButton(
-                          asset: 'assets/images/buton_koyu_yeni.webp',
+                          asset: HomeAssets.buttonDark,
                           label: 'Profil ve Başarılar',
                           textColor: const Color(0xFFF5D9A8),
                           shadowColor: const Color(0xCC241202),

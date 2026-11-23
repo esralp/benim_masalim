@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:benim_masalim/presentation/screens/credits_screen.dart';
 import 'package:benim_masalim/presentation/screens/loading_animation_screen.dart';
 import 'package:benim_masalim/presentation/widgets/credits_badge.dart';
@@ -249,6 +252,23 @@ void main() {
       expect(find.text('Masal hakkı al'), findsOneWidget);
     });
 
+    testWidgets('hiç değer yokken sunucuya sorulurken yerinde yükleniyor simgesi; cevap gelince sayı', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: CreditsBadge(onTap: () {})))));
+      CreditsService.instance.loading.value = true;
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.bySemanticsLabel('Masal haklarım yükleniyor'), findsOneWidget);
+      CreditsService.instance.state.value = _three;
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'kayıtlı ya da gelen değer varsa beklenmez');
+      expect(find.text('3 masal hakkı'), findsOneWidget);
+      CreditsService.instance.state.value = null;
+      CreditsService.instance.loading.value = false;
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'öğrenilemediyse rozet görünmez');
+      expect(find.textContaining('masal hakkı'), findsNothing);
+    });
+
     testWidgets('ana menüde rozet var; dokununca Masal Haklarım açılır', (tester) async {
       _phone(tester);
       CreditsService.instance.state.value = _three;
@@ -259,6 +279,70 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.byType(CreditsScreen), findsOneWidget);
+    });
+  });
+
+  group('kayıtlı haklar (açılışta rozet sunucuyu beklemez)', () {
+    test('sunucudan gelen değer telefona yazılır; uygulama yeniden açılınca aynen geri okunur', () async {
+      final next = DateTime.utc(2026, 12, 23, 9, 30).toLocal();
+      await CreditsService.instance.loadCached();
+      expect(CreditsService.instance.state.value, isNull, reason: 'ilk açılışta kayıt yok');
+      CreditsService.instance.debugCall = (name, data, {limitedUse = false}) async => {
+            'accountTag': 'abc123',
+            'credits': {
+              'total': 2,
+              'welcomeLeft': 1,
+              'paidCredits': 1,
+              'monthlyAvailable': false,
+              'nextMonthlyAt': next.toUtc().toIso8601String(),
+            },
+          };
+      await CreditsService.instance.refresh();
+      await pumpEventQueue();
+      final saved = CreditsService.instance.state.value;
+      expect(saved?.total, 2);
+
+      CreditsService.instance.debugReset(); // uygulama kapandı
+      await CreditsService.instance.loadCached(); // yeniden açıldı
+      expect(CreditsService.instance.state.value, saved);
+      expect(CreditsService.instance.state.value?.nextMonthlyAt, next);
+      expect(CreditsService.instance.accountTag, isNull, reason: 'hesap etiketi saklanmaz; satın almada sunucudan alınır');
+    });
+
+    test('masal yazınca ya da hak bitince gelen yeni değer de kaydedilir', () async {
+      await CreditsService.instance.loadCached();
+      CreditsService.instance.state.value = _three;
+      CreditsService.instance.state.value = const CreditsState(total: 0, welcomeLeft: 0, paidCredits: 0, monthlyAvailable: false);
+      await pumpEventQueue();
+      CreditsService.instance.debugReset();
+      await CreditsService.instance.loadCached();
+      expect(CreditsService.instance.state.value?.total, 0);
+    });
+
+    test('kayıtlı değer, sunucudan gelmiş daha yeni değerin üstüne yazılmaz', () async {
+      SharedPreferences.setMockInitialValues({'credits_cache_v1': jsonEncode(_three.toMap())});
+      const fresh = CreditsState(total: 1, welcomeLeft: 0, paidCredits: 1, monthlyAvailable: false);
+      CreditsService.instance.state.value = fresh;
+      await CreditsService.instance.loadCached();
+      expect(CreditsService.instance.state.value, fresh);
+    });
+
+    test('bozuk kayıt uygulamayı bozmaz: değer bilinmiyor sayılır', () async {
+      SharedPreferences.setMockInitialValues({'credits_cache_v1': '{bozuk'});
+      await CreditsService.instance.loadCached();
+      expect(CreditsService.instance.state.value, isNull);
+    });
+
+    test('yükleniyor bilgisi: istek sürerken true, bitince (hata olsa da) false', () async {
+      final gate = Completer<Map<String, dynamic>>();
+      CreditsService.instance.debugCall = (name, data, {limitedUse = false}) => gate.future;
+      final pending = CreditsService.instance.refresh();
+      expect(CreditsService.instance.loading.value, isFalse, reason: 'ekran çizilirken bildirim gitmez');
+      await pumpEventQueue();
+      expect(CreditsService.instance.loading.value, isTrue);
+      gate.completeError(Exception('internet yok'));
+      expect(await pending, isNull);
+      expect(CreditsService.instance.loading.value, isFalse);
     });
   });
 
