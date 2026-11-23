@@ -27,7 +27,7 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
 - **Gizlilik politikası adresi:** `lib/presentation/screens/about_screen.dart` içindeki
   `kPrivacyPolicyUrl` = Claude'da yayınlanan sayfa (https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx).
   Herkese açık paylaşılmış olmalı ve Play Console'daki adresle AYNI olmalı. Hakkında ekranında
-  "Gizlilik politikasını aç" düğmesi çıkar; çocuk tarayıcıya gidemesin diye önce yetişkin sorusu sorulur.
+  "Gizlilik politikasını aç" düğmesi çıkar ve sayfayı tarayıcıda açar.
 - **İletişim e-postası:** aynı dosyadaki `kContactEmail` = developer@albatixsoft.com (veri silme talepleri).
 - **Ebeveyn bilgilendirme metni:** `lib/presentation/widgets/parental_notice.dart` ve
   `about_screen.dart`'taki metinler kısa bir bilgilendirmedir, hukuki metin DEĞİLDİR. Gizlilik
@@ -78,10 +78,14 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
 - **Çocuğun adı telefondan çıkmaz:** `lib/services/name_privacy.dart`. Yapay zekâya gerçek ad yerine aynı ses
   sınıfından (son ünlü + bitiş harfi) bir yer tutucu ad gider; masal gelince telefonda gerçek adla değiştirilir,
   böylece Türkçe ekler doğru kalır. Bildirimlerden ad "[ad]" olarak çıkarılır. `test/name_privacy_test.dart`.
-- **Yetişkin kapısı:** `ParentalGate` (`widgets/parental_gate.dart`): çocuğun yanlışlıkla ya da
-  kendi başına yapmaması gereken işlemlerin (verinin yapay zekâya gönderilmesini onaylamak, dış
-  bağlantı açmak) önünde, iki basamaklı × tek basamaklı bir çarpma sorusu sorar. Yeni bir dış
-  bağlantı ya da onay eklenirse mutlaka bundan geçirilmelidir.
+- **Yetişkin kapısı YOK:** kullanıcı kararıyla (23 Kasım 2026) uygulamanın hiçbir yerinde çarpma sorusu
+  yok (ebeveyn bilgilendirmesi, satın alma, dış bağlantılar). Satın almayı Google Play'in ekranı onaylatır;
+  metinler ebeveynlere Play Store'da satın alma kimlik doğrulamasını açmayı önerir.
+  `test/parental_notice_test.dart` kapının geri gelmediğini denetler.
+- **Profil düzenleme:** Profiller ekranında uzun bas → Düzenle / Sil. Düzenle, kahraman formunu
+  (`SplashScreen(editing: profil)`) dolu açar; kimlik, masallar, okuma sayısı ve başarımlar korunur.
+- **Başarımlar:** 25 başarım (`GlobalState.allAchievements`), kuralları `services/achievement_service.dart`:
+  masal kaydedilince sayı/çeşitlilik/zaman/macera, masal sonuna kadar okununca okuma başarımları.
 - **Geri düğmesi:** ekranların sol üstünde `MagicIconButton.back` kullanılır (krem zemin, kahverengi
   çerçeve). Düz siyah ok kullanılmaz; `test/magic_dialog_test.dart` denetler.
 - **Hata mesajları:** kullanıcıya ham hata metni (`$e`) gösterilmez; teknik ayrıntı `debugPrint` ile

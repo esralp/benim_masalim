@@ -170,9 +170,13 @@ void main() {
       await _pumpUntil(tester, () => find.text('2').evaluate().isNotEmpty);
       expect(find.text('2'), findsOneWidget, reason: 'Ela\'nın 2 masalı var');
 
-      // Aktif çocuk Ela'yı sil.
+      // Aktif çocuk Ela'yı sil: uzun bas → seçenekler (Düzenle / Sil) → Sil → onay.
       await tester.longPress(find.text('Ela'));
       await tester.pumpAndSettleSafe();
+      expect(find.text('Düzenle'), findsOneWidget);
+      await tester.tap(find.text('Sil'));
+      await tester.pumpAndSettleSafe();
+      expect(find.text('Profili Sil'), findsOneWidget, reason: 'silmeden önce onay sorulmalı');
       await tester.tap(find.text('Sil'));
       await tester.pump();
       await _pumpUntil(tester, () => find.text('2').evaluate().isEmpty);
@@ -184,6 +188,97 @@ void main() {
       // testte gerçek ve sahte zaman bölgelerini aynı kayıt kilidinde karıştırmamak için.
       final saved = jsonDecode(File('${_root.path}/saved_stories.json').readAsStringSync()) as List;
       expect(saved.map((e) => (e as Map)['id']), ['3']);
+    });
+  });
+
+  group('profil düzenleme', () {
+    testWidgets('uzun bas → Düzenle: form mevcut bilgilerle dolu; kaydedince profil güncellenir, kimlik/başarım/okuma korunur',
+        (tester) async {
+      phoneSize(tester);
+      GlobalState.profiles
+        ..add(ChildProfile(
+          id: 'ela',
+          name: 'Ela',
+          age: 6,
+          gender: 'kız',
+          readCount: 3,
+          usedThemes: ['Orman'],
+          achievements: {'first_story'},
+        ))
+        ..add(ChildProfile(id: 'can', name: 'Can', age: 7, gender: 'erkek'));
+      await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+      await _settleIo(tester);
+
+      await tester.longPress(find.text('Ela'));
+      await tester.pumpAndSettleSafe();
+      expect(find.text('Düzenle'), findsOneWidget);
+      expect(find.text('Sil'), findsOneWidget);
+      await tester.tap(find.text('Düzenle'));
+      await tester.pumpAndSettleSafe();
+
+      // Bilgiler aynen aktarıldı.
+      expect(find.text('Kahramanı Düzenle'), findsOneWidget);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'Ela');
+      expect(find.text('6'), findsOneWidget);
+      expect(find.text('Kaydet'), findsOneWidget);
+
+      // Kullanıcı değiştiriyor: ad, yaş, cinsiyet.
+      await tester.enterText(find.byType(TextFormField), 'Elif');
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pump();
+      await tester.tap(find.text('Erkek'));
+      await tester.pump();
+      await tester.tap(find.text('Kaydet'));
+      await tester.pump();
+      await _settleIo(tester);
+      await tester.pumpAndSettleSafe();
+
+      final ela = GlobalState.profiles.first;
+      expect((ela.id, ela.name, ela.age, ela.gender), ('ela', 'Elif', 7, 'erkek'));
+      expect(ela.readCount, 3, reason: 'okuma sayısı korunmalı');
+      expect(ela.achievements, {'first_story'}, reason: 'başarımlar korunmalı');
+      expect(ela.usedThemes, ['Orman']);
+      expect(GlobalState.profiles.map((p) => p.name), ['Elif', 'Can'], reason: 'sıra değişmemeli');
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.text('Elif'), findsOneWidget);
+      expect(find.text('Profil güncellendi ✨'), findsOneWidget);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('child_profiles')!.first, contains('"name":"Elif"'), reason: 'cihaza kaydedilmeli');
+    });
+
+    testWidgets('tek profil varken Sil seçeneği yok; değiştirmeden Kaydet ve Vazgeç profili değiştirmez', (tester) async {
+      phoneSize(tester);
+      GlobalState.profiles.add(ChildProfile(id: 'ela', name: 'Ela', age: 6, gender: 'kız'));
+      await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+      await _settleIo(tester);
+      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun bas.'), findsOneWidget);
+
+      await tester.longPress(find.text('Ela'));
+      await tester.pumpAndSettleSafe();
+      expect(find.text('Sil'), findsNothing);
+      expect(find.textContaining('silinemez'), findsOneWidget);
+
+      // Değiştirmeden kaydet: "güncellendi" denmez.
+      await tester.tap(find.text('Düzenle'));
+      await tester.pumpAndSettleSafe();
+      await tester.tap(find.text('Kaydet'));
+      await tester.pump();
+      await _settleIo(tester);
+      await tester.pumpAndSettleSafe();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.text('Profil güncellendi ✨'), findsNothing);
+
+      // Yazıp vazgeç: kaydedilmez.
+      await tester.longPress(find.text('Ela'));
+      await tester.pumpAndSettleSafe();
+      await tester.tap(find.text('Düzenle'));
+      await tester.pumpAndSettleSafe();
+      await tester.enterText(find.byType(TextFormField), 'Zeynep');
+      await tester.tap(find.byTooltip('Vazgeç'));
+      await tester.pumpAndSettleSafe();
+      expect(GlobalState.profiles.single.name, 'Ela');
+      expect(find.text('Ela'), findsOneWidget);
     });
   });
 }

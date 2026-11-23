@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../services/achievement_service.dart';
 import '../../services/flutter_story_service.dart';
+import '../widgets/achievement_overlay.dart';
 import '../../utils/sound_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
@@ -62,11 +64,19 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
   /// Masal SONUNA ulaşılınca "Okunan masal" sayısını bir artırır. (Eskiden ekran
   /// açılır açılmaz artıyordu: sadece ilk sayfaya bakmak ya da kütüphaneden
   /// bir masalı açıp kapatmak da "okunmuş" sayılıyordu.)
-  void _countRead() {
+  Future<void> _countRead() async {
     if (_readCounted) return;
     _readCounted = true;
     GlobalState.profileFor(widget.request.childId).readCount++;
-    GlobalState.saveProfiles();
+    await GlobalState.saveProfiles();
+
+    // Okuma başarımları ("Kitap Kurdu", "Okuma Şampiyonu"): kazanıldıysa burada gösterilir.
+    final unlocked = await AchievementService.awardForRead(widget.request.childId);
+    for (final id in unlocked) {
+      if (!mounted) return;
+      final matches = GlobalState.allAchievements.where((a) => a.id == id);
+      if (matches.isNotEmpty) await showAchievementOverlay(context, matches.first);
+    }
   }
 
   void _nextPage() {

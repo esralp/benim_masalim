@@ -6,15 +6,15 @@ import '../../services/credits_service.dart';
 import '../../utils/turkish_date.dart';
 import 'magic_dialog.dart';
 import 'magic_snack.dart';
-import 'parental_gate.dart';
 
 const _inkSoft = Color(0xFF6D4C41);
 const _gold = Color(0xFFD9B45C);
 
 /// Masal hakkı bittiğinde gösterilen pencere ve satın alma akışı.
 ///
-/// Akış: bilgi penceresi (fiyat Google Play'den) → yetişkin kapısı (çocuk kendi başına satın alamasın;
-/// Google Play Aileler politikası) → Google Play ödeme ekranı → sunucu doğrulaması → hak eklendi.
+/// Akış: bilgi penceresi (fiyat Google Play'den) → Google Play ödeme ekranı → sunucu doğrulaması →
+/// hak eklendi. (Yetişkin sorusu kullanıcının kararıyla kaldırıldı; ödemeyi Google Play'in kendi ekranı
+/// onaylatır. Ebeveynler Play Store ayarlarından her satın almada kimlik doğrulama isteyebilir.)
 class CreditsPaywall {
   CreditsPaywall._();
 
@@ -30,12 +30,10 @@ class CreditsPaywall {
     return buyOneStory(context, billing: gateway);
   }
 
-  /// Yetişkin kapısı → Google Play ödemesi → sunucu doğrulaması. Hak eklenirse true.
+  /// Google Play ödemesi → sunucu doğrulaması. Hak eklenirse true.
   static Future<bool> buyOneStory(BuildContext context, {BillingGateway? billing}) async {
     final gateway = billing ?? PlayBilling.gateway;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    if (!await ParentalGate.pass(context)) return false;
-    if (!context.mounted) return false;
 
     final product = await _withProgress(context, 'Mağazaya bağlanılıyor', gateway.loadProduct(kStoryProductId));
     if (!context.mounted) return false;
@@ -180,11 +178,11 @@ class _PaywallDialogState extends State<PaywallDialog> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.lock_outline_rounded, size: 18, color: Color(0xFFB8860B)),
+                const Icon(Icons.verified_user_outlined, size: 18, color: Color(0xFFB8860B)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Ödeme Google Play ile yapılır. Önce bir yetişkin sorusu sorulur.',
+                    'Ödeme Google Play ile güvenle yapılır.',
                     style: GoogleFonts.fredoka(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: _inkSoft),
                   ),
                 ),

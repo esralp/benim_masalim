@@ -73,7 +73,7 @@ sertifikalı reklam SDK'ları kullanılabilir; ayrıntı için sohbet notlarına
 ### Uygulama erişimi
 **Tüm işlevler özel erişim gerektirmeden kullanılabilir.** Üyelik ya da giriş yok (anonim oturum
 uygulama içinde kendiliğinden açılır). İncelemeci için not: ilk masaldan önce ebeveyn bilgilendirmesi
-ve basit bir çarpma sorusu (yetişkin kapısı) çıkar; soruyu çözmek yeterlidir.
+çıkar; "Anladım, devam et" yeterlidir. Uygulamada yetişkin sorusu (çarpma sorusu) yoktur.
 
 ### Ülkeler
 Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke eklenirse COPPA/GDPR için politika ve uygulama yeniden ele alınmalı).
@@ -89,7 +89,7 @@ Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke 
 Dürüst ve temkinli cevap ver:
 - Kullanıcılar birbiriyle iletişim kurabiliyor / içerik paylaşabiliyor mu? **Hayır.**
 - Konum paylaşımı? **Hayır.** Sınırsız internet erişimi (tarayıcı)? **Hayır.**
-- Dijital satın alma? **Evet** (uygulama içi masal hakkı; satın almadan önce yetişkin sorusu).
+- Dijital satın alma? **Evet** (uygulama içi masal hakkı, Google Play ödemesi).
 - Şiddet / korku: Masallar çocuğa uygun yazdırılır ama ton seçeneklerinde **"Korkunç"** var ve içerik
   yapay zekâ ile üretiliyor. Hafif, fantastik gerilim olabileceğini dikkate alarak cevapla.
 
@@ -146,9 +146,9 @@ Benim Masalım, çocuğunuzu masalın kahramanı yapan bir masal uygulamasıdır
 
 Ebeveynler için:
 • Masallar yapay zekâ ile yazılır; bu, uygulamada ve her masalın sonunda belirtilir. Çocuğunuzla birlikte okumanızı öneririz.
-• İlk masaldan önce kısa bir bilgilendirme gösterilir ve onayınız istenir; onay ve uygulama dışına giden bağlantılar bir yetişkin sorusuyla korunur.
+• İlk masaldan önce ebeveynlere kısa bir bilgilendirme gösterilir.
 • Uygulamada reklam yoktur.
-• İlk 3 masal hediye; her ay 1 masal daha ücretsiz. Daha fazlası için uygulama içinden masal hakkı alınabilir; satın almalar yetişkin sorusuyla korunur.
+• İlk 3 masal hediye; her ay 1 masal daha ücretsiz. Daha fazlası için uygulama içinden masal hakkı alınabilir. Çocuğunuzun kendi başına satın almaması için Play Store ayarlarından satın almalarda kimlik doğrulamayı açmanızı öneririz.
 • Çocuk profilleri ve kaydedilen masallar yalnızca telefonunuzda saklanır.
 • Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bize bildirebilirsiniz.
 

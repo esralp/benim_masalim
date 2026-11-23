@@ -375,17 +375,17 @@ void main() {
   });
 
   group('profil ve kütüphane', () {
-    testWidgets('profil: silme ipucu yalnızca birden fazla çocuk varken görünür', (tester) async {
+    testWidgets('profil: düzenleme/silme ipucu her zaman görünür (tek çocuk da düzenlenebilir)', (tester) async {
       await _precache(tester, ['arkaplan_iki_bulut.jpg']);
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
       await _settleIo(tester);
-      expect(find.textContaining('uzun bas'), findsNothing, reason: 'tek çocuk silinemez; ipucu gereksiz');
+      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun bas.'), findsOneWidget);
 
       GlobalState.profiles.add(ChildProfile(id: 'can', name: 'Can', age: 7, gender: 'erkek'));
       await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
       await _settleIo(tester);
-      expect(find.text('Bir profili silmek için üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun bas.'), findsOneWidget);
     });
 
     testWidgets('profil: başarım kartları küçük ekranda ve büyük yazıda taşmaz', timeout: const Timeout(Duration(seconds: 90)),

@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
-import '../widgets/parental_gate.dart';
 
 /// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Boşken (ya da https değilken)
 /// ekranda hiçbir bağlantı gösterilmez. Play Console'daki gizlilik politikası alanıyla AYNI olmalı.
@@ -51,10 +50,9 @@ class AboutScreen extends StatelessWidget {
     return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
   }
 
-  /// Çocuk uygulamadan çıkıp tarayıcıya gidemesin: önce yetişkin sorusu.
+  /// Gizlilik politikasını tarayıcıda açar.
   Future<void> _openPrivacyPolicy(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (!await ParentalGate.pass(context)) return;
     var opened = false;
     try {
       opened = await openUrl(Uri.parse(privacyPolicyUrl));
@@ -137,8 +135,9 @@ class AboutScreen extends StatelessWidget {
                         title: 'Masal hakları',
                         body: 'Uygulamayı ilk kez yükleyen her cihaza 3 ücretsiz masal hediye edilir; uygulamayı ilk '
                             'kullandığınız günden 1 ay sonra başlayarak her ay 1 ücretsiz masal daha kazanılır. Daha fazlası '
-                            'için Google Play üzerinden masal hakkı satın alınabilir; satın almadan önce bir yetişkin sorusu '
-                            'sorulur. Kalan haklar ana menüdeki masal hakkı rozetinde görünür.',
+                            'için Google Play üzerinden masal hakkı satın alınabilir. Çocuğunuzun kendi başına satın '
+                            'almaması için Play Store ayarlarından her satın almada kimlik doğrulama isteyebilirsiniz. '
+                            'Kalan haklar ana menüdeki masal hakkı rozetinde görünür.',
                       ),
                       const _Section(
                         icon: Icons.shield_outlined,
@@ -162,8 +161,7 @@ class AboutScreen extends StatelessWidget {
                         _Section(
                           icon: Icons.link_rounded,
                           title: 'Gizlilik politikası',
-                          body: 'Tam metin için aşağıdaki düğmeye dokunun. Tarayıcıda açılır; önce bir yetişkin '
-                              'sorusu sorulur.\n$privacyPolicyUrl',
+                          body: 'Tam metin için aşağıdaki düğmeye dokunun; tarayıcıda açılır.\n$privacyPolicyUrl',
                           selectable: true,
                           footer: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(

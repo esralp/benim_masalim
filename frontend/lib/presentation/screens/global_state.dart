@@ -11,6 +11,14 @@ class ChildProfile {
   int readCount;
   List<String> usedThemes;
 
+  /// Masallarda kullanılan farklı mekânlar, tonlar, havalar, yoldaşlar ve dersler
+  /// (çeşitlilik başarımları için: "Dünya Gezgini", "Duygu Gezgini"...).
+  List<String> usedPlaces;
+  List<String> usedTones;
+  List<String> usedSeasons;
+  List<String> usedFriends;
+  List<String> usedLessons;
+
   /// Bu çocuğun kazandığı başarımların kimlikleri. Başarımlar her çocuğa
   /// özeldir (eskiden tek bir ortak küme vardı; ikinci çocuk birincinin
   /// başarımlarını "kazanmış" görünüyordu).
@@ -23,9 +31,36 @@ class ChildProfile {
     required this.gender,
     this.readCount = 0,
     List<String>? usedThemes,
+    List<String>? usedPlaces,
+    List<String>? usedTones,
+    List<String>? usedSeasons,
+    List<String>? usedFriends,
+    List<String>? usedLessons,
     Set<String>? achievements,
   })  : usedThemes = usedThemes ?? [],
+        usedPlaces = usedPlaces ?? [],
+        usedTones = usedTones ?? [],
+        usedSeasons = usedSeasons ?? [],
+        usedFriends = usedFriends ?? [],
+        usedLessons = usedLessons ?? [],
         achievements = achievements ?? {};
+
+  /// Ad, yaş ya da cinsiyet düzenlenince kullanılır: kimlik, okuma sayısı, başarımlar ve
+  /// çeşitlilik kayıtları AYNEN korunur (masallar kimliğe bağlı olduğu için kaybolmaz).
+  ChildProfile copyWith({String? name, int? age, String? gender}) => ChildProfile(
+        id: id,
+        name: name ?? this.name,
+        age: age ?? this.age,
+        gender: gender ?? this.gender,
+        readCount: readCount,
+        usedThemes: [...usedThemes],
+        usedPlaces: [...usedPlaces],
+        usedTones: [...usedTones],
+        usedSeasons: [...usedSeasons],
+        usedFriends: [...usedFriends],
+        usedLessons: [...usedLessons],
+        achievements: {...achievements},
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -34,8 +69,15 @@ class ChildProfile {
         'gender': gender,
         'readCount': readCount,
         'usedThemes': usedThemes,
+        'usedPlaces': usedPlaces,
+        'usedTones': usedTones,
+        'usedSeasons': usedSeasons,
+        'usedFriends': usedFriends,
+        'usedLessons': usedLessons,
         'achievements': achievements.toList(),
       };
+
+  static List<String> _strings(Object? raw) => (raw as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
 
   factory ChildProfile.fromJson(Map<String, dynamic> json) => ChildProfile(
         // Geriye dönük uyumluluk: kimliği olmayan eski profillerde ve eski
@@ -47,7 +89,13 @@ class ChildProfile {
         age: json['age'] as int,
         gender: json['gender'] as String,
         readCount: json['readCount'] as int? ?? 0,
-        usedThemes: (json['usedThemes'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+        usedThemes: _strings(json['usedThemes']),
+        // Eski kayıtlarda bu alanlar yok: boş liste (çeşitlilik bu sürümden itibaren sayılır).
+        usedPlaces: _strings(json['usedPlaces']),
+        usedTones: _strings(json['usedTones']),
+        usedSeasons: _strings(json['usedSeasons']),
+        usedFriends: _strings(json['usedFriends']),
+        usedLessons: _strings(json['usedLessons']),
         achievements: (json['achievements'] as List<dynamic>?)?.map((e) => e.toString()).toSet() ?? {},
       );
 }
@@ -214,6 +262,123 @@ class GlobalState {
       description: 'Kitaplığında 7 masal biriktirdin.',
       icon: Icons.library_books_rounded,
       color: Color(0xFF4DD0E1),
+    ),
+    // ─── Kitaplık büyüdükçe ───
+    const Achievement(
+      id: 'story_explorer',
+      title: 'Masal Kâşifi',
+      description: 'Kitaplığında 10 masal biriktirdin.',
+      icon: Icons.explore_rounded,
+      color: Color(0xFF4DB6AC),
+    ),
+    const Achievement(
+      id: 'story_treasure',
+      title: 'Masal Hazinesi',
+      description: 'Kitaplığında 20 masal biriktirdin.',
+      icon: Icons.diamond_rounded,
+      color: Color(0xFF26A69A),
+    ),
+    const Achievement(
+      id: 'legend_teller',
+      title: 'Efsane Masalcı',
+      description: 'Kitaplığında 40 masal biriktirdin.',
+      icon: Icons.emoji_events_rounded,
+      color: Color(0xFFFFB300),
+    ),
+    // ─── Okudukça (masalın sonuna kadar) ───
+    const Achievement(
+      id: 'bookworm',
+      title: 'Kitap Kurdu',
+      description: '5 masalı sonuna kadar okudun.',
+      icon: Icons.chrome_reader_mode_rounded,
+      color: Color(0xFF81C784),
+    ),
+    const Achievement(
+      id: 'reading_champion',
+      title: 'Okuma Şampiyonu',
+      description: '15 masalı sonuna kadar okudun.',
+      icon: Icons.military_tech_rounded,
+      color: Color(0xFF43A047),
+    ),
+    // ─── Çeşitlilik ───
+    const Achievement(
+      id: 'world_traveler',
+      title: 'Dünya Gezgini',
+      description: '5 farklı mekânda masal yarattın.',
+      icon: Icons.travel_explore_rounded,
+      color: Color(0xFF64B5F6),
+    ),
+    const Achievement(
+      id: 'weather_wizard',
+      title: 'Her Havada',
+      description: '4 farklı havada masal yarattın.',
+      icon: Icons.wb_sunny_rounded,
+      color: Color(0xFFFFCA28),
+    ),
+    const Achievement(
+      id: 'emotion_explorer',
+      title: 'Duygu Gezgini',
+      description: '4 farklı tonda masal yarattın.',
+      icon: Icons.theater_comedy_rounded,
+      color: Color(0xFFF06292),
+    ),
+    const Achievement(
+      id: 'friend_collector',
+      title: 'Dost Canlısı',
+      description: '5 farklı yoldaşla maceraya çıktın.',
+      icon: Icons.pets_rounded,
+      color: Color(0xFFFFA726),
+    ),
+    const Achievement(
+      id: 'wise_heart',
+      title: 'Bilge Kalp',
+      description: '5 farklı dersle masal yarattın.',
+      icon: Icons.favorite_rounded,
+      color: Color(0xFFEF5350),
+    ),
+    // ─── Zaman ───
+    const Achievement(
+      id: 'early_bird',
+      title: 'Erkenci Kuş',
+      description: 'Sabah erkenden masal yarattın.',
+      icon: Icons.wb_twilight_rounded,
+      color: Color(0xFFFF8F00),
+    ),
+    const Achievement(
+      id: 'weekend_fun',
+      title: 'Tatil Keyfi',
+      description: 'Hafta sonu masal yarattın.',
+      icon: Icons.celebration_rounded,
+      color: Color(0xFFAB47BC),
+    ),
+    const Achievement(
+      id: 'loyal_teller',
+      title: 'Sadık Masalcı',
+      description: '3 farklı günde masal yarattın.',
+      icon: Icons.event_repeat_rounded,
+      color: Color(0xFF7E57C2),
+    ),
+    const Achievement(
+      id: 'story_week',
+      title: 'Masal Haftası',
+      description: '7 farklı günde masal yarattın.',
+      icon: Icons.calendar_month_rounded,
+      color: Color(0xFF5E35B1),
+    ),
+    // ─── Maceralar ───
+    const Achievement(
+      id: 'dragon_friend',
+      title: 'Ejderha Dostu',
+      description: 'Ejderhalı bir maceraya atıldın.',
+      icon: Icons.local_fire_department_rounded,
+      color: Color(0xFFE64A19),
+    ),
+    const Achievement(
+      id: 'space_traveler',
+      title: 'Uzay Yolcusu',
+      description: 'Uzayda bir maceraya çıktın.',
+      icon: Icons.rocket_launch_rounded,
+      color: Color(0xFF3949AB),
     ),
   ];
 

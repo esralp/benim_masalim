@@ -21,7 +21,9 @@ değerlendirme içermez.
 | Teknik hata kayıtları (masal metni ve başlığı yazılmaz) | Google Cloud (AB) | — | Varsayılan 30 gün |
 
 İlk masaldan önce ebeveyne kısa bir bilgilendirme gösterilir ve "Anladım, devam et" ile onay alınır.
-Onay düğmesi, çocuğun geçemeyeceği bir çarpma sorusunun (yetişkin kapısı) arkasındadır.
+(23 Kasım 2026: yetişkin sorusu (çarpma) kullanıcının kararıyla uygulamanın her yerinden kaldırıldı:
+bilgilendirme, satın alma ve gizlilik bağlantısı. Satın almaları Google Play'in kendi ekranı onaylatır; ebeveynlere
+Play Store'da satın alma kimlik doğrulamasını açmaları öneriliyor.)
 
 ## Karar verilmesi gereken sorular
 
@@ -85,7 +87,7 @@ hazırlandı. Kesin değildir; özellikle (A) için Google'dan teyit alınmalı.
 - Kurum rehberine göre önce açık rıza dışındaki şartlara bakılır. 2026/347 sayılı ilke kararına göre başka
   bir hukuki sebebe dayanılıyorsa ayrıca açık rıza metni sunulmamalı, yalnızca aydınlatma yapılmalı.
 - **Sonuç:** Penceredeki "Devam ederek ... izin verdiğinizi onaylarsınız" cümlesi çıkarılmalı. Pencere
-  "Ebeveyn bilgilendirmesi" (aydınlatma) olmalı, düğme "Okudum, devam et". Yetişkin sorusu kalmalı (Google
+  "Ebeveyn bilgilendirmesi" (aydınlatma) olmalı, düğme "Okudum, devam et". (Yetişkin sorusu 23 Kasım 2026'da kaldırıldı.) Önceki öneri: yetişkin sorusu kalmalı (Google
   Play Aileler politikası ve çocuğun kendi başına geçmemesi için). Gizlilik politikasının 5., 8. ve 11.
   bölümlerindeki "ebeveyn onayı" ifadeleri de buna göre düzeltilmeli. 2023/1041 sorunu bu şekilde ortadan
   kalkar, çünkü hizmet artık rızaya bağlanmıyor.

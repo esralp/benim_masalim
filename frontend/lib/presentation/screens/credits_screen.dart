@@ -120,6 +120,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
                             '• Önce bu ayın ücretsiz masalı, sonra hediye masallar, en son satın aldığın masallar '
                             'kullanılır.\n'
                             '• Masal yazılamazsa kullanılan hak otomatik olarak geri verilir.\n'
+                            '• Çocuğunuzun kendi başına satın almaması için Play Store → Ayarlar → Kimlik doğrulama '
+                            'bölümünden her satın almada parola ya da parmak izi istenmesini açabilirsiniz.\n'
                             '• Hakların bu telefona bağlıdır; uygulamayı silip yeniden yüklesen de korunur. '
                             'Telefonu sıfırlarsan ya da yeni telefona geçersen kullanılmamış satın alınmış '
                             'hakların için bize yaz: ${widget.contactEmail}',
@@ -212,8 +214,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _bodyText(
-            'Her masal için 1 hak kullanılır. Ödeme Google Play ile yapılır; satın almadan önce bir '
-            'yetişkin sorusu sorulur.',
+            'Her masal için 1 hak kullanılır. Ödeme Google Play ile yapılır.',
           ),
           const SizedBox(height: 14),
           MagicButton(

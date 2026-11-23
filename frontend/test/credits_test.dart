@@ -56,26 +56,13 @@ void main() {
   });
   tearDown(() => CreditsService.instance.debugReset());
 
-  group('satın alma akışı (yetişkin kapısı → mağaza → doğrulama)', () {
-    testWidgets('yetişkin kapısı geçilmeden mağaza AÇILMAZ; Vazgeç satın almaz', (tester) async {
+  group('satın alma akışı (mağaza → doğrulama)', () {
+    testWidgets('satın alma doğrudan Google Play\'e gider (yetişkin sorusu YOK) → hak eklendi bildirimi; true döner', (tester) async {
       _phone(tester);
       final billing = FakeBilling();
       final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
-      expect(find.text('Yetişkin Kapısı'), findsOneWidget);
-      expect(billing.bought, isEmpty);
-
-      await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
-      expect(billing.bought, isEmpty);
-      expect(results, [false]);
-    });
-
-    testWidgets('doğru cevap → satın alma → hak eklendi bildirimi; true döner', (tester) async {
-      _phone(tester);
-      final billing = FakeBilling();
-      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
-      await solveParentalGate(tester);
-      await tester.pumpAndSettle();
+      expect(find.text('Yetişkin Kapısı'), findsNothing);
       expect(billing.bought, [kStoryProductId]);
       expect(find.text('Masal hakkın eklendi ✨'), findsOneWidget);
       expect(results, [true]);
@@ -85,7 +72,6 @@ void main() {
       _phone(tester);
       final billing = FakeBilling(product: null);
       final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
-      await solveParentalGate(tester);
       await tester.pumpAndSettle();
       expect(find.text('Satın alma kullanılamıyor'), findsOneWidget);
       expect(billing.bought, isEmpty);
@@ -98,7 +84,6 @@ void main() {
       _phone(tester);
       final billing = FakeBilling(result: const PurchaseResult(PurchaseOutcome.pending));
       final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
-      await solveParentalGate(tester);
       await tester.pumpAndSettle();
       expect(find.text('Ödemen onay bekliyor'), findsOneWidget);
       expect(find.textContaining('otomatik eklenecek'), findsOneWidget);
@@ -111,7 +96,6 @@ void main() {
       _phone(tester);
       final billing = FakeBilling(result: const PurchaseResult(PurchaseOutcome.failed, 'Google Play\'e şu an ulaşılamıyor.'));
       await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
-      await solveParentalGate(tester);
       await tester.pumpAndSettle();
       expect(find.text('Satın alma tamamlanamadı'), findsOneWidget);
       expect(find.text('Google Play\'e şu an ulaşılamıyor.'), findsOneWidget);
@@ -121,7 +105,6 @@ void main() {
       billing.result = const PurchaseResult(PurchaseOutcome.canceled);
       await tester.tap(find.text('AÇ'));
       await tester.pumpAndSettle();
-      await solveParentalGate(tester);
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing, reason: 'vazgeçen kullanıcıya pencere gösterilmez');
     });
@@ -131,7 +114,8 @@ void main() {
       final billing = FakeBilling();
       final results = await _host(tester, (c) => CreditsPaywall.offer(c, credits: _three, billing: billing));
       expect(find.text('1 masal · ₺30,00'), findsOneWidget);
-      expect(find.textContaining('yetişkin sorusu'), findsOneWidget);
+      expect(find.textContaining('Google Play ile güvenle'), findsOneWidget);
+      expect(find.textContaining('yetişkin sorusu'), findsNothing);
       await tester.tap(find.text('Şimdi değil'));
       await tester.pumpAndSettle();
       expect(results, [false]);
@@ -188,7 +172,7 @@ void main() {
       expect(find.text('masal hakkın kalmadı'), findsOneWidget);
     });
 
-    testWidgets('satın alma düğmesi yetişkin kapısından geçer; yarım kalanı tamamla düğmesi mağazaya sorar', (tester) async {
+    testWidgets('satın alma düğmesi mağazayı açar; yarım kalanı tamamla düğmesi mağazaya sorar', (tester) async {
       _phone(tester);
       CreditsService.instance.state.value = _three;
       final billing = FakeBilling(restoreCredited: 1);
@@ -199,9 +183,7 @@ void main() {
 
       await tester.tap(find.text('1 masal · ₺30,00'));
       await tester.pumpAndSettle();
-      expect(find.text('Yetişkin Kapısı'), findsOneWidget);
-      await solveParentalGate(tester);
-      await tester.pumpAndSettle();
+      expect(find.text('Yetişkin Kapısı'), findsNothing);
       expect(billing.bought, [kStoryProductId]);
 
       await tester.pump(const Duration(seconds: 5)); // bildirim kapansın

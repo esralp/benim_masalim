@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'test_helpers.dart';
 
 const _policy = 'https://example.com/gizlilik';
 
@@ -67,7 +66,7 @@ void main() {
       expect(find.textContaining(_policy), findsOneWidget);
     });
 
-    testWidgets('düğme tarayıcıyı HEMEN açmaz: önce yetişkin kapısı; doğru cevaptan sonra açar', (tester) async {
+    testWidgets('düğme bağlantıyı doğrudan tarayıcıda açar (yetişkin sorusu yok)', (tester) async {
       final opened = <Uri>[];
       await _pumpAbout(tester, url: _policy, open: (u) async {
         opened.add(u);
@@ -77,33 +76,8 @@ void main() {
 
       await tester.tap(find.text('Gizlilik politikasını aç'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Yetişkin Kapısı'), findsOneWidget);
-      expect(opened, isEmpty, reason: 'kapı geçilmeden bağlantı açılmamalı');
-
-      await solveParentalGate(tester);
       expect(opened, [Uri.parse(_policy)]);
-    });
-
-    testWidgets('kapıdan Vazgeç ya da yanlış cevap bağlantıyı AÇMAZ', (tester) async {
-      final opened = <Uri>[];
-      await _pumpAbout(tester, url: _policy, open: (u) async {
-        opened.add(u);
-        return true;
-      });
-      await _scrollTo(tester, find.text('Gizlilik politikasını aç'));
-
-      await tester.tap(find.text('Gizlilik politikasını aç'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.enterText(find.byType(TextField), '${parentalGateAnswer(tester) + 1}');
-      await tester.tap(find.text('Devam'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(opened, isEmpty, reason: 'yanlış cevap');
-
-      await tester.tap(find.text('Vazgeç'));
-      await tester.pump(); // kapanış animasyonu bu karede başlar
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(opened, isEmpty, reason: 'vazgeçildi');
-      expect(find.text('Yetişkin Kapısı'), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
     });
 
     testWidgets('bağlantı açılamazsa (false ya da hata) anlaşılır bir mesaj gösterilir, uygulama çökmez', (tester) async {
@@ -112,7 +86,6 @@ void main() {
         await _scrollTo(tester, find.text('Gizlilik politikasını aç'));
         await tester.tap(find.text('Gizlilik politikasını aç'));
         await tester.pump(const Duration(milliseconds: 400));
-        await solveParentalGate(tester);
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.textContaining('Bağlantı açılamadı'), findsOneWidget);
         expect(tester.takeException(), isNull);

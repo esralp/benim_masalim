@@ -67,3 +67,6 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# Gizli anahtar geçici dosyası (ACCOUNT_ID_SALT kurulumu); asla git'e girmemeli
+salt.txt

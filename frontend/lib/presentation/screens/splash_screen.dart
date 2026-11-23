@@ -9,8 +9,15 @@ import '../widgets/routes.dart';
 import '../screens/loading_animation_screen.dart';
 import 'global_state.dart';
 
+/// Kahraman (çocuk profili) ekleme ve DÜZENLEME formu.
+///
+/// [editing] verilirse form o profilin bilgileriyle dolu açılır; "Kaydet" ile ad, yaş ve cinsiyet
+/// güncellenir (kimlik, masallar, okuma sayısı ve başarımlar korunur). Değişiklik olduysa
+/// sayfa `true` ile kapanır.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final ChildProfile? editing;
+
+  const SplashScreen({super.key, this.editing});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -24,9 +31,11 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
   /// "Kahraman Ekle"ye art arda basılınca aynı çocuk iki kez eklenmesin.
   bool _submitting = false;
 
-  /// Başka bir çocuk ekleniyorsa (yani Profil ekranından gelindiyse) vazgeçip
-  /// geri dönülebilmeli. İlk kurulumda geri dönülecek bir yer yok.
-  bool get _canCancel => GlobalState.profiles.isNotEmpty && Navigator.canPop(context);
+  bool get _isEditing => widget.editing != null;
+
+  /// Başka bir çocuk ekleniyorsa ya da bir profil düzenleniyorsa (yani Profil ekranından
+  /// gelindiyse) vazgeçip geri dönülebilmeli. İlk kurulumda geri dönülecek bir yer yok.
+  bool get _canCancel => (_isEditing || GlobalState.profiles.isNotEmpty) && Navigator.canPop(context);
 
   /// Üstten bırakılan boşluk (durum çubuğu), bugüne kadar görülen EN BÜYÜK değerde sabit
   /// tutulur. Telefon durum çubuğunu gösterip gizlese bile sayfa yeniden ölçülüp sıçramaz.
@@ -40,6 +49,13 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Düzenlemede mevcut bilgiler aynen forma aktarılır.
+    final editing = widget.editing;
+    if (editing != null) {
+      _isimController.text = editing.name;
+      yas = editing.age.clamp(1, 12);
+      seciliCinsiyet = editing.gender.toLowerCase() == 'kız' ? 'Kız' : 'Erkek';
+    }
   }
 
   /// Klavye açılıp kapanırken ayıcık animasyonunu durdurur/sürdürür. Klavye açıkken ayıcığın
@@ -91,6 +107,10 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
     }
 
     _submitting = true;
+    if (_isEditing) {
+      await _saveEdit(name);
+      return;
+    }
     final cameFromProfile = _canCancel; // Başka bir çocuk ekleniyor mu?
 
     // Çocuğu GlobalState'e ekle
@@ -136,6 +156,37 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
         (route) => false,
       );
     }
+  }
+
+  /// Düzenlenen profili günceller. Kimlik, masallar, okuma sayısı ve başarımlar korunur.
+  /// Kayıt başarısız olursa eski hâline döner. Değişiklik olduysa sayfa true ile kapanır.
+  Future<void> _saveEdit(String name) async {
+    final original = widget.editing!;
+    final index = GlobalState.profiles.indexWhere((p) => p.id == original.id);
+    if (index < 0) {
+      // Profil bu sırada silinmiş: kaydedecek bir şey yok.
+      if (mounted) Navigator.of(context).pop(false);
+      return;
+    }
+    final current = GlobalState.profiles[index];
+    final gender = seciliCinsiyet.toLowerCase();
+    if (current.name == name && current.age == yas && current.gender == gender) {
+      if (mounted) Navigator.of(context).pop(false); // Değişiklik yok.
+      return;
+    }
+
+    GlobalState.profiles[index] = current.copyWith(name: name, age: yas, gender: gender);
+    try {
+      await GlobalState.saveProfiles();
+    } catch (e) {
+      GlobalState.profiles[index] = current;
+      _submitting = false;
+      if (mounted) {
+        showMagicSnack(ScaffoldMessenger.of(context), 'Değişiklikler kaydedilemedi. Lütfen tekrar dene.');
+      }
+      return;
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -262,12 +313,12 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
                             children: [
                               // BAŞLIK
                               Text(
-                                "Macera Başlasın!",
+                                _isEditing ? "Kahramanı Düzenle" : "Macera Başlasın!",
                                 style: GoogleFonts.berkshireSwash(fontSize: 24, fontWeight: FontWeight.w900, color: const Color(0xFF5C3A16)),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                "Kahramanımızı tanıyalım",
+                                _isEditing ? "Bilgileri güncelleyelim" : "Kahramanımızı tanıyalım",
                                 style: GoogleFonts.berkshireSwash(fontSize: 16, color: const Color(0xFF97785A)),
                               ),
                               const SizedBox(height: 10), // 20'den 10'a düşürüldü
@@ -412,7 +463,7 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
                                         child: Transform.translate(
                                           offset: const Offset(-6, 5), // Optik ortalama: Sola ve aşağı kaydırıldı
                                           child: Text(
-                                            "Kahraman Ekle", 
+                                            _isEditing ? "Kaydet" : "Kahraman Ekle",
                                             textAlign: TextAlign.center, 
                                               style: GoogleFonts.berkshireSwash(
                                                 fontSize: 18, 

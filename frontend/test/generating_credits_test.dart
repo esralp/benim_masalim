@@ -102,7 +102,6 @@ void main() {
     expect(find.textContaining('22 Aralık'), findsOneWidget);
     await tester.tap(find.text('1 masal · ₺30,00'));
     await _flush(tester);
-    await solveParentalGate(tester);
     await _flush(tester);
 
     expect(billing.bought, [kStoryProductId]);
@@ -131,7 +130,6 @@ void main() {
 
     await tester.tap(find.text('1 masal · ₺30,00'));
     await _flush(tester);
-    await solveParentalGate(tester);
     await _flush(tester);
     expect(find.text('Ödemen onay bekliyor'), findsOneWidget);
     await tester.tap(find.text('Tamam'));

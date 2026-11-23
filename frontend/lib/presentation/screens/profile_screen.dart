@@ -109,7 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 GlobalState.saveProfiles();
                                 _loadTotalStories();
                               },
-                              onLongPress: () => _showDeleteDialog(idx, profile.name),
+                              onLongPress: () => _showProfileOptions(idx),
                             ),
                           );
                         }),
@@ -118,12 +118,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
 
-                  // Silme yalnızca uzun basışla yapıldığı için keşfedilemiyordu: ipucu.
-                  if (GlobalState.profiles.length > 1)
-                    Padding(
+                  // Düzenleme ve silme yalnızca uzun basışla açıldığı için keşfedilmesi zordu: ipucu.
+                  Padding(
                       padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
                       child: Text(
-                        'Bir profili silmek için üzerine uzun bas.',
+                        'Düzenlemek ya da silmek için profilin üzerine uzun bas.',
                         style: GoogleFonts.berkshireSwash(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -437,6 +436,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
+  }
+
+  /// Uzun basınca: Düzenle / Sil / Vazgeç. Tek profil varken silme seçeneği gösterilmez
+  /// (uygulamada en az bir profil kalmalı).
+  void _showProfileOptions(int index) {
+    final profile = GlobalState.profiles[index];
+    final canDelete = GlobalState.profiles.length > 1;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => MagicDialog(
+        icon: Icons.face_rounded,
+        title: profile.name,
+        message: canDelete
+            ? 'Bu profille ne yapmak istersin?'
+            : 'Bu profili düzenleyebilirsin. En az bir profil kalması gerektiği için silinemez.',
+        actions: [
+          MagicDialogAction(
+            'Düzenle',
+            () {
+              Navigator.of(ctx).pop();
+              _editProfile(profile);
+            },
+            kind: MagicActionKind.primary,
+          ),
+          if (canDelete)
+            MagicDialogAction(
+              'Sil',
+              () {
+                Navigator.of(ctx).pop();
+                _showDeleteDialog(index, profile.name);
+              },
+              kind: MagicActionKind.danger,
+            ),
+          MagicDialogAction('Vazgeç', () => Navigator.of(ctx).pop(), kind: MagicActionKind.link),
+        ],
+      ),
+    );
+  }
+
+  /// Kahraman formunu bu profilin bilgileriyle açar; kaydedilirse listeyi tazeler.
+  Future<void> _editProfile(ChildProfile profile) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final changed = await Navigator.of(context).push<bool>(AppRoutes.fade(SplashScreen(editing: profile)));
+    if (!mounted) return;
+    setState(() {});
+    if (changed == true) showMagicSnack(messenger, 'Profil güncellendi ✨');
   }
 
   void _showDeleteDialog(int index, String name) {

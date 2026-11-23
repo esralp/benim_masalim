@@ -29,7 +29,10 @@
   yapar.
 - **İadeler:** 6 saatte bir Google'ın iade listesi kontrol edilir. İade edilen ödemeden gelen hak henüz
   kullanılmadıysa geri alınır (`syncVoidedPurchases`).
-- **Çocuk güvenliği:** Her satın almadan önce yetişkin sorusu (çarpma) sorulur. Ödeme ekranı Google Play'indir.
+- **Çocuk güvenliği:** Uygulama içinde yetişkin sorusu yok (kullanıcı kararı, 23 Kasım 2026). Ödeme ekranı
+  Google Play'indir; Play Store → Ayarlar → Kimlik doğrulama bölümünden her satın almada parola/parmak izi
+  istenebilir. Uygulama ve gizlilik politikası ebeveynlere bunu söylüyor. Satın alma penceresi çocuğu
+  yönlendirmez (Aileler politikası aldatıcı/yönlendirici satın alma akışlarını yasaklar).
 
 ### Bilinen sınırlar (bilerek kabul edilen)
 - Cihaz **fabrika ayarlarına** döndürülürse ya da telefonda **yeni bir Android kullanıcısı** açılırsa kimlik
@@ -98,7 +101,7 @@ Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gservicea
 ## Test senaryoları (Dahili test sürümüyle)
 1. İlk açılış: menüde **"3 masal hakkı"** rozeti.
 2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi**, fiyat Play'den (₺30,00).
-3. "1 masal" → yetişkin sorusu → Google Play ekranı (test kartı) → "Masal hakkın eklendi" → sihirbaz devam eder.
+3. "1 masal" → Google Play ekranı (test kartı) → "Masal hakkın eklendi" → sihirbaz devam eder.
 4. Satın alınan hakla masal yaz → rozet 0.
 5. Uygulamayı **sil, yeniden yükle** → rozet yine 0 (hediye yenilenmez). Satın alıp kullanmadığın hak varsa korunur.
 6. Satın alma ekranında vazgeç → hiçbir şey olmaz. Uçak modunda satın al → internet gelince ya da yeniden

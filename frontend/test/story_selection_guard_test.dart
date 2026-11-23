@@ -138,7 +138,7 @@ void main() {
     expect(billing.bought, isEmpty);
   });
 
-  testWidgets('hak yokken satın alırsa (yetişkin kapısından sonra) sihirbaz devam eder', (tester) async {
+  testWidgets('hak yokken satın alırsa sihirbaz devam eder (yetişkin sorusu yok)', (tester) async {
     phoneSize(tester);
     final billing = FakeBilling();
     await tester.pumpWidget(launcher(StorySelectionScreen(
@@ -151,10 +151,8 @@ void main() {
 
     await tester.tap(find.text('1 masal · ₺30,00'));
     await tester.pumpAndSettle();
-    expect(billing.bought, isEmpty, reason: 'yetişkin kapısı geçilmeden satın alma başlamamalı');
-    await solveParentalGate(tester);
-    await tester.pumpAndSettle();
 
+    expect(find.text('Yetişkin Kapısı'), findsNothing);
     expect(billing.bought, [kStoryProductId]);
     expect(find.text('Temanı Seç!'), findsOneWidget, reason: 'sihirbazda kalınmalı');
     expect(find.text('Masal hakkın eklendi ✨'), findsOneWidget);

@@ -15,7 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'test_helpers.dart';
 
 const _labels = ['Maceramı Başlat', 'Kütüphane', 'Profil ve Başarılar'];
 
@@ -243,7 +242,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Anladım, devam et'));
       await tester.pump(const Duration(milliseconds: 400));
-      await solveParentalGate(tester); // çocuk geçemesin diye yetişkin sorusu
+      expect(find.text('Yetişkin Kapısı'), findsNothing, reason: 'Maceramı Başlat\'ta yetişkin sorusu yok');
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));

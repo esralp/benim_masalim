@@ -1,0 +1,88 @@
+import 'dart:io';
+
+import 'package:benim_masalim/presentation/screens/global_state.dart';
+import 'package:benim_masalim/presentation/widgets/parental_notice.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Bir düğmeyle [action]'ı çalıştırıp sonucunu ekrana yazan küçük bir uygulama.
+Widget _host(Future<Object?> Function(BuildContext) action) {
+  return MaterialApp(
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: ElevatedButton(
+            onPressed: () async {
+              final result = await action(context);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('SONUÇ: $result')));
+              }
+            },
+            child: const Text('AÇ'),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.text('AÇ'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    GoogleFonts.berkshireSwash();
+    GoogleFonts.fredoka(fontWeight: FontWeight.w600);
+    await GoogleFonts.pendingFonts();
+  });
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('ebeveyn bilgilendirmesi', () {
+    testWidgets('"Anladım, devam et" doğrudan onaylar (yetişkin sorusu YOK); onay kaydedilir ve true döner', (tester) async {
+      await tester.pumpWidget(_host((c) => ParentalNotice.ensureAccepted(c)));
+      await _open(tester);
+      expect(find.textContaining('yetişkin sorusu'), findsNothing, reason: 'metin artık yetişkin sorusundan söz etmemeli');
+
+      await tester.tap(find.text('Anladım, devam et'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(await GlobalState.hasAcceptedParentalNotice(), isTrue);
+      expect(find.text('SONUÇ: true'), findsOneWidget);
+    });
+
+    testWidgets('bilgilendirmeden Vazgeç: onay yok, false döner', (tester) async {
+      await tester.pumpWidget(_host((c) => ParentalNotice.ensureAccepted(c)));
+      await _open(tester);
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(await GlobalState.hasAcceptedParentalNotice(), isFalse);
+      expect(find.text('SONUÇ: false'), findsOneWidget);
+    });
+
+    testWidgets('eski sürüm (v1, v2, v3) onayları geçerli SAYILMAZ: metin değiştiği için yeniden sorulur', (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'parental_notice_v1_accepted': true, 'parental_notice_v2_accepted': true, 'parental_notice_v3_accepted': true});
+      expect(await GlobalState.hasAcceptedParentalNotice(), isFalse);
+    });
+  });
+
+  test('uygulamada yetişkin kapısı HİÇBİR yerde yok (kullanıcı kararı)', () {
+    final offenders = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      final source = f.readAsStringSync();
+      if (source.contains('ParentalGate') || source.contains('Yetişkin Kapısı')) offenders.add(f.path);
+    }
+    expect(offenders, isEmpty);
+  });
+}

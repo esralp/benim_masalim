@@ -14,8 +14,31 @@ SavedStory _story(String id, DateTime at, {String childId = 'ela'}) => SavedStor
       createdAt: at,
     );
 
-StoryRequest _request({String childId = 'ela', String tema = 'Orman', String ton = 'Komik', bool custom = false}) =>
-    StoryRequest(childId: childId, name: 'Ela', age: 6, gender: 'kız', tema: tema, ton: ton, usedCustomInput: custom);
+StoryRequest _request({
+  String childId = 'ela',
+  String tema = 'Orman',
+  String ton = 'Komik',
+  bool custom = false,
+  String? mekan,
+  String? mevsim,
+  String? dost,
+  String? ders,
+  String? gorev,
+}) =>
+    StoryRequest(
+      childId: childId,
+      name: 'Ela',
+      age: 6,
+      gender: 'kız',
+      tema: tema,
+      ton: ton,
+      usedCustomInput: custom,
+      mekan: mekan,
+      mevsim: mevsim,
+      dostKarakter: dost,
+      ders: ders,
+      gorev: gorev,
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -167,6 +190,124 @@ void main() {
           childStories: [_story('1', noon), _story('2', noon.subtract(const Duration(days: 1)))],
           now: noon);
       expect(differentDays.contains('story_time'), isFalse);
+    });
+
+    test('yeni başarımlar listede: kimlikler benzersiz, adlar kısa (kartta taşmasın), toplam 25', () {
+      final ids = GlobalState.allAchievements.map((a) => a.id).toList();
+      expect(ids.toSet().length, ids.length);
+      expect(ids.length, 25);
+      for (final a in GlobalState.allAchievements) {
+        expect(a.title.length, lessThanOrEqualTo(16), reason: a.title);
+        expect(a.description.length, lessThanOrEqualTo(42), reason: a.description);
+      }
+    });
+
+    test('kitaplık büyüdükçe: 10 Masal Kâşifi, 20 Masal Hazinesi, 40 Efsane Masalcı', () async {
+      List<SavedStory> stories(int n) => [for (var i = 0; i < n; i++) _story('$i', noon)];
+      var r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(9), now: noon);
+      expect(r.contains('story_explorer'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(10), now: noon);
+      expect(r, contains('story_explorer'));
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(20), now: noon);
+      expect(r, contains('story_treasure'));
+      expect(r.contains('legend_teller'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(40), now: noon);
+      expect(r, contains('legend_teller'));
+    });
+
+    test('çeşitlilik: 5 mekân, 4 hava, 4 ton, 5 yoldaş, 5 ders; aynı değer iki kez sayılmaz', () async {
+      const places = ['Şato', 'Kamp', 'Çöl', 'Kamp', 'Şehir', 'Harabe'];
+      const seasons = ['Karlı', 'Yağmurlu', 'Karlı', 'Güneşli', 'Rüzgarlı', 'Sıcak'];
+      const tones = ['Komik', 'Sakin', 'Komik', 'Gizemli', 'Büyülü', 'Aksiyon'];
+      const friends = ['Kedi', 'Tilki', 'Robot', 'Kedi', 'Ayı', 'Uzaylı'];
+      const lessons = ['Sevgi', 'Cesaret', 'Sabır', 'Sevgi', 'Azim', 'İyilik'];
+      final unlockedAt = <String, int>{};
+      for (var i = 0; i < 6; i++) {
+        final r = await AchievementService.awardForSavedStory(
+          request: _request(mekan: places[i], mevsim: seasons[i], ton: tones[i], dost: friends[i], ders: lessons[i]),
+          childStories: [_story('$i', noon)],
+          now: noon,
+        );
+        for (final id in r) {
+          unlockedAt[id] = i;
+        }
+      }
+      // 4. tekrar eden değer sayılmadığı için eşik bir masal sonra dolar.
+      expect(unlockedAt['world_traveler'], 5, reason: '5 farklı mekân 6. masalda');
+      expect(unlockedAt['weather_wizard'], 4, reason: '4 farklı hava 5. masalda');
+      expect(unlockedAt['emotion_explorer'], 4);
+      expect(unlockedAt['friend_collector'], 5);
+      expect(unlockedAt['wise_heart'], 5);
+      expect(ela.usedPlaces, ['Şato', 'Kamp', 'Çöl', 'Şehir', 'Harabe']);
+    });
+
+    test('zaman: Erkenci Kuş (06-10), Tatil Keyfi (hafta sonu), Sadık Masalcı (3 gün), Masal Haftası (7 gün)', () async {
+      final wednesday9 = DateTime(2026, 11, 18, 9);
+      var r = await AchievementService.awardForSavedStory(request: _request(), childStories: [_story('1', wednesday9)], now: wednesday9);
+      expect(r, contains('early_bird'));
+      expect(r.contains('weekend_fun'), isFalse);
+
+      final saturday = DateTime(2026, 11, 21, 15);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: [_story('2', saturday)], now: saturday);
+      expect(r, contains('weekend_fun'));
+      expect(r.contains('early_bird'), isFalse);
+
+      List<SavedStory> onDays(int n) => [for (var i = 0; i < n; i++) _story('$i', noon.subtract(Duration(days: i)))];
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: onDays(2), now: noon);
+      expect(r.contains('loyal_teller'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: onDays(3), now: noon);
+      expect(r, contains('loyal_teller'));
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: onDays(7), now: noon);
+      expect(r, contains('story_week'));
+      expect(AchievementService.distinctDays([noon, noon, noon.add(const Duration(hours: 1))]), 1);
+    });
+
+    test('maceralar: Ejderha teması ya da "Ejderhayı Yen" görevi; Uzay teması', () async {
+      var r = await AchievementService.awardForSavedStory(
+          request: _request(tema: 'Orman', gorev: 'Ejderhayı Yen'), childStories: [_story('1', noon)], now: noon);
+      expect(r, contains('dragon_friend'));
+      r = await AchievementService.awardForSavedStory(request: _request(tema: 'Uzay'), childStories: [_story('2', noon)], now: noon);
+      expect(r, contains('space_traveler'));
+      ela.achievements.clear();
+      r = await AchievementService.awardForSavedStory(request: _request(tema: 'Ejderha'), childStories: [_story('3', noon)], now: noon);
+      expect(r, contains('dragon_friend'));
+    });
+
+    test('okuma: 5 masalda Kitap Kurdu, 15 masalda Okuma Şampiyonu; bir kez', () async {
+      ela.readCount = 4;
+      expect(await AchievementService.awardForRead('ela'), isEmpty);
+      ela.readCount = 5;
+      expect(await AchievementService.awardForRead('ela'), ['bookworm']);
+      expect(await AchievementService.awardForRead('ela'), isEmpty, reason: 'ikinci kez yeni sayılmaz');
+      ela.readCount = 15;
+      expect(await AchievementService.awardForRead('ela'), ['reading_champion']);
+      expect(can.achievements, isEmpty, reason: 'başka çocuğa yazılmaz');
+    });
+  });
+
+  group('profil kaydı', () {
+    test('yeni çeşitlilik alanları kaydedilip geri okunur; eski kayıtlarda boş liste', () {
+      final p = ChildProfile(id: 'x', name: 'Ela', age: 6, gender: 'kız', usedPlaces: ['Kamp'], usedTones: ['Komik'],
+          usedSeasons: ['Karlı'], usedFriends: ['Kedi'], usedLessons: ['Sevgi']);
+      final back = ChildProfile.fromJson(p.toJson());
+      expect(back.usedPlaces, ['Kamp']);
+      expect(back.usedTones, ['Komik']);
+      expect(back.usedSeasons, ['Karlı']);
+      expect(back.usedFriends, ['Kedi']);
+      expect(back.usedLessons, ['Sevgi']);
+      final legacy = ChildProfile.fromJson({'id': 'y', 'name': 'Can', 'age': 7, 'gender': 'erkek'});
+      expect(legacy.usedPlaces, isEmpty);
+      expect(legacy.usedFriends, isEmpty);
+    });
+
+    test('copyWith (düzenleme): ad/yaş/cinsiyet değişir; kimlik, okuma, başarım ve listeler korunur, kopyalanır', () {
+      final p = ChildProfile(id: 'x', name: 'Ela', age: 6, gender: 'kız', readCount: 4, usedThemes: ['Orman'],
+          achievements: {'first_story'});
+      final q = p.copyWith(name: 'Elif', age: 8);
+      expect((q.id, q.name, q.age, q.gender, q.readCount), ('x', 'Elif', 8, 'kız', 4));
+      expect(q.achievements, {'first_story'});
+      q.usedThemes.add('Uzay');
+      expect(p.usedThemes, ['Orman'], reason: 'listeler paylaşılmamalı');
     });
   });
 }
