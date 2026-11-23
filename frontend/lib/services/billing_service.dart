@@ -7,7 +7,7 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import 'credits_service.dart';
 
-/// Mağazadaki bir ürün: fiyat Google Play'den, kullanıcının para biriminde gelir (ör. "₺30,00").
+/// Mağazadaki bir ürün: fiyat Google Play'den, kullanıcının para biriminde gelir (ör. "₺40,00").
 @immutable
 class StoreProduct {
   final String id;

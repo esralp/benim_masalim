@@ -54,7 +54,8 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDtWLDOECgHEQEgeD98eLgOSNRF8xLamW8',
-    appId: '1:559041433191:android:8bce62acda165d3e61cec2',
+    // com.albatixsoft.benimmasalim (paket adı 23 Kasım 2026'da değişti; eski uygulama: ...8bce62acda165d3e61cec2)
+    appId: '1:559041433191:android:ce878bf7ad488f5d61cec2',
     messagingSenderId: '559041433191',
     projectId: 'masal-app-35811',
     storageBucket: 'masal-app-35811.firebasestorage.app',

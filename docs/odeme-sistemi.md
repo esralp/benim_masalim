@@ -6,7 +6,7 @@
 |---|---|---|
 | Hoş geldin hediyesi | Bir cihaza **ilk kez** yükleyen herkese **3 ücretsiz masal**. Uygulamayı silip yeniden yüklemek yenilemez. | `backend/functions/credits.js` → `WELCOME_CREDITS` |
 | Aylık ücretsiz masal | Uygulamanın ilk kullanıldığı günden **1 ay sonra** başlar, her ay **1** masal. Birikmez. | `credits.js` |
-| Ücretli masal | Google Play'de `masal_1` ürünü = 1 masal hakkı. **Fiyat Play Console'dan** ayarlanır (şimdilik 30 TL); uygulama fiyatı Play'den okur, kodda fiyat yoktur. | `credits.js` → `PRODUCTS` |
+| Ücretli masal | Google Play'de `masal_1` ürünü = 1 masal hakkı. **Fiyat Play Console'dan** ayarlanır (40 TL); uygulama fiyatı Play'den okur, kodda fiyat yoktur. | `credits.js` → `PRODUCTS` |
 | Harcama sırası | Önce bu ayın ücretsiz masalı, sonra hediye, en son satın alınan. Masal yazılamazsa hak geri verilir. | `credits.js` |
 | Günlük fren | Bir cihaz günde en fazla 20 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 300 sınırı. | `config.js`, `index.js` |
 
@@ -86,7 +86,7 @@ Sunucunun satın almaları Google'a sorabilmesi için:
 Play Console → **Para kazanma** → **Ürünler** → **Uygulama içi ürünler** → **Ürün oluştur**:
 - Ürün kimliği: `masal_1` (birebir böyle; sonradan değiştirilemez)
 - Ad: `1 Masal Hakkı` · Açıklama: `Benim Masalım'da 1 yeni masal yazdırma hakkı.`
-- Fiyat: **₺30,00** → Kaydet → **Etkinleştir**
+- Fiyat: **₺40,00** → Kaydet → **Etkinleştir**
 Fiyatı daha sonra buradan değiştirebilirsin; uygulama güncellemesi gerekmez.
 
 ### 6. Test kullanıcıları
@@ -100,7 +100,7 @@ Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gservicea
 
 ## Test senaryoları (Dahili test sürümüyle)
 1. İlk açılış: menüde **"3 masal hakkı"** rozeti.
-2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi**, fiyat Play'den (₺30,00).
+2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi**, fiyat Play'den (₺40,00).
 3. "1 masal" → Google Play ekranı (test kartı) → "Masal hakkın eklendi" → sihirbaz devam eder.
 4. Satın alınan hakla masal yaz → rozet 0.
 5. Uygulamayı **sil, yeniden yükle** → rozet yine 0 (hediye yenilenmez). Satın alıp kullanmadığın hak varsa korunur.

@@ -116,17 +116,29 @@ veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri 
 - Serbest metin kutusunda "Kişisel bilgi yazma" uyarısı.
 - Metinlerin backend kurallarıyla aynı kaldığını testler denetler (`functions/test/terms.test.js`, `privacy-policy.test.js`).
 
-**Kalan (kullanıcı):**
-- Kullanım koşulları sayfası Share menüsünden **herkese açık** paylaşılmalı; iki sayfa gizli pencerede denenmeli.
-- **Google Cloud Türkiye standart sözleşmesi** kabul edilmeli ve imzadan sonra **5 iş günü içinde KVKK'ya bildirilmeli**.
-  Politika bu sözleşmenin kullanıldığını söylüyor; yayından önce tamamlanmalı (bkz. A.2).
+**Google ile Türkiye standart sözleşmesi – KARAR (23 Kasım 2026):**
+- Cloud Data Processing Addendum 23 Kasım 2026'da kabul edildi (developer@albatixsoft.com). Faturalandırma
+  hesabı 019962-96EB22-18D25D, ülke Türkiye. Konsolda Türkiye standart sözleşmesi seçeneği yok.
+- Google faturalandırma desteğinden Türkiye standart sözleşmesi isteniyor. **Kullanıcı kararı:** Google dönerse
+  sözleşme imzalanır ve 5 iş günü içinde KVKK'ya bildirilir; dönmezse **kalan risk bilerek kabul edilir** ve
+  yayına devam edilir.
+- Gizlilik politikası (sürüm 4) artık standart sözleşme beyan etmiyor; yalnızca gerçekte var olanı söylüyor
+  (AB'de barındırma, Google ile veri işleme eki, şifreleme). Sözleşme imzalanırsa politikaya geri eklenir ve
+  `functions/test/terms.test.js` içindeki ilgili test güncellenir.
+- Kalan risk: KVKK m.9'a tam uyum yok; şikâyet hâlinde idari para cezası riski. Aktarılan veri takma adlı ve az
+  (hesap numarası, haklar, sayaçlar); çocuğun ya da ebeveynin adı, e-postası aktarılmaz.
+
+- Sonuç (23 Kasım 2026): Google faturalandırma desteği (canlı sohbet) Türkiye sözleşmesini yapamadığını söyleyip
+  legal-notices@google.com adresini önerdi. Kullanıcı beklememeye ve **kalan riski kabul ederek yayına devam etmeye**
+  karar verdi. İleride istenirse bu adrese yazılabilir; sözleşme gelirse imzalanır, 5 iş günü içinde KVKK'ya
+  bildirilir ve politikaya eklenir.
 - Anthropic: kredi/limit kontrolü ve destek mesajı.
 - Metinler hukukçu incelemesinden geçmedi; imkân olursa bir avukata okutulması önerilir.
 
 ## Ücretli masallar eklendi (22 Kasım 2026) – yayından önce bakılacaklar
 
 Uygulamaya masal hakları eklendi: cihaz başına 3 hediye masal, her ay 1 ücretsiz masal, sonrası Google Play
-üzerinden uygulama içi satın alma (`masal_1`, şimdilik 30 TL). Ayrıntı: `docs/odeme-sistemi.md`.
+üzerinden uygulama içi satın alma (`masal_1`, 40 TL). Ayrıntı: `docs/odeme-sistemi.md`.
 
 - **Yeni işlenen veriler:** Android ID'den sunucuda gizli anahtarla geri döndürülemez biçimde türetilen cihaz
   hesap numarası (takma adlı kişisel veri sayılmalı), hak hareketleri ve Google Play satın alma kaydı (sipariş

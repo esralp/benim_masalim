@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:559041433191:android:ce878bf7ad488f5d61cec2",
+        "android_client_info": {
+          "package_name": "com.albatixsoft.benimmasalim"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDtWLDOECgHEQEgeD98eLgOSNRF8xLamW8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:559041433191:android:8bce62acda165d3e61cec2",
         "android_client_info": {
           "package_name": "com.benimmasalim.benim_masalim"

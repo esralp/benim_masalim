@@ -82,7 +82,7 @@ değil; asıl koruma aşağıdaki ayarlar. Hangisinin açık olduğunu kontrol e
    biri REST ile sınırsız anonim hesap açamaz. (Uygulamayı Play Store sürümüyle
    test ettikten sonra aç; debug cihazların debug jetonu eklenmiş olmalı.)
 2. **Google Cloud Console → APIs & Services → Credentials → Android API anahtarı →
-   Application restrictions: Android apps.** Paket adı (`com.benimmasalim.benim_masalim`)
+   Application restrictions: Android apps.** Paket adı (`com.albatixsoft.benimmasalim`)
    ve imza SHA-1 parmak izini ekle. Anahtar repoda görünür (normal), ama
    kısıtlanmazsa başkası kendi uygulamasında kullanabilir.
 3. `GLOBAL_DAILY_STORY_LIMIT` zaten günlük faturanın üst sınırını belirler

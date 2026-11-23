@@ -35,9 +35,9 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
    değerini ve kendi **yükleme anahtarının SHA-256** değerini ekle. Aynı sayfada Google Cloud projesini
    (masal-app-35811) Play Integrity için bağla.
 6. **API anahtarı kısıtı:** Google Cloud Console → APIs & Services → Credentials → Android anahtarı →
-   paket adı `com.benimmasalim.benim_masalim` + SHA-1 parmak izleri.
+   paket adı `com.albatixsoft.benimmasalim` + SHA-1 parmak izleri.
 7. **Ödeme sistemi (masal hakları):** `docs/odeme-sistemi.md` adımlarını uygula. Kısaca:
-   `ACCOUNT_ID_SALT` gizli anahtarı, Play Console'da `masal_1` ürünü (30 TL), "Google Play Android
+   `ACCOUNT_ID_SALT` gizli anahtarı, Play Console'da `masal_1` ürünü (40 TL), "Google Play Android
    Developer API" ve servis hesabına Play Console izni, App Check jeton doğrulayıcı rolü, lisans test
    kullanıcıları.
 8. **Backend'i yayın moduna al:** `backend/functions/.env` dosyasını sil →

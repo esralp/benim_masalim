@@ -21,8 +21,17 @@ function fakeFetch(responses) {
 
 const client = (fetchImpl) => createPlayClient({ getAccessToken: async () => "TOKEN", fetchImpl });
 
-test("paket adı uygulamanınkiyle aynı", () => {
-  assert.equal(PACKAGE_NAME, "com.benimmasalim.benim_masalim");
+test("paket adı uygulamanınkiyle (Android applicationId ve Firebase yapılandırması) AYNI", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = path.join(__dirname, "..", "..", "..", "frontend", "android", "app");
+  const gradle = fs.readFileSync(path.join(app, "build.gradle.kts"), "utf8");
+  const applicationId = gradle.match(/applicationId = "([^"]+)"/)[1];
+  assert.equal(PACKAGE_NAME, "com.albatixsoft.benimmasalim");
+  assert.equal(applicationId, PACKAGE_NAME, "Play satın almaları bu paket adıyla doğrulanır");
+  const services = JSON.parse(fs.readFileSync(path.join(app, "google-services.json"), "utf8"));
+  const packages = services.client.map((c) => c.client_info.android_client_info.package_name);
+  assert.ok(packages.includes(applicationId), `google-services.json bu paket için yapılandırılmalı (şu an: ${packages.join(", ")})`);
 });
 
 test("get: doğru adres, yöntem ve yetki başlığı; jeton adres içinde kodlanır", async () => {
@@ -33,7 +42,7 @@ test("get: doğru adres, yöntem ve yetki başlığı; jeton adres içinde kodla
   assert.equal(f.calls[0].auth, "Bearer TOKEN");
   assert.equal(
     f.calls[0].url,
-    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.benimmasalim.benim_masalim/purchases/products/masal_1/tokens/tok%2Fen%2B1"
+    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.albatixsoft.benimmasalim/purchases/products/masal_1/tokens/tok%2Fen%2B1"
   );
 });
 

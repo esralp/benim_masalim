@@ -1,4 +1,4 @@
-package com.benimmasalim.benim_masalim
+package com.albatixsoft.benimmasalim
 
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity

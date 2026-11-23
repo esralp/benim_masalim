@@ -50,7 +50,13 @@ test("politika: açık rızaya dayanılmaz; hukuki sebepler KVKK m.5/2-c ve m.5/
   assert.match(policy, /m\.5\/2-f/);
   assert.match(policy, /30 gün içinde/);
   assert.match(policy, /aydınlatma metnidir/);
-  assert.match(policy, /9\. maddesinde öngörülen standart sözleşme/);
+});
+
+test("politika Google ile yapılmamış bir sözleşmeyi beyan etmez (Türkiye standart sözleşmesi henüz imzalanmadı)", () => {
+  // Google, KVKK standart sözleşmesini imzalarsa bu test ve politikadaki aktarım cümlesi birlikte güncellenir
+  // (bkz. docs/hukuki-inceleme-notlari.md). O zamana kadar politika yalnızca gerçekte var olanı söyler.
+  assert.doesNotMatch(policy, /standart sözleşme/i);
+  assert.match(policy, /Cloud Data Processing Addendum/);
 });
 
 test("metinlerde artık var olmayan yetişkin sorusundan söz edilmez", () => {

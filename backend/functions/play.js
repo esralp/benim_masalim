@@ -11,7 +11,7 @@
 //
 // `getAccessToken` ve `fetchImpl` dışarıdan verilebildiği için gerçek ağ olmadan test edilebilir.
 
-const PACKAGE_NAME = "com.benimmasalim.benim_masalim";
+const PACKAGE_NAME = "com.albatixsoft.benimmasalim";
 const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 
