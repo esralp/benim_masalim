@@ -2,7 +2,7 @@ name: benim_masalim
 description: "Benim Masalım - Çocuklar için kişiselleştirilmiş masal uygulaması"
 publish_to: 'none'
 
-version: 1.0.1+2
+version: 1.0.4+5
 
 environment:
   sdk: ^3.10.1
@@ -30,13 +30,15 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.13.1
 
-flutter_icons:
+# Uygulama simgesi (mor gece + hilal, Play simgesiyle aynı). Kaynaklar tool/store_graphics/make_store_graphics.py
+# ile üretilir; değiştirince `dart run flutter_launcher_icons` çalıştır.
+flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  image_path: "assets_src/app_icon_padded.png"
-  adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: "assets_src/app_icon_padded.png"
+  image_path: "assets_src/launcher/icon_full.png"
+  adaptive_icon_background: "assets_src/launcher/adaptive_background.png"
+  adaptive_icon_foreground: "assets_src/launcher/adaptive_foreground.png"
 
 flutter:
   uses-material-design: true
