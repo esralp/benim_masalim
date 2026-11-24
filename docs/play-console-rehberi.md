@@ -109,7 +109,7 @@ gerektiği yerde **Dolandırıcılığı önleme, güvenlik**):
 
 | Play'deki veri türü | Bizdeki karşılığı | Not |
 |---|---|---|
-| Kişisel bilgiler → **Ad** | **Toplanmıyor**: çocuğun adı telefondan çıkmaz (yapay zekâya yer tutucu ad gider, bildirimlerden ad çıkarılır) | Formda işaretleme |
+| Kişisel bilgiler → **Ad** | **Toplanmıyor**: çocuğun adı bize ve yapay zekâ hizmetine gönderilmez (yapay zekâya yer tutucu ad gider, bildirimlerden ad çıkarılır). Profiller ve masallar Android'in kendi yedeğiyle kullanıcının Google hesabına yedeklenir; bu yedek geliştiriciye gelmez. Formu doldururken Google'ın Android yedeği hakkındaki güncel açıklamasını kontrol et | Formda işaretleme |
 | Kişisel bilgiler → **Diğer bilgiler** | Yaş ve cinsiyet (masal yazılırken gönderilir) | Zorunlu. Geçici işleme **değil** (yapay zekâ hizmeti 30 güne kadar saklayabilir) |
 | Uygulama etkinliği → **Diğer kullanıcı içeriği** | Kendi yazılan masal seçeneği; bildirilen masalın metni ve nedeni | İsteğe bağlı |
 | Kimlikler → **Kullanıcı kimlikleri** | Firebase anonim oturum numarası | Kötüye kullanımı önleme |
@@ -150,7 +150,7 @@ Ebeveynler için:
 • İlk masaldan önce ebeveynlere kısa bir bilgilendirme gösterilir.
 • Uygulamada reklam yoktur.
 • İlk 3 masal hediye; her ay 1 masal daha ücretsiz. Daha fazlası için uygulama içinden masal hakkı alınabilir. Çocuğunuzun kendi başına satın almaması için Play Store ayarlarından satın almalarda kimlik doğrulamayı açmanızı öneririz.
-• Çocuk profilleri ve kaydedilen masallar yalnızca telefonunuzda saklanır.
+• Çocuk profilleri ve kaydedilen masallar telefonunuzda saklanır, bize gönderilmez. Telefonunuzun Google yedeklemesi açıksa uygulamayı yeniden yüklediğinizde geri gelir.
 • Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bize bildirebilirsiniz.
 
 Masal yazmak için internet bağlantısı gerekir; kaydedilen masallar internetsiz de okunabilir.

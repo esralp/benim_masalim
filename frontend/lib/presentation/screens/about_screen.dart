@@ -123,9 +123,13 @@ class AboutScreen extends StatelessWidget {
                       const _Section(
                         icon: Icons.privacy_tip_outlined,
                         title: 'Verileriniz nerede?',
-                        body: 'Çocuk profilleri (ad, yaş, cinsiyet), başarımlar ve kaydedilen masallar yalnızca bu '
-                            'telefonda saklanır. Uygulamayı silerseniz hepsi silinir.\n\n'
-                            'Çocuğun adı telefondan hiç çıkmaz. Bir masal yazılırken masalı yazan yapay zekâ hizmetine '
+                        body: 'Çocuk profilleri (ad, yaş, cinsiyet), başarımlar ve kaydedilen masallar bu telefonda '
+                            'saklanır; bize gönderilmez. Telefonunuzda Google yedeklemesi açıksa Android bunları sizin '
+                            'Google hesabınızdaki telefon yedeğine de ekler; uygulamayı silip yeniden yüklediğinizde ya da '
+                            'yeni telefona geçtiğinizde geri gelirler. Bu yedeğe biz erişemeyiz. Yedek genellikle günde '
+                            'bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.\n\n'
+                            'Çocuğun adı bize ve yapay zekâ hizmetine hiç gönderilmez. Bir masal yazılırken masalı yazan '
+                            'yapay zekâ hizmetine '
                             '(Anthropic) yalnızca çocuğun yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '
                             'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n\n'
                             'Sunucumuzda şunlar tutulur:\n'
@@ -165,7 +169,8 @@ class AboutScreen extends StatelessWidget {
                         body: 'Bir masalı silmek için Kütüphane\'de masalın üzerine uzun basın. Bir çocuk profilini '
                             've masallarını silmek için Profiller ekranında profilin üzerine uzun basın. '
                             'Uygulamada en az bir profil kalmak zorundadır; her şeyi silmek için uygulamayı '
-                            'telefondan kaldırabilirsiniz.'
+                            'telefondan kaldırabilirsiniz. Google hesabınızdaki telefon yedeğini telefonunuzun Google '
+                            'yedekleme ayarlarından yönetebilir ya da silebilirsiniz.'
                             '${hasContact ? '\n\nSunucumuzdaki kayıtların (masal hakları, sayaçlar, bildirimler) '
                                 'silinmesini istemek için bize yazın: $contactEmail' : ''}',
                         selectable: hasContact,

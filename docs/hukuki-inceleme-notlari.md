@@ -14,7 +14,7 @@ değerlendirme içermez.
 
 | Veri | Nerede | Kime aktarılır | Saklama |
 |---|---|---|---|
-| Çocuk profili (ad, yaş, cinsiyet), kaydedilen masallar, başarımlar, ebeveyn onayı | Yalnızca telefonda | Kimseye (Google Drive yedeğine de girmez) | Uygulama kaldırılana kadar |
+| Çocuk profili (ad, yaş, cinsiyet), kaydedilen masallar, başarımlar, ebeveyn onayı | Telefonda; telefonun Google yedeklemesi açıksa kullanıcının KENDİ Google hesabındaki Android yedeğinde (24 Kasım 2026'dan beri, silip yükleyince masallar geri gelsin diye) | Bize gönderilmez; yedeği Google kullanıcı adına tutar, biz erişemeyiz | Telefonda uygulama kaldırılana kadar; yedekte kullanıcı silene kadar |
 | Masal yazmak için: yaş, cinsiyet, masal seçimleri, kullanıcının yazdığı serbest seçenek (**ad gönderilmez**, aşağıya bakın) | Her masalda gönderilir | Google Firebase (AB, Belçika) üzerinden **Anthropic PBC (ABD)** yapay zekâ hizmetine | Sunucumuz saklamaz; Anthropic kendi koşullarına göre en geç 30 gün (güvenlik incelemesine takılan içerik daha uzun) |
 | Anonim oturum numarası + günlük masal sayacı | Firebase (AB) | — | 8 gün sonra otomatik silinir |
 | Bildirilen masal (başlık, metin, neden, anonim numara) | Firebase (AB) | — | 30 gün sonra otomatik silinir |

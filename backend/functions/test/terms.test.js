@@ -23,6 +23,51 @@ test("koşullar masal hakkı kurallarını backend ile aynı anlatır", () => {
   assert.deepEqual(Object.values(PRODUCTS), [1], "her ürün 1 masal hakkı; metin 'her masal için 1 hak' diyor");
 });
 
+test("koşullar hakların cihaza bağlı olduğunu ve her durumda ne olacağını açıkça söyler", () => {
+  // Hesap = HMAC(Android cihaz kimliği): uygulama/cihaz imzası + Android kullanıcısı + cihaz başına (identity.js).
+  // Yeniden yükleme ve Google hesabı değiştirme kimliği değiştirmez; fabrika ayarı, yeni cihaz ve ayrı kullanıcı alanı değiştirir.
+  assert.match(terms, /Google hesabınıza değil/);
+  assert.match(terms, /silip aynı cihaza yeniden yüklerseniz ya da Google Play'de başka bir hesaba geçerseniz haklarınız aynen durur/);
+  assert.match(terms, /fabrika ayarlarına/);
+  assert.match(terms, /yeni bir cihaza geçerseniz/);
+  assert.match(terms, /ayrı bir kullanıcı\s+alanında/);
+  assert.match(terms, /sipariş numaranızla/);
+  assert.match(terms, /Hoş geldin hediyesi ve aylık ücretsiz haklar cihaza özeldir, taşınmaz/);
+});
+
+test("Android yedeği: YALNIZCA masallar ve profiller yedeklenir; metinler bunu doğru anlatır", () => {
+  const main = path.join(__dirname, "..", "..", "..", "frontend", "android", "app", "src", "main");
+  const lib = path.join(__dirname, "..", "..", "..", "frontend", "lib");
+  const manifest = fs.readFileSync(path.join(main, "AndroidManifest.xml"), "utf8");
+  assert.match(manifest, /android:allowBackup="true"/);
+  assert.match(manifest, /android:fullBackupContent="@xml\/backup_rules"/);
+  assert.match(manifest, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
+
+  // Kurallardaki yollar uygulamanın gerçekte yazdığı dosyalarla aynı olmalı (yoksa sessizce hiçbir şey yedeklenmez).
+  const stories = fs.readFileSync(path.join(lib, "presentation", "screens", "saved_stories.dart"), "utf8");
+  assert.match(stories, /_fileName = 'saved_stories\.json'/);
+  const images = fs.readFileSync(path.join(lib, "services", "flutter_story_service.dart"), "utf8");
+  assert.match(images, /\/story_images'/);
+
+  const includes = (xml) => [...xml.matchAll(/<include domain="([^"]+)" path="([^"]+)"/g)].map((m) => `${m[1]}:${m[2]}`);
+  const rules = fs.readFileSync(path.join(main, "res", "xml", "data_extraction_rules.xml"), "utf8");
+  const cloud = rules.slice(rules.indexOf("<cloud-backup>"), rules.indexOf("</cloud-backup>"));
+  const transfer = rules.slice(rules.indexOf("<device-transfer>"), rules.indexOf("</device-transfer>"));
+  const userData = ["root:app_flutter/saved_stories.json", "sharedpref:FlutterSharedPreferences.xml"];
+  assert.deepEqual(includes(cloud), userData, "bulut yedeğinde yalnızca masallar ve profiller (resimler 25 MB sınırını aşabilir)");
+  assert.deepEqual(includes(transfer).sort(), [...userData, "root:app_flutter/story_images/"].sort());
+  const legacy = fs.readFileSync(path.join(main, "res", "xml", "backup_rules.xml"), "utf8");
+  assert.deepEqual(includes(legacy), userData);
+  assert.doesNotMatch(rules + legacy, /exclude|domain="file"|domain="database"/, "Firebase dosyaları yedeğe girmemeli");
+
+  assert.match(policy, /sizin Google hesabınızdaki telefon\s+yedeğine/);
+  assert.match(policy, /biz bu yedeğe erişemeyiz/);
+  assert.match(policy, /son yedekten sonra kaydedilenler geri gelmeyebilir/);
+  assert.match(terms, /bizde kopyaları yoktur/);
+  assert.match(terms, /son yedekten\s+sonra kaydedilen masallar ve yedekleme kapalıyken kaydedilenler geri gelmeyebilir/);
+  assert.doesNotMatch(policy + terms, /yedeklerine \(Google Drive\) eklenmez|telefondan hiç çıkmaz|adı telefondan çıkmaz/);
+});
+
 test("koşullar ödeme, cayma hakkı istisnası ve iade yolunu söyler", () => {
   assert.match(terms, /Google Play/);
   assert.match(terms, /Mesafeli Sözleşmeler\s+Yönetmeliği/);

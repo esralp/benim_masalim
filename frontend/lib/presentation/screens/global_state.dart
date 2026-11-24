@@ -174,7 +174,8 @@ class GlobalState {
   // saklanması ve yetişkin kapısı eklendi.
   // v3: çocuğun adı artık gönderilmiyor (yer tutucu ad), bildirimlerden ad çıkarılıyor.
   // v4: masal hakları (3 ücretsiz + ayda 1, sonrası Google Play ile ücretli) ve cihaz hesap numarası.
-  static const _parentalNoticeKey = 'parental_notice_v4_accepted';
+  // v5: profiller ve masallar, telefonun Google yedeklemesi açıksa kullanıcının Google yedeğine de girer.
+  static const _parentalNoticeKey = 'parental_notice_v5_accepted';
 
   static Future<bool> hasAcceptedParentalNotice() async {
     final prefs = await SharedPreferences.getInstance();

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 ve sonrası: hangi verilerin Android yedeğine girdiği (bkz. AndroidManifest).
+  Kaydedilen masallar uygulama silinip yeniden yüklenince ya da yeni telefona geçince geri gelsin diye
+  YALNIZCA şunlar yedeklenir:
+    - app_flutter/saved_stories.json : kaydedilen masallar (SavedStoriesStore)
+    - FlutterSharedPreferences.xml   : çocuk profilleri, başarımlar, ebeveyn bilgilendirmesi (GlobalState)
+  Firebase'in kendi dosyaları (oturum, App Check, kurulum kimliği) yedeklenmez: başka bir telefona
+  taşınırlarsa karışıklık çıkarır. Masal resimleri bulut yedeğine girmez (Google'ın uygulama başına
+  25 MB sınırını aşıp bütün yedeği durdurabilir); telefondan telefona doğrudan aktarımda taşınır.
+  Bu liste değişirse gizlilik politikası ve kullanım koşulları da güncellenmeli (backend terms.test.js).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="root" path="app_flutter/saved_stories.json" />
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="app_flutter/saved_stories.json" />
+        <include domain="root" path="app_flutter/story_images/" />
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+    </device-transfer>
+</data-extraction-rules>

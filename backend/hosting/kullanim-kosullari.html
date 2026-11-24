@@ -56,6 +56,7 @@
   h2 .no { color: var(--gold); margin-right: 6px; font-variant-numeric: tabular-nums; }
   p { margin: 0; max-width: 68ch; }
   ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 68ch; }
+  li > ul { margin-top: 6px; }
   strong { color: var(--ink); }
   a { color: var(--ink); text-decoration-color: var(--gold); text-underline-offset: 3px; overflow-wrap: anywhere; }
   a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
@@ -79,7 +80,7 @@
     <span class="app">Benim Masalım</span>
     <h1>Kullanım Koşulları</h1>
     <ul class="meta">
-      <li><strong>Yürürlük tarihi:</strong> 23 Kasım 2026</li>
+      <li><strong>Yürürlük tarihi:</strong> 24 Kasım 2026</li>
       <li><strong>Hizmet sağlayıcı:</strong> Albatix Software</li>
       <li><strong>İletişim:</strong> developer@albatixsoft.com</li>
     </ul>
@@ -91,6 +92,7 @@
       <li>Benim Masalım, çocuğunuz için <strong>yapay zekâ ile</strong> kişiselleştirilmiş masallar yazar. Masallar otomatik üretildiği için hatalı ya da beklenmedik olabilir; çocuğunuzla birlikte okumanızı öneririz.</li>
       <li>Her cihaza <strong>3 ücretsiz masal</strong> hediye edilir; uygulamayı ilk kullandığınız günden 1 ay sonra başlayarak <strong>her ay 1 ücretsiz masal</strong> daha kazanılır. Daha fazlası için Google Play üzerinden masal hakkı satın alınır.</li>
       <li>Masal yazılamazsa kullanılan hak otomatik olarak geri verilir.</li>
+      <li>Masal hakları <strong>cihaza bağlıdır</strong>: uygulamayı silip yeniden yüklemek haklarınızı silmez. Kaydedilen masallar ve çocuk profilleri cihazınızda durur; telefonunuzda Google yedeklemesi açıksa uygulamayı yeniden yüklediğinizde <strong>Google hesabınızdaki telefon yedeğinden</strong> geri gelir.</li>
       <li>Satın alınan masal hakkı hesabınıza anında eklenen dijital bir hizmettir; bu nedenle cayma hakkı yoktur. İade talepleri Google Play üzerinden yapılır.</li>
     </ul>
   </div>
@@ -110,6 +112,12 @@
     <p>Uygulama, seçtiğiniz masal öğelerine (tema, mekân, görev, ders, ton, hava, yoldaş) göre çocuğunuzun kahraman olduğu, sayfa sayfa okunan
       masallar yazar. Masalları kaydedebilir, kütüphaneden yeniden okuyabilirsiniz. Masal yazmak için internet bağlantısı gerekir; kaydedilen
       masallar internetsiz de okunabilir.</p>
+    <p>Kaydedilen masallar, çocuk profilleri ve başarılar cihazınızda saklanır; <strong>bizde kopyaları yoktur</strong>. Telefonunuzda Google
+      yedeklemesi açıksa Android bunları Google hesabınızdaki telefon yedeğine de ekler ve uygulamayı silip yeniden yüklediğinizde ya da yeni bir
+      telefona geçtiğinizde geri getirir. Yedek genellikle günde bir kez, telefon şarjdayken ve internete bağlıyken alınır; <strong>son yedekten
+      sonra kaydedilen masallar ve yedekleme kapalıyken kaydedilenler geri gelmeyebilir</strong>. Masal resimleri bulut yedeğine eklenmez.
+      Yedeği Google sağlar ve yönetir; yedeğin alınmamasından ya da geri yüklenememesinden doğan kayıplar için bizde ayrıca kopya bulunmadığından
+      masalları geri getiremeyiz.</p>
   </section>
 
   <section>
@@ -133,8 +141,16 @@
       <li><strong>Kullanım sırası:</strong> Önce o ayın ücretsiz masalı, sonra hediye masallar, en son satın alınan masallar kullanılır.</li>
       <li><strong>Masal yazılamazsa</strong> (bağlantı ya da sunucu sorunu gibi) kullanılan hak otomatik olarak geri verilir. Masal yazılırken
         uygulamadan çıkarsanız masal kaybolur ve hak geri verilmez.</li>
-      <li>Haklar, uygulamanın kurulu olduğu <strong>cihaza bağlıdır</strong>. Cihazı sıfırlarsanız ya da yeni bir cihaza geçerseniz kullanılmamış satın
-        alınmış haklarınız için bize yazın; satın alma kaydıyla doğrulayıp taşırız.</li>
+      <li>Haklar Google hesabınıza değil, uygulamanın kurulu olduğu <strong>cihaza bağlıdır</strong> ve sunucumuzda tutulur:
+        <ul>
+          <li>Uygulamayı silip aynı cihaza yeniden yüklerseniz ya da Google Play'de başka bir hesaba geçerseniz haklarınız aynen durur.</li>
+          <li>Cihazı fabrika ayarlarına döndürürseniz, yeni bir cihaza geçerseniz ya da uygulamayı aynı cihazda <strong>ayrı bir kullanıcı
+            alanında</strong> (ek kullanıcı, misafir modu, "ikinci alan", "çift uygulama" gibi) kullanırsanız uygulama bunu yeni bir cihaz olarak
+            görür ve haklarınız orada görünmez.</li>
+          <li>Bu durumlarda kullanılmamış satın alınmış haklarınız kaybolmaz: Google Play <strong>sipariş numaranızla</strong> bize yazın; satın alma
+            kaydıyla doğrulayıp yeni cihazınıza taşırız. Hoş geldin hediyesi ve aylık ücretsiz haklar cihaza özeldir, taşınmaz.</li>
+        </ul>
+      </li>
       <li>Kötüye kullanımı önlemek için bir cihazda günlük masal sayısı sınırlıdır.</li>
     </ul>
   </section>
@@ -173,7 +189,7 @@
   <section>
     <h2><span class="no">8.</span>Gizlilik</h2>
     <p>Kişisel verilerin nasıl işlendiği <a href="https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx" target="_blank" rel="noopener">Gizlilik Politikası</a>'nda
-      anlatılır. Çocuğun adı telefondan çıkmaz; masal yazılırken yalnızca yaş, cinsiyet ve masal seçimleri gönderilir.</p>
+      anlatılır. Çocuğun adı bize ve yapay zekâ hizmetine gönderilmez; masal yazılırken yalnızca yaş, cinsiyet ve masal seçimleri gönderilir.</p>
   </section>
 
   <section>
@@ -217,7 +233,7 @@
     </div>
   </section>
 
-  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 23 Kasım 2026</footer>
+  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 24 Kasım 2026</footer>
 </div>
 
 <script>

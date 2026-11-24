@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 ve öncesi: hangi verilerin Android yedeğine girdiği. Android 12 ve sonrasındaki kurallarla
+  aynı (açıklama: data_extraction_rules.xml); burada bulut yedeği ile cihazdan cihaza aktarım ayrılamadığı
+  için masal resimleri hiç yedeklenmez.
+-->
+<full-backup-content>
+    <include domain="root" path="app_flutter/saved_stories.json" />
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+</full-backup-content>

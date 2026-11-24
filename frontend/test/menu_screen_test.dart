@@ -230,7 +230,7 @@ void main() {
       expect(find.text('Ebeveyn bilgilendirmesi'), findsOneWidget);
       expect(find.textContaining('Anthropic'), findsOneWidget, reason: 'yapay zekâ sağlayıcısı adıyla söylenmeli');
       expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
-      expect(find.textContaining('adı telefondan çıkmaz'), findsOneWidget, reason: 'ebeveyn adın gönderilmediğini bilmeli');
+      expect(find.textContaining('adı bize ve yapay zekâ hizmetine gönderilmez'), findsOneWidget, reason: 'ebeveyn adın gönderilmediğini bilmeli');
       expect(find.textContaining('30 gün saklanır'), findsOneWidget);
       await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
@@ -278,7 +278,7 @@ void main() {
     });
 
     testWidgets('onay zaten verildiyse hiç sorulmaz', (tester) async {
-      SharedPreferences.setMockInitialValues({'parental_notice_v4_accepted': true});
+      SharedPreferences.setMockInitialValues({'parental_notice_v5_accepted': true});
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
       await tester.pump(const Duration(milliseconds: 200));

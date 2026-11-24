@@ -1,10 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- allowBackup=false: çocuk adı/yaşı ve masallar Google Drive'a yedeklenmesin
-         (çocuklara yönelik uygulamada gizlilik için). Telefon değiştirince veriler
-         yeni telefona taşınmaz; istenirse true yapılabilir. -->
+    <!-- Android yedeği: kaydedilen masallar ve çocuk profilleri, uygulama silinip yeniden
+         yüklenince ya da yeni telefona geçince geri gelsin. Yedek kullanıcının KENDİ Google
+         hesabında tutulur (bize gelmez); yalnızca res/xml'deki kurallarda sayılan dosyalar
+         yedeklenir (Firebase oturum dosyaları ve masal resimleri buluta girmez). -->
     <application
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Benim Masalım"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -166,7 +166,7 @@ void main() {
       expect(find.textContaining('(Anthropic)'), findsOneWidget);
       expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
       expect(find.textContaining('Teknik hata kayıtlarına masal metni ve başlığı yazılmaz'), findsOneWidget);
-      expect(find.textContaining('Çocuğun adı telefondan hiç çıkmaz'), findsOneWidget);
+      expect(find.textContaining('Çocuğun adı bize ve yapay zekâ hizmetine hiç gönderilmez'), findsOneWidget);
       expect(find.textContaining('çocuğun adı çıkarılarak'), findsOneWidget);
     });
 

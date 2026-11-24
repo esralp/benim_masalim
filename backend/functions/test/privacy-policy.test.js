@@ -20,7 +20,7 @@ test("politikadaki saklama süreleri backend sabitleriyle AYNI", () => {
 });
 
 test("politika çocuğun adının gönderilmediğini ve bildirimlerden çıkarıldığını söyler", () => {
-  assert.match(policy, /adı telefondan hiç çıkmaz/);
+  assert.match(policy, /adı bize ve yapay zekâ hizmetine hiç gönderilmez/);
   assert.match(policy, /Çocuğun adı gönderilmez/);
   assert.match(policy, /çocuğun adı çıkarılarak/);
 });
