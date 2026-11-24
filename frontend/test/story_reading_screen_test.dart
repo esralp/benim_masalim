@@ -171,4 +171,69 @@ void main() {
       expect(find.text('Sayfa 1 metni'), findsOneWidget);
     });
   });
+
+  group('uzun masal metni', () {
+    const arrow = Icons.keyboard_double_arrow_down_rounded;
+    final longText = List.generate(
+      4,
+      (p) => List.generate(5, (s) => 'Paragraf ${p + 1}, cümle ${s + 1}: Ela ve tilki karlı ormanda yürüdü.').join(' '),
+    ).join('\n\n');
+
+    Future<void> openPage(WidgetTester tester, String text) async {
+      phoneSize(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: StoryPageText(text: text, isLastPage: false)),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('paragraflar ayrı gösterilir ve sola hizalıdır', (tester) async {
+      await openPage(tester, 'Birinci paragraf.\n\nİkinci paragraf.');
+      expect(find.text('Birinci paragraf.'), findsOneWidget);
+      expect(find.text('İkinci paragraf.'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Birinci paragraf.')).textAlign, TextAlign.left);
+    });
+
+    testWidgets('kısa metinde "devamı aşağıda" oku yok', (tester) async {
+      await openPage(tester, 'Kısa bir sayfa.');
+      expect(find.byIcon(arrow), findsNothing);
+    });
+
+    testWidgets('sığmayan metinde ok görünür; sayfanın sonuna kaydırınca kaybolur', (tester) async {
+      await openPage(tester, longText);
+      expect(find.byIcon(arrow), findsOneWidget);
+
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -5000));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Paragraf 4, cümle 5'), findsOneWidget);
+      expect(find.byIcon(arrow), findsNothing);
+
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(arrow), findsOneWidget, reason: 'yukarı dönünce devamı yine aşağıda');
+    });
+
+    testWidgets('okuma ekranında uzun sayfa da aynı biçimde gösterilir; yapay zekâ notu son sayfada', (tester) async {
+      phoneSize(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: StoryReadingScreen(
+          request: _request,
+          pages: [
+            {'page': 1, 'text': longText, 'imagePath': ''},
+            {'page': 2, 'text': 'Son sayfa.', 'imagePath': ''},
+          ],
+          isSavedStory: true,
+          savedTitle: 'Uzun Masal',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(arrow), findsOneWidget);
+      expect(find.textContaining('yapay zekâ ile yazıldı'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Sonraki sayfa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Son sayfa.'), findsOneWidget);
+      expect(find.textContaining('yapay zekâ ile yazıldı'), findsOneWidget);
+    });
+  });
 }

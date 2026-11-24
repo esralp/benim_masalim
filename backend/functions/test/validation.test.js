@@ -112,8 +112,7 @@ test("filtre: genişletilmiş liste masum sözcükleri ve adları engellemez", (
 });
 
 test("sistem komutu çocuk güvenliği kurallarını içerir (cinsel içerik, taklit edilebilecek tehlike, kişisel bilgi, marka/propaganda)", () => {
-  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "index.js"), "utf8");
-  const prompt = source.slice(source.indexOf("const SYSTEM_PROMPT"), source.indexOf("function buildUserPrompt"));
+  const prompt = require("../story").SYSTEM_PROMPT;
   for (const rule of ["Cinsel ya da romantik içerik", "taklit edebileceği tehlikeli davranışları", "kişisel bilgi", "Gerçek markalar", "asla gerçekten korkutma", "kesme işaretiyle ayır", "sevgi eki"]) {
     assert.ok(prompt.includes(rule), `sistem komutunda eksik kural: ${rule}`);
   }
