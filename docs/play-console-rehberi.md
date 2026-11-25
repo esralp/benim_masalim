@@ -14,7 +14,8 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 1. **Gizlilik politikası** – kendi Firebase projemizde (Firebase Hosting, `benimmasalim` sitesi): `https://benimmasalim.web.app/gizlilik`
    (veri sorumlusu Albatix Software, iletişim developer@albatixsoft.com, yürürlük 23 Kasım 2026,
    yalnızca Türkiye). **Kullanım koşulları**: `https://benimmasalim.web.app/kullanim-kosullari`
-   (Play bunu zorunlu tutmaz ama uygulama içinden açılıyor). Kök adres `https://benimmasalim.web.app` ikisine bağlanır.
+   (Play bunu zorunlu tutmaz ama uygulama içinden açılıyor). **Veri silme** (Veri güvenliği formundaki "veri silme
+   URL'si"): `https://benimmasalim.web.app/veri-silme`. Kök adres `https://benimmasalim.web.app` üçüne bağlanır.
    - Kaynak metinler `backend/hosting/*.html`; metin değişince `backend` klasöründe
      `firebase deploy --only hosting` ile yayınlanır (ilk kez: `firebase hosting:sites:create benimmasalim`).
    - Play adresin herkese açık, giriş istemeyen ve düzenlenemeyen bir sayfa olmasını şart koşar; bir
@@ -128,14 +129,14 @@ tamamla.
 **Uygulama adı** (en çok 30 karakter): `Benim Masalım`
 
 **Kısa açıklama** (en çok 80 karakter):
-`Çocuğunuza özel, yapay zekâ ile yazılan rengârenk masallar.`
+`Çocuğunuzun kahraman olduğu, yapay zekâ ile yazılan kişiye özel masallar.`
 
 **Tam açıklama** (en çok 4000 karakter):
 
 ```
 Benim Masalım, çocuğunuzu masalın kahramanı yapan bir masal uygulamasıdır.
 
-Çocuğunuz temayı, mekânı, görevi, masaldan çıkacak dersi, masalın tonunu, mevsimi ve yol arkadaşını seçer; yapay zekâ bu seçimlere ve çocuğunuzun adına göre ona özel, sayfa sayfa okunan bir masal yazar.
+Çocuğunuz temayı, mekânı, görevi, masaldan çıkacak dersi, masalın tonunu, mevsimi ve yol arkadaşını seçer; yapay zekâ bu seçimlere ve çocuğunuzun yaşına göre ona özel, sayfa sayfa okunan bir masal yazar. Çocuğunuzun adı bize ve yapay zekâ hizmetine gönderilmez; masala telefonunuzda eklenir.
 
 • Sihirli kazana fırlat: Seçimler ayıcığın kazanına sürüklenerek ya da dokunarak yapılır.
 • Kendi seçeneğini yaz: Hazır seçenekler yetmezse çocuğunuz kendi fikrini ekleyebilir.

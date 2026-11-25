@@ -94,6 +94,36 @@ void main() {
       expect(find.text('Kullanım koşullarını aç'), findsNothing);
     });
 
+    testWidgets('veri silme adımları: "Silmek için" bölümünde düğme bağlantıyı açar; adres https değilse yok', (tester) async {
+      final opened = <Uri>[];
+      tester.view.physicalSize = const Size(390, 844) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: AboutScreen(
+          privacyPolicyUrl: '',
+          termsUrl: '',
+          dataDeletionUrl: 'https://example.com/veri-silme',
+          contactEmail: '',
+          openUrl: (u) async {
+            opened.add(u);
+            return true;
+          },
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+      await _scrollTo(tester, find.text('Veri silme adımlarını aç'));
+      await tester.tap(find.text('Veri silme adımlarını aç'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(opened, [Uri.parse('https://example.com/veri-silme')]);
+
+      await tester.pumpWidget(const MaterialApp(
+        home: AboutScreen(privacyPolicyUrl: '', termsUrl: '', dataDeletionUrl: '', contactEmail: ''),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Veri silme adımlarını aç'), findsNothing);
+    });
+
     test('uygulamadaki adresler yayınlanan metinlerle aynı: politika koşullara, koşullar politikaya bağlanır', () {
       final policy = File('../backend/hosting/gizlilik.html').readAsStringSync();
       final terms = File('../backend/hosting/kullanim-kosullari.html').readAsStringSync();

@@ -130,7 +130,31 @@ test("adresler tek yerden: uygulama, metinler ve Firebase Hosting aynı 'benimma
   assert.ok(about.includes(`kPrivacyPolicyUrl = '${PRIVACY_URL}'`), "uygulamadaki gizlilik adresi");
   assert.ok(about.includes(`kTermsUrl = '${TERMS_URL}'`), "uygulamadaki koşullar adresi");
 
+  const deletionUrl = "https://benimmasalim.web.app/veri-silme";
+  assert.ok(about.includes(`kDataDeletionUrl = '${deletionUrl}'`), "uygulamadaki veri silme adresi");
+  assert.ok(fs.existsSync(path.join(hosting, "veri-silme.html")));
+
   const index = fs.readFileSync(path.join(hosting, "index.html"), "utf8");
-  assert.ok(index.includes('href="/gizlilik"') && index.includes('href="/kullanim-kosullari"'), "giriş sayfası iki metne bağlanır");
+  for (const href of ["/gizlilik", "/kullanim-kosullari", "/veri-silme"]) {
+    assert.ok(index.includes(`href="${href}"`), `giriş sayfası ${href} sayfasına bağlanır`);
+  }
   for (const html of [terms, policy, index]) assert.doesNotMatch(html, /claude\.ai\/artifact/, "eski adres kalmamalı");
+});
+
+test("veri silme sayfası (Play Veri güvenliği şartı): uygulama ve geliştirici adı, adımlar, süreler politikayla AYNI", () => {
+  const page = fs.readFileSync(path.join(hosting, "veri-silme.html"), "utf8");
+  for (const must of ["Benim Masalım", "Albatix Software", "developer@albatixsoft.com", "uzun basın", "Veri silme talebi", "30 gün içinde"]) {
+    assert.ok(page.includes(must), must);
+  }
+  const ledger = fs.readFileSync(path.join(__dirname, "..", "ledger.js"), "utf8");
+  const index = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
+  const days = (src, name) => Number(src.match(new RegExp("const " + name + " = ([0-9_]+);"))[1].replace(/_/g, ""));
+  assert.equal(days(ledger, "ACCOUNT_RETENTION_DAYS"), 730);
+  assert.equal(days(ledger, "LEDGER_RETENTION_DAYS"), 730);
+  assert.equal(days(ledger, "PURCHASE_RETENTION_DAYS"), 730);
+  assert.match(page, /2 yıl/);
+  assert.match(page, new RegExp(`${days(ledger, "BINDING_RETENTION_DAYS")} gün sonra silinir`));
+  assert.match(page, new RegExp(`${days(index, "USAGE_TTL_DAYS")} gün sonra silinir`));
+  assert.match(page, new RegExp(`${days(index, "REPORT_TTL_DAYS")} gün sonra silinir`));
+  assert.ok(policy.includes("https://benimmasalim.web.app/veri-silme"), "gizlilik politikası veri silme sayfasına bağlanır");
 });

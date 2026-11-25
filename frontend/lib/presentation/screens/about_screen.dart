@@ -17,6 +17,10 @@ const String kPrivacyPolicyUrl = 'https://benimmasalim.web.app/gizlilik';
 /// Boşken bağlantı gösterilmez.
 const String kTermsUrl = 'https://benimmasalim.web.app/kullanim-kosullari';
 
+/// Verilerin silinmesini isteme adımlarını anlatan sayfa (Play Veri güvenliği formundaki "veri silme
+/// URL'si" ile AYNI; kaynak: backend/hosting/veri-silme.html). Boşken bağlantı gösterilmez.
+const String kDataDeletionUrl = 'https://benimmasalim.web.app/veri-silme';
+
 /// Verilerin silinmesini istemek ve sorular için iletişim e-postası (gizlilik politikasıyla aynı).
 const String kContactEmail = 'developer@albatixsoft.com';
 
@@ -62,6 +66,7 @@ class AboutScreen extends StatelessWidget {
   /// Normalde sabitler kullanılır; testlerde farklı değerler verilebilir.
   final String privacyPolicyUrl;
   final String termsUrl;
+  final String dataDeletionUrl;
   final String contactEmail;
   final Future<bool> Function(Uri uri) openUrl;
 
@@ -69,6 +74,7 @@ class AboutScreen extends StatelessWidget {
     super.key,
     this.privacyPolicyUrl = kPrivacyPolicyUrl,
     this.termsUrl = kTermsUrl,
+    this.dataDeletionUrl = kDataDeletionUrl,
     this.contactEmail = kContactEmail,
     this.openUrl = _launchExternally,
   });
@@ -173,6 +179,18 @@ class AboutScreen extends StatelessWidget {
                             '${hasContact ? '\n\nSunucumuzdaki kayıtların (masal hakları, sayaçlar, bildirimler) '
                                 'silinmesini istemek için bize yazın: $contactEmail' : ''}',
                         selectable: hasContact,
+                        footer: !isHttpsLink(dataDeletionUrl)
+                            ? null
+                            : OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: _ink,
+                                  side: const BorderSide(color: _gold, width: 2),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                ),
+                                icon: const Icon(Icons.open_in_new_rounded),
+                                label: const Text('Veri silme adımlarını aç'),
+                                onPressed: () => openExternalLink(context, dataDeletionUrl, openUrl: openUrl),
+                              ),
                       ),
                       if (_hasPrivacyPolicy)
                         _Section(
