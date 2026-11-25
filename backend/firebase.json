@@ -19,6 +19,7 @@
     "indexes": "firestore.indexes.json"
   },
   "hosting": {
+    "site": "benimmasalim",
     "public": "hosting",
     "ignore": [
       "**/.*"

@@ -9,8 +9,8 @@ const hosting = path.join(__dirname, "..", "..", "hosting");
 const terms = fs.readFileSync(path.join(hosting, "kullanim-kosullari.html"), "utf8");
 const policy = fs.readFileSync(path.join(hosting, "gizlilik.html"), "utf8");
 
-const PRIVACY_URL = "https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx";
-const TERMS_URL = "https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb";
+const PRIVACY_URL = "https://benimmasalim.web.app/gizlilik";
+const TERMS_URL = "https://benimmasalim.web.app/kullanim-kosullari";
 const ADDRESS = "Orhan Gazi Mahallesi 1683. Sokak No:14A D:22";
 
 test("koşullar masal hakkı kurallarını backend ile aynı anlatır", () => {
@@ -113,4 +113,24 @@ test("metinlerde artık var olmayan yetişkin sorusundan söz edilmez", () => {
 test("Firebase Hosting klasöründe yalnızca yayınlanacak HTML sayfaları var (betik ya da gizli dosya sızmasın)", () => {
   const files = fs.readdirSync(hosting);
   assert.deepEqual(files.filter((f) => !f.endsWith(".html")), []);
+});
+
+test("adresler tek yerden: uygulama, metinler ve Firebase Hosting aynı 'benimmasalim' sitesini gösterir", () => {
+  const firebase = JSON.parse(fs.readFileSync(path.join(hosting, "..", "firebase.json"), "utf8"));
+  assert.equal(firebase.hosting.site, "benimmasalim");
+  assert.equal(firebase.hosting.public, "hosting");
+  assert.equal(firebase.hosting.cleanUrls, true, "/gizlilik adresi gizlilik.html'i açar");
+  for (const url of [PRIVACY_URL, TERMS_URL]) {
+    const page = new URL(url);
+    assert.equal(page.host, `${firebase.hosting.site}.web.app`);
+    assert.ok(fs.existsSync(path.join(hosting, `${page.pathname.slice(1)}.html`)), `${url} için sayfa yok`);
+  }
+
+  const about = fs.readFileSync(path.join(hosting, "..", "..", "frontend", "lib", "presentation", "screens", "about_screen.dart"), "utf8");
+  assert.ok(about.includes(`kPrivacyPolicyUrl = '${PRIVACY_URL}'`), "uygulamadaki gizlilik adresi");
+  assert.ok(about.includes(`kTermsUrl = '${TERMS_URL}'`), "uygulamadaki koşullar adresi");
+
+  const index = fs.readFileSync(path.join(hosting, "index.html"), "utf8");
+  assert.ok(index.includes('href="/gizlilik"') && index.includes('href="/kullanim-kosullari"'), "giriş sayfası iki metne bağlanır");
+  for (const html of [terms, policy, index]) assert.doesNotMatch(html, /claude\.ai\/artifact/, "eski adres kalmamalı");
 });

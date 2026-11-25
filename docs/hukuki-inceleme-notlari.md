@@ -7,7 +7,7 @@ değerlendirme içermez.
 - **Uygulama:** Benim Masalım (Android). Çocuklar için, yapay zekâ ile kişiselleştirilmiş masal yazar.
 - **Veri sorumlusu:** Albatix Software · iletişim: developer@albatixsoft.com
 - **Yayın:** Google Play, **yalnızca Türkiye**. Ücretsiz, reklamsız, uygulama içi satın alma yok.
-- **Yayındaki gizlilik politikası:** https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx
+- **Yayındaki gizlilik politikası:** https://benimmasalim.web.app/gizlilik (Firebase Hosting; 25 Kasım 2026'ya kadar Claude sayfasındaydı)
   (kaynak metin: `backend/hosting/gizlilik.html`)
 
 ## Veri akışı
@@ -109,7 +109,7 @@ veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri 
 - **Gizlilik politikası (sürüm 3, aynı adres)**: veri sorumlusunun kimliği ve adresi; hukuki sebepler KVKK m.5/2-c
   (sözleşme) ve m.5/2-f (meşru menfaat), "açık rızaya dayanan işleme yok"; aktarılan kişiler ve yurt dışına aktarım
   bölümü; KVKK m.11 hakları, başvuru yolu ve 30 gün; masal hakları ve satın almalar.
-- **Kullanım koşulları** yayımlandı: https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb (kaynak
+- **Kullanım koşulları** yayımlandı: https://benimmasalim.web.app/kullanim-kosullari (kaynak
   `backend/hosting/kullanim-kosullari.html`): taraflar, yapay zekâ içeriği, masal hakları, ödeme, cayma hakkı istisnası
   (Mesafeli Sözleşmeler Yönetmeliği m.15/1-ğ), iade (Google Play), kullanım kuralları, fikri haklar, hizmetin sona
   ermesi, sorumluluk, uygulanacak hukuk (tüketici hakem heyeti/mahkemesi). Uygulamada Hakkında ve Masal Haklarım'dan açılır.

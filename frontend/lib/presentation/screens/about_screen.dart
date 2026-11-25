@@ -8,15 +8,14 @@ import '../widgets/magic_snack.dart';
 /// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Boşken (ya da https değilken)
 /// ekranda hiçbir bağlantı gösterilmez. Play Console'daki gizlilik politikası alanıyla AYNI olmalı.
 ///
-/// Sayfa Claude'da yayınlandı (Artifact). Play'in şartı gereği herkese açık olmalı: sayfanın
-/// Share menüsünden herkese açık paylaşılmalı ve gizli pencerede giriş yapmadan açıldığı
-/// doğrulanmalı. Kaynak metin: backend/hosting/gizlilik.html (yedek olarak Firebase Hosting'de de
-/// yayınlanabilir).
-const String kPrivacyPolicyUrl = 'https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx';
+/// Sayfa kendi Firebase projemizde (Firebase Hosting, "benimmasalim" sitesi) yayınlanır:
+/// kaynak metin backend/hosting/gizlilik.html, yayınlamak için backend klasöründe
+/// `firebase deploy --only hosting`.
+const String kPrivacyPolicyUrl = 'https://benimmasalim.web.app/gizlilik';
 
-/// Kullanım koşullarının adresi (Claude'da yayınlandı; herkese açık paylaşılmış olmalı).
-/// Kaynak metin: backend/hosting/kullanim-kosullari.html. Boşken bağlantı gösterilmez.
-const String kTermsUrl = 'https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb';
+/// Kullanım koşullarının adresi (Firebase Hosting; kaynak: backend/hosting/kullanim-kosullari.html).
+/// Boşken bağlantı gösterilmez.
+const String kTermsUrl = 'https://benimmasalim.web.app/kullanim-kosullari';
 
 /// Verilerin silinmesini istemek ve sorular için iletişim e-postası (gizlilik politikasıyla aynı).
 const String kContactEmail = 'developer@albatixsoft.com';

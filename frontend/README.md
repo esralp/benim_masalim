@@ -25,8 +25,8 @@ Adım adım yayın listesi ve Play Console formlarının cevapları: `../docs/pl
 Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hosting ile yayınlanır).
 
 - **Gizlilik politikası adresi:** `lib/presentation/screens/about_screen.dart` içindeki
-  `kPrivacyPolicyUrl` = Claude'da yayınlanan sayfa (https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx).
-  Herkese açık paylaşılmış olmalı ve Play Console'daki adresle AYNI olmalı. Hakkında ekranında
+  `kPrivacyPolicyUrl` = https://benimmasalim.web.app/gizlilik (Firebase Hosting; kaynak `backend/hosting`).
+  Play Console'daki adresle AYNI olmalı. Hakkında ekranında
   "Gizlilik politikasını aç" düğmesi çıkar ve sayfayı tarayıcıda açar.
 - **İletişim e-postası:** aynı dosyadaki `kContactEmail` = developer@albatixsoft.com (veri silme talepleri).
 - **Ebeveyn bilgilendirme metni:** `lib/presentation/widgets/parental_notice.dart` ve

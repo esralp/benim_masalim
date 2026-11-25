@@ -11,19 +11,17 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 
 ## 1. Yayın öncesi kontrol listesi (sırasıyla)
 
-1. **Gizlilik politikası** – Claude'da yayınlandı: `https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx`
+1. **Gizlilik politikası** – kendi Firebase projemizde (Firebase Hosting, `benimmasalim` sitesi): `https://benimmasalim.web.app/gizlilik`
    (veri sorumlusu Albatix Software, iletişim developer@albatixsoft.com, yürürlük 23 Kasım 2026,
-   yalnızca Türkiye). **Kullanım koşulları**: `https://claude.ai/artifact/PVVrY6KGAspbxD8kpQhYtb` (bu da
-   herkese açık paylaşılmalı; Play bunu zorunlu tutmaz ama uygulama içinden açılıyor).
-   - Sayfa **herkese açık** paylaşıldı (20 Kasım 2026). Play'e göndermeden önce bir **gizli pencerede**
-     (giriş yapmadan) açıldığını bir kez daha kontrol et; Play adresin herkese açık, giriş istemeyen ve
-     düzenlenemeyen bir sayfa olmasını şart koşuyor. Paylaşım kapatılırsa ya da sayfa silinirse bağlantı
-     bozulur ve uygulama Play kurallarına aykırı düşer.
-   - Paylaşınca farklı bir bağlantı verilirse uygulamadaki `kPrivacyPolicyUrl` o bağlantıyla
-     değiştirilmeli (Play Console'a da aynı adres yazılır).
-   - Kaynak metin `backend/hosting/gizlilik.html`; metin değişirse ikisi birlikte güncellenmeli.
-     Claude bağlantısında sorun çıkarsa aynı sayfa yedek olarak `firebase deploy --only hosting` ile
-     `https://masal-app-35811.web.app/gizlilik` adresinde yayınlanabilir.
+   yalnızca Türkiye). **Kullanım koşulları**: `https://benimmasalim.web.app/kullanim-kosullari`
+   (Play bunu zorunlu tutmaz ama uygulama içinden açılıyor). Kök adres `https://benimmasalim.web.app` ikisine bağlanır.
+   - Kaynak metinler `backend/hosting/*.html`; metin değişince `backend` klasöründe
+     `firebase deploy --only hosting` ile yayınlanır (ilk kez: `firebase hosting:sites:create benimmasalim`).
+   - Play adresin herkese açık, giriş istemeyen ve düzenlenemeyen bir sayfa olmasını şart koşar; bir
+     **gizli pencerede** açılıp açılmadığını kontrol et. Uygulamadaki `kPrivacyPolicyUrl` ve Play Console'daki
+     adres AYNI olmalı (`functions/test/terms.test.js` uygulama, metinler ve Firebase ayarını denetler).
+   - Eski Claude sayfaları (claude.ai/artifact/...) yalnızca 1.0.4 ve öncesindeki dahili test sürümleri için
+     açık bırakıldı; artık güncellenmiyor.
    - Hukuki inceleme: `docs/hukuki-inceleme-notlari.md`.
 2. **İletişim e-postası:** `kContactEmail` = developer@albatixsoft.com (uygulamada ayarlı).
 3. **Yükleme anahtarı:** `frontend/README.md` → "Yükleme anahtarı" adımları. Sonra
@@ -65,7 +63,7 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 ## 2. Uygulama içeriği (App content) formları
 
 ### Gizlilik politikası
-`https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx` (uygulamadaki `kPrivacyPolicyUrl` ile aynı olmalı; herkese açık paylaşılmış olmalı).
+`https://benimmasalim.web.app/gizlilik` (uygulamadaki `kPrivacyPolicyUrl` ile aynı olmalı).
 
 ### Reklamlar
 **Hayır**, uygulamada reklam yok. (Reklam eklenirse Aileler politikası gereği yalnızca Google'ın
