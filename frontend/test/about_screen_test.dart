@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 
 const _policy = 'https://example.com/gizlilik';
@@ -28,6 +29,13 @@ Future<void> _pumpAbout(
 Future<void> _scrollTo(WidgetTester tester, Finder f) async {
   await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first);
   await tester.pump();
+}
+
+/// "Verileriniz nerede?" bölümünün ayrıntısını açar.
+Future<void> _expandData(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Devamını oku'));
+  await tester.tap(find.text('Devamını oku'));
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 /// Backend'deki sabitin değerini okur (ör. REPORT_TTL_DAYS). Metinler bunlarla aynı kalmalı.
@@ -59,11 +67,16 @@ void main() {
       }
     });
 
-    testWidgets('geçerli https adresi: bölüm ve düğme görünür', (tester) async {
+    testWidgets('geçerli https adresi: bölüm ve düğme görünür; ham adres ekranda yazmaz', (tester) async {
       await _pumpAbout(tester, url: _policy);
       await _scrollTo(tester, find.text('Gizlilik politikasını aç'));
       expect(find.text('Gizlilik politikası'), findsOneWidget);
-      expect(find.textContaining(_policy), findsOneWidget);
+      expect(find.textContaining('https://'), findsNothing, reason: 'teknik adres yerine yalnızca düğme');
+      expect(find.textContaining('tarayıcıda açılır'), findsNothing);
+    });
+
+    test('bağlantılar uygulamanın içinde açılır (Custom Tabs), Chrome\'a atılmaz', () {
+      expect(kLinkLaunchMode, LaunchMode.inAppBrowserView);
     });
 
     testWidgets('kullanım koşulları: bölüm ve düğme görünür, bağlantıyı açar; adres https değilse gösterilmez', (tester) async {
@@ -193,8 +206,13 @@ void main() {
   group('veri metinleri gerçeğe uygun', () {
     testWidgets('"Verileriniz nerede?": sağlayıcı adı, yurt dışı işleme ve saklama süreleri açıkça yazıyor', (tester) async {
       await _pumpAbout(tester);
+      // Özet her zaman görünür.
       expect(find.textContaining('(Anthropic)'), findsOneWidget);
       expect(find.textContaining('Türkiye dışındaki'), findsOneWidget);
+      // Ayrıntı kapalı başlar, "Devamını oku" ile açılır, "Daha az göster" ile kapanır.
+      expect(find.textContaining('Teknik hata kayıtlarına'), findsNothing);
+      await _expandData(tester);
+      expect(find.text('Daha az göster'), findsOneWidget);
       expect(find.textContaining('Teknik hata kayıtlarına masal metni ve başlığı yazılmaz'), findsOneWidget);
       expect(find.textContaining('Çocuğun adı bize ve yapay zekâ hizmetine hiç gönderilmez'), findsOneWidget);
       expect(find.textContaining('çocuğun adı çıkarılarak'), findsOneWidget);
@@ -205,6 +223,7 @@ void main() {
       final reportDays = _backendDays('REPORT_TTL_DAYS');
 
       await _pumpAbout(tester);
+      await _expandData(tester);
       expect(find.textContaining('Yaklaşık $usageDays gün sonra otomatik silinir'), findsOneWidget,
           reason: 'Hakkında metni günlük sayaç süresini ($usageDays gün) söylemeli');
       expect(find.textContaining('$reportDays gün sonra otomatik silinir'), findsOneWidget,
@@ -218,6 +237,7 @@ void main() {
       expect(days('PURCHASE_RETENTION_DAYS'), 730, reason: 'metin "2 yıl" diyor');
 
       await _pumpAbout(tester);
+      await _expandData(tester);
       expect(find.textContaining('2 yıl kullanılmazsa otomatik silinir'), findsOneWidget);
       expect(find.textContaining('${days('BINDING_RETENTION_DAYS')} gün sonra'), findsOneWidget);
       expect(find.textContaining('kart bilgilerinizi Google işler'), findsOneWidget);

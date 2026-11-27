@@ -32,8 +32,13 @@ const _ink = Color(0xFF4A2B0F);
 const _inkSoft = Color(0xFF6D4C41);
 const _gold = Color(0xFFD9B45C);
 
-/// Dış bağlantıyı tarayıcıda açar. Testlerde değiştirilebilir.
-Future<bool> _launchExternally(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+/// Yasal metinler uygulamanın İÇİNDE, üstünde kapatma düğmesi olan bir tarayıcı penceresinde
+/// açılır (Android'de Custom Tabs). Eskiden uygulamadan çıkıp Chrome'a geçiliyordu; kullanıcı
+/// uygulamadan atılıyor, Chrome'un kendi açılış pencereleriyle karşılaşıyordu.
+const LaunchMode kLinkLaunchMode = LaunchMode.inAppBrowserView;
+
+/// Bağlantıyı açar. Testlerde değiştirilebilir.
+Future<bool> _launchExternally(Uri uri) => launchUrl(uri, mode: kLinkLaunchMode);
 
 /// Yalnızca geçerli bir HTTPS adresi bağlantı olarak sunulur.
 bool isHttpsLink(String url) {
@@ -41,7 +46,7 @@ bool isHttpsLink(String url) {
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
 
-/// Bağlantıyı tarayıcıda açar; açılamazsa anlaşılır bir bildirim gösterir.
+/// Bağlantıyı uygulama içi tarayıcıda açar; açılamazsa anlaşılır bir bildirim gösterir.
 Future<void> openExternalLink(BuildContext context, String url, {Future<bool> Function(Uri uri)? openUrl}) async {
   final messenger = ScaffoldMessenger.of(context);
   var opened = false;
@@ -125,18 +130,21 @@ class AboutScreen extends StatelessWidget {
                         body: 'Benim Masalım, masalları bir yapay zekâ ile yazar. Yapay zekâ bazen beklenmedik '
                             'ya da yanlış şeyler yazabilir. Çocuğunuzla birlikte okumanızı öneririz.',
                       ),
+                      // Uzun metin: özet her zaman görünür, ayrıntı "Devamını oku" ile açılır.
+                      // Metnin kendisi değişmedi; yalnızca özet öne alındı.
                       const _Section(
                         icon: Icons.privacy_tip_outlined,
                         title: 'Verileriniz nerede?',
                         body: 'Çocuk profilleri (ad, yaş, cinsiyet), başarımlar ve kaydedilen masallar bu telefonda '
-                            'saklanır; bize gönderilmez. Telefonunuzda Google yedeklemesi açıksa Android bunları sizin '
-                            'Google hesabınızdaki telefon yedeğine de ekler; uygulamayı silip yeniden yüklediğinizde ya da '
-                            'yeni telefona geçtiğinizde geri gelirler. Bu yedeğe biz erişemeyiz. Yedek genellikle günde '
-                            'bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.\n\n'
+                            'saklanır; bize gönderilmez.\n\n'
                             'Çocuğun adı bize ve yapay zekâ hizmetine hiç gönderilmez. Bir masal yazılırken masalı yazan '
                             'yapay zekâ hizmetine '
                             '(Anthropic) yalnızca çocuğun yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '
-                            'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n\n'
+                            'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.',
+                        details: 'Telefonunuzda Google yedeklemesi açıksa Android profilleri, başarımları ve masalları sizin '
+                            'Google hesabınızdaki telefon yedeğine de ekler; uygulamayı silip yeniden yüklediğinizde ya da '
+                            'yeni telefona geçtiğinizde geri gelirler. Bu yedeğe biz erişemeyiz. Yedek genellikle günde '
+                            'bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.\n\n'
                             'Sunucumuzda şunlar tutulur:\n'
                             '• Masal haklarını bu telefona bağlamak için: telefonun uygulamaya özel kimliğinden geri '
                             'döndürülemez biçimde türetilen bir hesap numarası, kalan ücretsiz ve satın alınmış masal '
@@ -196,8 +204,7 @@ class AboutScreen extends StatelessWidget {
                         _Section(
                           icon: Icons.link_rounded,
                           title: 'Gizlilik politikası',
-                          body: 'Tam metin için aşağıdaki düğmeye dokunun; tarayıcıda açılır.\n$privacyPolicyUrl',
-                          selectable: true,
+                          body: 'Hangi bilgilerin neden ve ne kadar süre işlendiğini anlatan tam metin.',
                           footer: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _ink,
@@ -213,8 +220,7 @@ class AboutScreen extends StatelessWidget {
                         _Section(
                           icon: Icons.gavel_rounded,
                           title: 'Kullanım koşulları',
-                          body: 'Masal hakları, ücretler, cayma hakkı ve iade kullanım koşullarında yazar.\n$termsUrl',
-                          selectable: true,
+                          body: 'Masal hakları, ücretler, cayma hakkı ve iade kullanım koşullarında yazar.',
                           footer: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _ink,
@@ -258,11 +264,14 @@ class AboutScreen extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
+class _Section extends StatefulWidget {
   final IconData icon;
   final String title;
   final String body;
   final bool selectable;
+
+  /// Uzun bölümlerde ayrıntı: kapalı başlar, "Devamını oku" ile açılır.
+  final String? details;
 
   /// Metnin altında görünen isteğe bağlı parça (ör. bir düğme).
   final Widget? footer;
@@ -272,8 +281,16 @@ class _Section extends StatelessWidget {
     required this.title,
     required this.body,
     this.selectable = false,
+    this.details,
     this.footer,
   });
+
+  @override
+  State<_Section> createState() => _SectionState();
+}
+
+class _SectionState extends State<_Section> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -283,6 +300,12 @@ class _Section extends StatelessWidget {
       height: 1.4,
       color: _inkSoft,
     );
+    final icon = widget.icon;
+    final title = widget.title;
+    final body = widget.body;
+    final selectable = widget.selectable;
+    final details = widget.details;
+    final footer = widget.footer;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -309,6 +332,34 @@ class _Section extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           selectable ? SelectableText(body, style: bodyStyle) : Text(body, style: bodyStyle),
+          if (details != null) ...[
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: _expanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(details, style: bodyStyle),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFB8860B),
+                  padding: const EdgeInsets.only(top: 8),
+                ),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                icon: Icon(_expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                label: Text(
+                  _expanded ? 'Daha az göster' : 'Devamını oku',
+                  style: GoogleFonts.fredoka(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
           if (footer != null) ...[
             const SizedBox(height: 12),
             Center(child: footer),

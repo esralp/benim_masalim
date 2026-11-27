@@ -26,6 +26,55 @@ class AchievementService {
   static int distinctDays(Iterable<DateTime> createdAt) =>
       createdAt.map((t) => DateTime(t.year, t.month, t.day)).toSet().length;
 
+  /// Sayılabilen başarımlar için ilerleme: şu anki değer ve hedef (ör. 7 / 10 masal).
+  /// Zamana ya da tek bir seçime bağlı başarımlarda ("Gece Kuşu", "Uzay Yolcusu")
+  /// ilerleme yoktur, null döner.
+  ///
+  /// Kazanma kuralları da bu tabloyu kullanır; profilde görünen hedefle
+  /// gerçek kural birbirinden kopmasın diye.
+  static ({int current, int target})? progressFor(
+    String id,
+    ChildProfile profile, {
+    int storyCount = 0,
+    int distinctDays = 0,
+  }) {
+    final (current, target) = switch (id) {
+      'first_story' => (storyCount, 1),
+      'hero_growing' => (storyCount, 5),
+      'collector' => (storyCount, 7),
+      'story_explorer' => (storyCount, 10),
+      'story_treasure' => (storyCount, 20),
+      'legend_teller' => (storyCount, 40),
+      'story_wizard' => (storyCount, 60),
+      'hundred_stories' => (storyCount, 100),
+      'first_read' => (profile.readCount, 1),
+      'bookworm' => (profile.readCount, 5),
+      'reading_champion' => (profile.readCount, 15),
+      'reading_master' => (profile.readCount, 30),
+      'reading_legend' => (profile.readCount, 50),
+      'concept_master' => (profile.usedThemes.length, 5),
+      'world_traveler' => (profile.usedPlaces.length, 5),
+      'weather_wizard' => (profile.usedSeasons.length, 4),
+      'emotion_explorer' => (profile.usedTones.length, 4),
+      'friend_collector' => (profile.usedFriends.length, 5),
+      'wise_heart' => (profile.usedLessons.length, 5),
+      // Her adımda raf 9 seçenek sunar; "hepsini dene" kademesi.
+      'all_themes' => (profile.usedThemes.length, 9),
+      'all_places' => (profile.usedPlaces.length, 9),
+      'all_tones' => (profile.usedTones.length, 9),
+      'all_seasons' => (profile.usedSeasons.length, 9),
+      'all_friends' => (profile.usedFriends.length, 9),
+      'all_lessons' => (profile.usedLessons.length, 9),
+      'loyal_teller' => (distinctDays, 3),
+      'story_week' => (distinctDays, 7),
+      'story_fan' => (distinctDays, 14),
+      'story_month' => (distinctDays, 30),
+      _ => (-1, -1),
+    };
+    if (target < 0) return null;
+    return (current: current.clamp(0, target), target: target);
+  }
+
   /// [list]'e [value]'yu (boş değilse ve yoksa) ekler; eklendiyse true.
   static bool _track(List<String> list, String? value) {
     final v = value?.trim() ?? '';
@@ -67,34 +116,52 @@ class AchievementService {
     final count = childStories.length;
     final days = distinctDays(childStories.map((s) => s.createdAt));
 
+    /// İlerleme tablosundaki hedefe ulaşıldıysa kazandırır.
+    Future<void> checkGoal(String id) {
+      final p = progressFor(id, profile, storyCount: count, distinctDays: days)!;
+      return check(p.current >= p.target, id);
+    }
+
     await check(true, 'first_story');
     await check(hasSerialStreak(childStories.map((s) => s.createdAt)), 'serial_writer');
-    await check(profile.usedThemes.length >= 5, 'concept_master');
+    await checkGoal('concept_master');
     await check(time.hour >= 20 || time.hour < 6, 'night_owl'); // Akşam 8'den sabah 6'ya
     await check(request.ton == 'Sakin', 'sweet_dreams');
     await check(request.usedCustomInput, 'detail_hunter');
-    await check(count >= 7, 'collector');
-    await check(count >= 5, 'hero_growing');
+    await checkGoal('collector');
+    await checkGoal('hero_growing');
     await check(storiesToday >= 2, 'story_time'); // Aynı gün içinde 2 masal
 
     // Kitaplık büyüdükçe
-    await check(count >= 10, 'story_explorer');
-    await check(count >= 20, 'story_treasure');
-    await check(count >= 40, 'legend_teller');
+    await checkGoal('story_explorer');
+    await checkGoal('story_treasure');
+    await checkGoal('legend_teller');
+    await checkGoal('story_wizard');
+    await checkGoal('hundred_stories');
     // Çeşitlilik
-    await check(profile.usedPlaces.length >= 5, 'world_traveler');
-    await check(profile.usedSeasons.length >= 4, 'weather_wizard');
-    await check(profile.usedTones.length >= 4, 'emotion_explorer');
-    await check(profile.usedFriends.length >= 5, 'friend_collector');
-    await check(profile.usedLessons.length >= 5, 'wise_heart');
+    await checkGoal('world_traveler');
+    await checkGoal('weather_wizard');
+    await checkGoal('emotion_explorer');
+    await checkGoal('friend_collector');
+    await checkGoal('wise_heart');
+    for (final id in ['all_themes', 'all_places', 'all_tones', 'all_seasons', 'all_friends', 'all_lessons']) {
+      await checkGoal(id);
+    }
     // Zaman
     await check(time.hour >= 6 && time.hour < 10, 'early_bird'); // Sabah 6-10
     await check(time.weekday == DateTime.saturday || time.weekday == DateTime.sunday, 'weekend_fun');
-    await check(days >= 3, 'loyal_teller');
-    await check(days >= 7, 'story_week');
+    await checkGoal('loyal_teller');
+    await checkGoal('story_week');
+    await checkGoal('story_fan');
+    await checkGoal('story_month');
     // Maceralar
     await check(request.tema == 'Ejderha' || request.gorev == 'Ejderhayı Yen', 'dragon_friend');
     await check(request.tema == 'Uzay', 'space_traveler');
+    await check(request.tema == 'Sualtı' || request.mekan == 'Issız Ada', 'sea_explorer');
+    await check(request.tema == 'Şato' || request.mekan == 'Büyük Şato', 'palace_guest');
+    await check(request.tema == 'Zaman', 'time_traveler');
+    await check(request.gorev == 'Hazine Bul', 'treasure_hunter');
+    await check(request.gorev == 'Barış Yap', 'peace_maker');
 
     return unlocked;
   }
@@ -104,8 +171,9 @@ class AchievementService {
   static Future<List<String>> awardForRead(String? childId) async {
     final profile = GlobalState.profileFor(childId);
     final unlocked = <String>[];
-    for (final (threshold, id) in [(5, 'bookworm'), (15, 'reading_champion')]) {
-      if (profile.readCount >= threshold && await GlobalState.unlockAchievement(id, profileId: profile.id)) {
+    for (final id in ['first_read', 'bookworm', 'reading_champion', 'reading_master', 'reading_legend']) {
+      final p = progressFor(id, profile)!;
+      if (p.current >= p.target && await GlobalState.unlockAchievement(id, profileId: profile.id)) {
         unlocked.add(id);
       }
     }

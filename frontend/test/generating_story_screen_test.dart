@@ -173,6 +173,35 @@ void main() {
     });
   });
 
+  testWidgets('ayıcığın ve kazanın ayakları en üstteki kitabın kapağına basar (sırtın üstünde havada kalmaz)',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox(key: ValueKey('p')))));
+    final ctx = tester.element(find.byKey(const ValueKey('p')));
+    await tester.runAsync(() async {
+      for (final n in ['arkaplan.jpg', 'ayicik_karistiriyor.webp', 'yeni_kitap.webp', 'dusunce_balonu.webp']) {
+        await precacheImage(AssetImage('assets/images/$n'), ctx).timeout(const Duration(seconds: 8), onTimeout: () {});
+      }
+    });
+    phone(tester, 412, 915, top: 32);
+    final never = Completer<List<GeneratedStoryPage>>();
+    await tester.pumpWidget(MaterialApp(home: GeneratingStoryScreen(request: _request, service: _FakeService((_) => never.future))));
+    await tester.pump();
+
+    final bear = tester.getRect(_asset('ayicik_karistiriyor').first); // 854x480 resim
+    final book = tester.getRect(_asset('yeni_kitap').first); // 1300x1300 resim
+    // Ayıcık resmindeki bir noktanın kitap resmindeki karşılığı (piksel).
+    Offset inBook(double bx, double by) => Offset(
+          (bear.left + bx / 854 * bear.width - book.left) / book.width * 1300,
+          (bear.top + by / 480 * bear.height - book.top) / book.height * 1300,
+        );
+    // Kitap resminde üst kitabın kapağı: arka kenar ~262-300. satır, ön kenar (altın şeritli sırt)
+    // sol tarafta ~363-377, sağda ~383-394. satır.
+    final cauldronLegs = inBook(360, 439); // kazanın ayakları
+    final bearFeet = inBook(500, 432); // ayıcığın ayakları
+    expect(cauldronLegs.dy, inInclusiveRange(290, 355), reason: 'kazanın ayakları kapağın üstünde olmalı ($cauldronLegs)');
+    expect(bearFeet.dy, inInclusiveRange(305, 370), reason: 'ayıcığın ayakları kapağın üstünde olmalı ($bearFeet)');
+  });
+
   group('hata türüne göre pencere', () {
     testWidgets('geçici hata: "Vazgeç" ve "Tekrar Dene" çıkar; Tekrar Dene yeniden dener', (tester) async {
       phone(tester, 390, 844, top: 47, bottom: 34);

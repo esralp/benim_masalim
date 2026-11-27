@@ -56,10 +56,17 @@ class _AchievementBanner extends StatefulWidget {
 }
 
 class _AchievementBannerState extends State<_AchievementBanner>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<Offset> _offsetAnimation;
+  // Parmakla sürüklenen dikey kayma (px). Yukarı negatif.
+  late final AnimationController _drag = AnimationController.unbounded(vsync: this);
   Timer? _dismissTimer;
+  bool _closing = false;
+
+  /// Bu kadar yukarı çekilir ya da bu hızla fırlatılırsa bildirim kapanır.
+  static const double _dismissDistance = 24;
+  static const double _dismissVelocity = 250;
 
   @override
   void initState() {
@@ -67,34 +74,73 @@ class _AchievementBannerState extends State<_AchievementBanner>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
+      reverseDuration: const Duration(milliseconds: 300),
     );
 
-    // Ekrana üstten girme animasyonu
+    // Ekrana üstten girme animasyonu. Çıkışta aynı eğri ters oynayınca bant
+    // önce biraz aşağı sekip sonra kalkıyordu; çıkış düz yukarı gider.
     _offsetAnimation = Tween<Offset>(
       begin: const Offset(0.0, -1.5), // Yukarıdan başla
       end: const Offset(0.0, 0.0), // Normal konum
     ).animate(CurvedAnimation(
       parent: _controller,
       curve: Curves.easeOutBack,
+      reverseCurve: Curves.easeInCubic,
     ));
 
     // Animasyonu başlat
     _controller.forward();
 
     // 3.5 saniye sonra geri çık ve sil
-    _dismissTimer = Timer(const Duration(seconds: 3, milliseconds: 500), _dismiss);
+    _startTimer(const Duration(seconds: 3, milliseconds: 500));
+  }
+
+  void _startTimer(Duration after) {
+    _dismissTimer?.cancel();
+    _dismissTimer = Timer(after, _dismiss);
   }
 
   Future<void> _dismiss() async {
-    if (!mounted) return;
+    if (!mounted || _closing) return;
+    _closing = true;
+    _dismissTimer?.cancel();
     await _controller.reverse();
     widget.onDismiss();
+  }
+
+  // ─── Yukarı kaydırarak kapatma ───
+  // Parmak bantın üstündeyken süre işlemez; bırakınca ya kapanır ya da yerine
+  // döner ve kısa bir süre daha ekranda kalır.
+
+  void _onDragStart(DragStartDetails _) {
+    if (_closing) return;
+    _dismissTimer?.cancel();
+    _drag.stop();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_closing) return;
+    final next = _drag.value + details.delta.dy;
+    // Yukarı serbest; aşağı yalnızca biraz esnesin.
+    _drag.value = next > 0 ? next.clamp(0.0, 12.0) : next;
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_closing) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (_drag.value < -_dismissDistance || velocity < -_dismissVelocity) {
+      _dismiss();
+    } else {
+      _drag.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _startTimer(const Duration(seconds: 2));
+    }
   }
 
   @override
   void dispose() {
     _dismissTimer?.cancel();
     _controller.dispose();
+    _drag.dispose();
     widget.onDisposed();
     super.dispose();
   }
@@ -107,7 +153,27 @@ class _AchievementBannerState extends State<_AchievementBanner>
       right: 16,
       child: SlideTransition(
         position: _offsetAnimation,
-        child: Material(
+        child: AnimatedBuilder(
+          animation: _drag,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, _drag.value),
+            child: child,
+          ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _dismiss,
+            onVerticalDragStart: _onDragStart,
+            onVerticalDragUpdate: _onDragUpdate,
+            onVerticalDragEnd: _onDragEnd,
+            child: _buildCard(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCard() {
+    return Material(
           color: Colors.transparent,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -168,8 +234,6 @@ class _AchievementBannerState extends State<_AchievementBanner>
               ],
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 }

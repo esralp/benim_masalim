@@ -192,10 +192,10 @@ void main() {
       expect(differentDays.contains('story_time'), isFalse);
     });
 
-    test('yeni başarımlar listede: kimlikler benzersiz, adlar kısa (kartta taşmasın), toplam 25', () {
+    test('yeni başarımlar listede: kimlikler benzersiz, adlar kısa (kartta taşmasın), toplam 43', () {
       final ids = GlobalState.allAchievements.map((a) => a.id).toList();
       expect(ids.toSet().length, ids.length);
-      expect(ids.length, 25);
+      expect(ids.length, 43);
       for (final a in GlobalState.allAchievements) {
         expect(a.title.length, lessThanOrEqualTo(16), reason: a.title);
         expect(a.description.length, lessThanOrEqualTo(42), reason: a.description);
@@ -273,7 +273,37 @@ void main() {
       expect(r, contains('dragon_friend'));
     });
 
-    test('okuma: 5 masalda Kitap Kurdu, 15 masalda Okuma Şampiyonu; bir kez', () async {
+    test('yeni maceralar: Deniz Kâşifi, Saray Misafiri, Zaman Yolcusu, Hazine Avcısı, Barış Elçisi', () async {
+      Future<List<String>> award(StoryRequest r, String id) =>
+          AchievementService.awardForSavedStory(request: r, childStories: [_story(id, noon)], now: noon);
+      expect(await award(_request(tema: 'Sualtı'), '1'), contains('sea_explorer'));
+      expect(await award(_request(tema: 'Şato'), '2'), contains('palace_guest'));
+      expect(await award(_request(tema: 'Zaman'), '3'), contains('time_traveler'));
+      expect(await award(_request(gorev: 'Hazine Bul'), '4'), contains('treasure_hunter'));
+      expect(await award(_request(gorev: 'Barış Yap'), '5'), contains('peace_maker'));
+      ela.achievements.clear();
+      // Mekân da sayılır.
+      expect(await award(_request(mekan: 'Issız Ada'), '6'), contains('sea_explorer'));
+      expect(await award(_request(mekan: 'Büyük Şato'), '7'), contains('palace_guest'));
+      // Alakasız seçimler bunları kazandırmaz.
+      ela.achievements.clear();
+      final r = await award(_request(tema: 'Orman', mekan: 'Kamp', gorev: 'Yolu Bul'), '8');
+      for (final id in ['sea_explorer', 'palace_guest', 'time_traveler', 'treasure_hunter', 'peace_maker']) {
+        expect(r.contains(id), isFalse, reason: id);
+      }
+    });
+
+    test('her başarımın bir kategorisi var; her kategoride en az 2 başarım', () {
+      for (final c in AchievementCategory.values) {
+        expect(GlobalState.allAchievements.where((a) => a.category == c).length, greaterThanOrEqualTo(2), reason: c.label);
+      }
+    });
+
+    test('okuma: 1 İlk Okuma, 5 Kitap Kurdu, 15 Okuma Şampiyonu, 30 Okuma Ustası, 50 Okuma Efsanesi; bir kez', () async {
+      ela.readCount = 0;
+      expect(await AchievementService.awardForRead('ela'), isEmpty);
+      ela.readCount = 1;
+      expect(await AchievementService.awardForRead('ela'), ['first_read']);
       ela.readCount = 4;
       expect(await AchievementService.awardForRead('ela'), isEmpty);
       ela.readCount = 5;
@@ -281,7 +311,88 @@ void main() {
       expect(await AchievementService.awardForRead('ela'), isEmpty, reason: 'ikinci kez yeni sayılmaz');
       ela.readCount = 15;
       expect(await AchievementService.awardForRead('ela'), ['reading_champion']);
+      ela.readCount = 29;
+      expect(await AchievementService.awardForRead('ela'), isEmpty);
+      ela.readCount = 30;
+      expect(await AchievementService.awardForRead('ela'), ['reading_master']);
+      ela.readCount = 50;
+      expect(await AchievementService.awardForRead('ela'), ['reading_legend']);
       expect(can.achievements, isEmpty, reason: 'başka çocuğa yazılmaz');
+    });
+
+    test('yeni kademeler: 60 ve 100 masal; 14 ve 30 farklı gün', () async {
+      List<SavedStory> stories(int n) => [for (var i = 0; i < n; i++) _story('$i', noon)];
+      var r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(59), now: noon);
+      expect(r.contains('story_wizard'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(60), now: noon);
+      expect(r, contains('story_wizard'));
+      expect(r.contains('hundred_stories'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(100), now: noon);
+      expect(r, contains('hundred_stories'));
+
+      List<SavedStory> onDays(int n) => [for (var i = 0; i < n; i++) _story('$i', noon.subtract(Duration(days: i)))];
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: onDays(13), now: noon);
+      expect(r.contains('story_fan'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: onDays(14), now: noon);
+      expect(r, contains('story_fan'));
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: onDays(30), now: noon);
+      expect(r, contains('story_month'));
+    });
+
+    test('"hepsini dene" kademesi: her türün 9 farklı seçeneği; 8 yetmez', () async {
+      const themes = ['Orman', 'Uzay', 'Zaman', 'Sualtı', 'Şato', 'Bahçe', 'Ejderha', 'Kule', 'Hayvanlar'];
+      const places = ['Büyük Şato', 'Kamp', 'Issız Ada', 'Yüce Dağ', 'Şehir', 'Çöl', 'Yanardağ', 'Köy Evi', 'Harabe'];
+      const tones = ['Komik', 'Duygusal', 'Havalı', 'Korkunç', 'Heyecanlı', 'Gizemli', 'Sakin', 'Büyülü', 'Aksiyon'];
+      const seasons = ['Güneşli', 'Yağmurlu', 'Karlı', 'Bulutlu', 'Fırtınalı', 'Rüzgarlı', 'İlkbahar', 'Sonbahar', 'Sıcak'];
+      const friends = ['Köpek', 'Kedi', 'Tavşan', 'Tilki', 'Ayı', 'Tekboynuz', 'Robot', 'Uzaylı', 'Büyücü'];
+      const lessons = ['Sevgi', 'Dostluk', 'Cesaret', 'Adalet', 'Akıl', 'Sabır', 'Yardımlaşma', 'İyilik', 'Azim'];
+      const all = ['all_themes', 'all_places', 'all_tones', 'all_seasons', 'all_friends', 'all_lessons'];
+      final unlockedAt = <String, int>{};
+      for (var i = 0; i < 9; i++) {
+        final r = await AchievementService.awardForSavedStory(
+          request: StoryRequest(
+            childId: 'ela', name: 'Ela', age: 6, gender: 'kız',
+            tema: themes[i], mekan: places[i], ton: tones[i], mevsim: seasons[i],
+            dostKarakter: friends[i], ders: lessons[i],
+          ),
+          childStories: [_story('$i', noon)],
+          now: noon,
+        );
+        for (final id in r) {
+          unlockedAt[id] = i;
+        }
+      }
+      for (final id in all) {
+        expect(unlockedAt[id], 8, reason: '$id ancak 9. farklı seçimde açılmalı');
+      }
+    });
+  });
+
+  group('ilerleme (progressFor)', () {
+    test('sayılabilen başarımlarda şu anki değer ve hedef; hedefi aşınca hedefte durur', () {
+      ela.readCount = 3;
+      ela.usedPlaces.addAll(['Kamp', 'Çöl']);
+      expect(AchievementService.progressFor('story_explorer', ela, storyCount: 7), (current: 7, target: 10));
+      expect(AchievementService.progressFor('legend_teller', ela, storyCount: 55), (current: 40, target: 40));
+      expect(AchievementService.progressFor('bookworm', ela), (current: 3, target: 5));
+      expect(AchievementService.progressFor('world_traveler', ela), (current: 2, target: 5));
+      expect(AchievementService.progressFor('loyal_teller', ela, distinctDays: 2), (current: 2, target: 3));
+    });
+
+    test('zamana ya da tek seçime bağlı başarımlarda ilerleme yok', () {
+      for (final id in ['night_owl', 'early_bird', 'weekend_fun', 'serial_writer', 'story_time', 'sweet_dreams',
+          'detail_hunter', 'dragon_friend', 'space_traveler', 'sea_explorer', 'peace_maker']) {
+        expect(AchievementService.progressFor(id, ela, storyCount: 3), isNull, reason: id);
+      }
+    });
+
+    test('profilde görünen hedef, kazanma kuralıyla aynı (Koleksiyoncu 7)', () async {
+      final target = AchievementService.progressFor('collector', ela)!.target;
+      List<SavedStory> stories(int n) => [for (var i = 0; i < n; i++) _story('$i', noon)];
+      var r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(target - 1), now: noon);
+      expect(r.contains('collector'), isFalse);
+      r = await AchievementService.awardForSavedStory(request: _request(), childStories: stories(target), now: noon);
+      expect(r, contains('collector'));
     });
   });
 

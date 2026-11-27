@@ -272,7 +272,11 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                           ),
                           // Ana ayıcık görseli ve yanındaki bulut
                           Transform.translate(
-                            offset: const Offset(0, -10), // Ayıcığı kitaplara oturttuk
+                            // Ayıcık ve kazan en üstteki kitabın kapağına basar. (-10'da kazanın
+                            // ayakları kapağın ön kenarının ~16-30 px (kitap resmi pikseli) önünde,
+                            // kitabın sırtının üstünde havada kalıyordu; -20'de ikisinin ayakları da
+                            // kapağın ortasına yakın. Ölçümler testte: generating_story_screen_test.)
+                            offset: const Offset(0, -20),
                             child: Stack(
                               alignment: Alignment.center,
                               clipBehavior: Clip.none,
@@ -283,7 +287,9 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                                 ),
                                 // Ayıcığın yanındaki bilgilendirici bulut
                                 Positioned(
-                                  top: -180, // Balonu bayağı bir yukarı kaldırdık
+                                  // Ayıcık 10 yukarı alındığında balon ekranda aynı yerde kalsın diye
+                                  // -180'den -170'e (balon ayıcığa göre konumlanır).
+                                  top: -170,
                                   right: 60, // Sola doğru kaydırdık
                                   child: SizedBox(
                                     width: w * 0.60, // Bulut genişliği

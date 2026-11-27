@@ -10,6 +10,7 @@ import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import 'saved_stories.dart';
+import '../../services/achievement_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -20,6 +21,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   int _totalStoriesCount = 0;
+  // Başarım ilerlemesi ("Sadık Masalcı 2 / 3") için masal yaratılan farklı gün sayısı.
+  int _storyDays = 0;
 
   @override
   void initState() {
@@ -33,8 +36,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) {
       setState(() {
         _totalStoriesCount = stories.length;
+        _storyDays = AchievementService.distinctDays(stories.map((s) => s.createdAt));
       });
     }
+  }
+
+  /// Bir kategorinin kartları: kazanılanlar önde, kilitliler arkada. Her grup kendi içinde
+  /// listedeki sırasını korur (kademeli başarımlar 1, 5, 7, 10... diye sıralı kalsın).
+  List<Achievement> _categoryItems(AchievementCategory category) {
+    final earned = GlobalState.activeProfile.achievements;
+    final items = GlobalState.allAchievements.where((a) => a.category == category);
+    return [...items.where((a) => earned.contains(a.id)), ...items.where((a) => !earned.contains(a.id))];
   }
 
   @override
@@ -162,41 +174,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // ─── BAŞARIMLAR (Achievements) ───
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: Text(
-                      'Başarılar',
-                      style: GoogleFonts.berkshireSwash(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF4A2B0F),
-                      ),
-                    ),
+                    child: _buildAchievementsSection(context),
                   ),
-                  
-                  const SizedBox(height: 16),
-                  
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                      // Büyük yazı ayarında kartın içeriği uzar; kart da orantılı yükselmezse
-                      // içerik taşıyordu (320x568, yazı ölçeği 1.4'te 13-43 px).
-                      childAspectRatio: 0.85 / (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.7),
-                      children: GlobalState.allAchievements.map((a) {
-                        return _buildAchievementCard(
-                          title: a.title,
-                          description: a.description,
-                          icon: a.icon,
-                          color: a.color,
-                          isUnlocked: GlobalState.activeProfile.achievements.contains(a.id),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  
+
                   // Alt kısımdan boşluk
                   const SizedBox(height: 40),
                 ],
@@ -380,60 +360,231 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildAchievementCard({required String title, required String description, required IconData icon, required Color color, required bool isUnlocked}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isUnlocked ? const Color(0xFFFFF9EE) : const Color(0xFFFAF3E8),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isUnlocked ? color.withValues(alpha: 0.5) : const Color(0xFFEAD1B6), 
-          width: 2
+  /// Başarılar: başlık ve toplam sayaç, ardından kategori kategori küçük kartlar.
+  /// Her kategoride kazanılanlar başta durur (bkz. [_categoryItems]).
+  Widget _buildAchievementsSection(BuildContext context) {
+    final earned = GlobalState.activeProfile.achievements;
+    final all = GlobalState.allAchievements;
+    final unlockedCount = all.where((a) => earned.contains(a.id)).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Başarılar',
+                style: GoogleFonts.berkshireSwash(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF4A2B0F),
+                ),
+              ),
+            ),
+            _buildAchievementCounter(unlockedCount, all.length),
+          ],
         ),
-        boxShadow: isUnlocked ? const [
-          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
-        ] : [],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              boxShadow: isUnlocked ? [
-                BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 4))
-              ] : [],
-            ),
-            child: Icon(
-              icon, 
-              color: isUnlocked ? Colors.white : Colors.white70, 
-              size: 28
-            ),
+        for (final category in AchievementCategory.values) ...[
+          const SizedBox(height: 20),
+          _buildSectionTitle(
+            category.label,
+            trailing:
+                '${all.where((a) => a.category == category && earned.contains(a.id)).length}'
+                ' / ${all.where((a) => a.category == category).length}',
           ),
           const SizedBox(height: 8),
+          _buildAchievementGrid(context, _categoryItems(category)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSectionTitle(String title, {String? trailing}) {
+    final style = GoogleFonts.berkshireSwash(fontSize: 18, fontWeight: FontWeight.w700, color: const Color(0xFF5D4037));
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: style)),
+        if (trailing != null) Text(trailing, style: style.copyWith(fontSize: 14, color: const Color(0xFF8D6E63))),
+      ],
+    );
+  }
+
+  /// "Başarılar" başlığının yanındaki "3 / 30" hapı.
+  Widget _buildAchievementCounter(int unlocked, int total) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF9EE),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEAD1B6), width: 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.emoji_events_rounded, size: 18, color: Color(0xFFD89C00)),
+          const SizedBox(width: 4),
           Text(
-            title,
+            '$unlocked / $total',
             style: GoogleFonts.berkshireSwash(
               fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: isUnlocked ? const Color(0xFF5D4037) : const Color(0xFFA1887F),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Text(
-              description,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.berkshireSwash(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: isUnlocked ? const Color(0xFF8D6E63) : const Color(0xFFBCAAA4),
-              ),
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF5D4037),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  ({int current, int target})? _progressOf(Achievement a) => AchievementService.progressFor(
+    a.id,
+    GlobalState.activeProfile,
+    storyCount: _totalStoriesCount,
+    distinctDays: _storyDays,
+  );
+
+  Widget _buildAchievementGrid(BuildContext context, List<Achievement> items) {
+    final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.7);
+    final earned = GlobalState.activeProfile.achievements;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 5 : 3,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        // İkon + iki satırlık ad + ilerleme çubuğu. Büyük yazı ayarında kart da
+        // orantılı uzar; yoksa içerik taşardı.
+        mainAxisExtent: 96 + 40 * textScale,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        final a = items[i];
+        return _buildAchievementCard(a, isUnlocked: earned.contains(a.id), progress: _progressOf(a));
+      },
+    );
+  }
+
+  Widget _buildAchievementCard(
+    Achievement a, {
+    required bool isUnlocked,
+    required ({int current, int target})? progress,
+  }) {
+    final showProgress = !isUnlocked && progress != null;
+    return BouncingButton(
+      semanticLabel: '${a.title}, ${isUnlocked ? 'kazanıldı' : 'kazanılmadı'}',
+      onTap: () => _showAchievementDetail(a, isUnlocked: isUnlocked, progress: progress),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+        decoration: BoxDecoration(
+          color: isUnlocked ? const Color(0xFFFFF9EE) : const Color(0xFFFAF3E8),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: isUnlocked ? a.color.withValues(alpha: 0.5) : const Color(0xFFEAD1B6), width: 2),
+          boxShadow: isUnlocked ? const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))] : [],
+        ),
+        child: Column(
+          children: [
+            _buildAchievementIcon(a, isUnlocked: isUnlocked),
+            const SizedBox(height: 6),
+            Text(
+              a.title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.berkshireSwash(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+                color: isUnlocked ? const Color(0xFF5D4037) : const Color(0xFFA1887F),
+              ),
+            ),
+            const Spacer(),
+            if (showProgress) _buildProgress(progress),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Renkli daire içinde ikon. Kilitliyse gri ve kilit işaretli.
+  Widget _buildAchievementIcon(Achievement a, {required bool isUnlocked}) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: isUnlocked ? a.color : const Color(0xFFD7CCC8),
+            shape: BoxShape.circle,
+            boxShadow: isUnlocked
+                ? [BoxShadow(color: a.color.withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 3))]
+                : [],
+          ),
+          child: Icon(a.icon, color: isUnlocked ? Colors.white : Colors.white70, size: 26),
+        ),
+        if (!isUnlocked)
+          Positioned(
+            right: -4,
+            top: -4,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF8D6E63),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFFAF3E8), width: 2),
+              ),
+              child: const Icon(Icons.lock_rounded, color: Colors.white, size: 11),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Kilitli kartın altındaki "7 / 10" çubuğu.
+  Widget _buildProgress(({int current, int target}) p) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: p.current / p.target,
+            minHeight: 5,
+            backgroundColor: const Color(0xFFEAD1B6),
+            valueColor: const AlwaysStoppedAnimation(Color(0xFFFFB300)),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          '${p.current} / ${p.target}',
+          style: GoogleFonts.berkshireSwash(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF8D6E63)),
+        ),
+      ],
+    );
+  }
+
+  /// Karta dokununca: başarımın açıklaması ve durumu.
+  void _showAchievementDetail(
+    Achievement a, {
+    required bool isUnlocked,
+    required ({int current, int target})? progress,
+  }) {
+    final status = isUnlocked
+        ? 'Bu başarımı kazandın! 🎉'
+        : progress != null
+        ? 'Şu ana kadar: ${progress.current} / ${progress.target}'
+        : 'Henüz kazanılmadı. Masal yarattıkça açılır.';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => MagicDialog(
+        icon: a.icon,
+        iconColor: isUnlocked ? a.color : const Color(0xFFA1887F),
+        title: a.title,
+        message: '${a.description}\n\n$status',
+        actions: [MagicDialogAction('Tamam', () => Navigator.of(ctx).pop(), kind: MagicActionKind.primary)],
       ),
     );
   }

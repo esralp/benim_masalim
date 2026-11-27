@@ -45,6 +45,27 @@ class StorySelectionScreen extends StatefulWidget {
   State<StorySelectionScreen> createState() => _StorySelectionScreenState();
 }
 
+/// Ayıcığın (ve kazanın) raf tahtasına basması için resmin üst kenarının konumu.
+///
+/// Eskiden sabit `top: -75` kullanılıyordu. Ama raf ekran genişliğine göre büyüyüp küçülür,
+/// ayıcık ise en fazla 480 genişlikte çizilir; ikisi farklı oranlarla ölçeklendiği için
+/// ayaklar ancak ~411 genişlikli ekranlarda tahtaya basıyordu: 360 genişlikte ~18 birim havada,
+/// tablette ~7 birim havada kalıyordu. Artık konum, resimlerdeki ölçülmüş noktalardan
+/// hesaplanır ve her ekranda aynı yere basar.
+///
+/// [width]: raf + ayıcık alanının genişliği (rafın sağında/solunda 5'er boşluk var).
+@visibleForTesting
+double bearTopForWidth(double width) {
+  const shelfTopPadding = 85.0; // raf, alanın üstünden bu kadar aşağıda başlar
+  const shelfSidePadding = 5.0;
+  const shelfTopFrac = 159 / 1300; // tema_kutusu.webp (1300 px): üst tahtanın üst kenarı 159. satır
+  const feetFrac = 437 / 854; // ayicik_bos_kazan.webp (854 px genişlik): ayak tabanı 437. satır
+  const sink = 3.0; // ayaklar tahtanın arka kenarına değil, biraz üstüne bassın
+  final shelfTop = shelfTopPadding + (width - 2 * shelfSidePadding) * shelfTopFrac;
+  final bearWidth = math.min(480.0, width); // resim 480 istenir ama alandan geniş çizilemez
+  return shelfTop + sink - bearWidth * feetFrac;
+}
+
 class _StorySelectionScreenState extends State<StorySelectionScreen> {
   // Raftaki 9 kutunun konumları (3 raf x 3 kutu)
   static const _shelfSlots = [
@@ -194,14 +215,18 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
               alignment: Alignment.center,
               children: [
                 // 1.1 İÇERİK RESMİ (Orman resmi vb.)
+                // Bu değerler çerçevenin (gecis_efekti_on.webp, 170x180'e
+                // gerilmiş) içindeki boşluktan ölçüldü: boşluk ~63x55'lik bir
+                // elips, merkezi (85.5, 86.6). Kenarlar halkanın altına birkaç
+                // piksel girer ki aralık kalmasın ama halkanın dışına taşmasın.
                 Positioned(
-                  top: 55,    // Resmin boyutunu hafif büyüttük deliği doldursun diye
-                  bottom: 55,
-                  left: 50,
-                  right: 50,
+                  top: 57,
+                  bottom: 64,
+                  left: 52,
+                  right: 51,
                   child: ClipOval(
                     child: Transform.scale(
-                      scale: 1.5, // GİZLİ SİLAH: Resmin içindeki beyaz sınırı kırpıp dışarı atar!
+                      scale: 1.0, // Yeni tema görselleri çerçevesiz; büyütme resmin çoğunu kırpıyordu.
                       child: Image.asset(
                         option.image,
                         fit: BoxFit.cover,
@@ -426,8 +451,9 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                       ),
                       ),
                       // 2. Ayıcık ve Kazan (DragTarget: Sürüklenen objeleri kabul edecek)
+                      // Ayaklar her ekran genişliğinde raf tahtasına basar (bkz. bearTopForWidth).
                       Positioned(
-                        top: -75,
+                        top: bearTopForWidth(area.maxWidth),
                         left: 0,
                         right: 0,
                         child: Center(

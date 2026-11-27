@@ -110,6 +110,25 @@ void main() {
       return Rect.fromCenter(center: layout.center, width: h.width.clamp(0, layout.width).toDouble(), height: h.height.clamp(0, layout.height).toDouble());
     }
 
+    testWidgets('ayıcığın ayakları her ekran genişliğinde raf tahtasına basar (havada kalmaz, gömülmez)',
+        timeout: const Timeout(Duration(seconds: 90)), (tester) async {
+      await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'ayicik_bos_kazan.webp']);
+      for (final e in sizes.entries) {
+        phone(tester, e.value.width, e.value.height);
+        await tester.pumpWidget(MaterialApp(home: StorySelectionScreen(request: _req, creditsLookup: () async => null)));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Gerçekte çizilen konumlar (sayfa kısa ekranda küçültülür; ölçek oranı ikisine de uygulanır).
+        final bear = tester.getRect(find.image(const AssetImage('assets/images/ayicik_bos_kazan.webp')));
+        final shelf = tester.getRect(find.image(const AssetImage('assets/images/tema_kutusu.webp')).last);
+        final feet = bear.top + bear.width * 437 / 854; // resimde ayak tabanı 437. satır (854 genişlik)
+        final plank = shelf.top + shelf.width * 159 / 1300; // rafta üst tahtanın kenarı 159. satır
+        final scale = shelf.width / (e.value.width - 10); // FittedBox küçültmesi
+        expect((feet - plank) / scale, moreOrLessEquals(3, epsilon: 1),
+            reason: '${e.key}: ayaklar tahtanın ${(feet - plank) / scale} birim altında (3 olmalı)');
+      }
+    });
+
     testWidgets('9 kutunun dokunma alanları hiçbir ekranda birbirine binmez ve kutunun içinde kalır',
         timeout: const Timeout(Duration(seconds: 90)), (tester) async {
       await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'gecis_efekti_on.webp', 'gecis_efekti_arka.webp']);
@@ -403,6 +422,74 @@ void main() {
         await _settleIo(tester);
         expect(tester.takeException(), isNull, reason: '$size x$scale');
       }
+    });
+
+    testWidgets('profil: her kategoride kazanılanlar başta (kendi sırasıyla); sayaçlar doğru; "Yeni!" ve "Son kazanılanlar" yok',
+        (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg']);
+      phone(tester, 390, 844);
+      // Alışkanlıklar'da Gece Kuşu listede 2. sırada; Masal Yazma'da Koleksiyoncu 3. sırada.
+      final profile = GlobalState.activeProfile;
+      profile.achievements
+        ..clear()
+        ..addAll(['night_owl', 'collector', 'first_story']);
+      addTearDown(profile.achievements.clear);
+      await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+      await _settleIo(tester);
+
+      final total = GlobalState.allAchievements.length;
+      expect(find.text('3 / $total'), findsOneWidget);
+      for (final c in AchievementCategory.values) {
+        expect(find.text(c.label), findsOneWidget, reason: c.label);
+      }
+      expect(find.text('Son kazanılanlar'), findsNothing);
+      expect(find.text('Yeni!', skipOffstage: false), findsNothing);
+
+      Offset at(String text) => tester.getTopLeft(find.text(text, skipOffstage: false));
+      List<String> titlesOf(AchievementCategory c) =>
+          GlobalState.allAchievements.where((a) => a.category == c).map((a) => a.title).toList();
+      // Kartları ekrandaki okuma sırasına (satır, sonra sütun) göre dizer.
+      List<String> onScreen(AchievementCategory c) {
+        final titles = titlesOf(c);
+        titles.sort((x, y) {
+          final dy = at(x).dy - at(y).dy;
+          if (dy.abs() > 40) return dy.sign.toInt(); // farklı satır
+          return (at(x).dx - at(y).dx).sign.toInt();
+        });
+        return titles;
+      }
+
+      // Alışkanlıklar: kazanılan Gece Kuşu ilk sırada, kilitliler kendi sırasıyla ardından.
+      final habit = onScreen(AchievementCategory.habit);
+      expect(habit.first, 'Gece Kuşu');
+      expect(habit.skip(1).toList(), titlesOf(AchievementCategory.habit).where((t) => t != 'Gece Kuşu').toList());
+      // Masal Yazma: kazanılan İlk İlham ve Koleksiyoncu kendi sıralarıyla başta.
+      final writing = onScreen(AchievementCategory.writing);
+      expect(writing.take(2).toList(), ['İlk İlham', 'Koleksiyoncu']);
+      // Kategori sayacı.
+      final habitTotal = titlesOf(AchievementCategory.habit).length;
+      expect(find.text('1 / $habitTotal'), findsWidgets);
+      expect(find.byIcon(Icons.lock_rounded, skipOffstage: false), findsNWidgets(total - 3));
+    });
+
+    testWidgets('profil: kilitli kartta ilerleme çubuğu; dokununca ayrıntı penceresi açılır', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg']);
+      phone(tester, 390, 844);
+      final profile = GlobalState.activeProfile;
+      profile.achievements.clear();
+      profile.readCount = 3;
+      addTearDown(() => profile.readCount = 0);
+      await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+      await _settleIo(tester);
+
+      expect(find.text('3 / 5', skipOffstage: false), findsOneWidget, reason: 'Kitap Kurdu ilerlemesi');
+      await tester.scrollUntilVisible(find.text('Kitap Kurdu'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Kitap Kurdu'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Şu ana kadar: 3 / 5'), findsOneWidget);
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Şu ana kadar'), findsNothing);
     });
 
     testWidgets('kütüphane: silme ipucu masal varken görünür, boşken görünmez', (tester) async {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:benim_masalim/presentation/screens/global_state.dart';
 import 'package:benim_masalim/presentation/screens/library_screen.dart';
 import 'package:benim_masalim/presentation/screens/saved_stories.dart';
+import 'package:benim_masalim/presentation/widgets/achievement_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -62,5 +63,65 @@ void main() {
     }
     // "An OverlayEntry should be removed only once" gibi hatalar burada yakalanır.
     expect(tester.takeException(), isNull);
+  });
+
+  group('bildirimi kaydırarak kapatma', () {
+    final achievement = GlobalState.allAchievements.firstWhere((a) => a.id == 'first_story');
+
+    Future<({Future<void> closed})> showBanner(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      late BuildContext ctx;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: Builder(builder: (c) {
+          ctx = c;
+          return const SizedBox.expand();
+        })),
+      ));
+      final closed = showAchievementOverlay(ctx, achievement);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700)); // giriş animasyonu biter
+      expect(find.text('İlk İlham'), findsOneWidget);
+      return (closed: closed);
+    }
+
+    testWidgets('yukarı kaydırınca süre dolmadan kapanır', (tester) async {
+      final (:closed) = await showBanner(tester);
+      var done = false;
+      closed.then((_) => done = true);
+
+      await tester.drag(find.text('İlk İlham'), const Offset(0, -80));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400)); // çıkış animasyonu
+
+      expect(find.text('İlk İlham'), findsNothing);
+      await tester.pump();
+      expect(done, isTrue, reason: 'sıradaki başarım bekletilmemeli');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('azıcık çekip bırakınca yerine döner, sonra kendiliğinden kapanır', (tester) async {
+      await showBanner(tester);
+      final restingTop = tester.getTopLeft(find.text('İlk İlham')).dy;
+
+      await tester.drag(find.text('İlk İlham'), const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('İlk İlham'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('İlk İlham')).dy, moreOrLessEquals(restingTop, epsilon: 0.5));
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('İlk İlham'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dokununca kapanır', (tester) async {
+      await showBanner(tester);
+      await tester.tap(find.text('İlk İlham'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('İlk İlham'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
