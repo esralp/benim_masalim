@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
 import '../../services/story_illustrator.dart';
+import '../../services/story_pdf_export.dart';
 import 'global_state.dart';
 import 'loading_animation_screen.dart';
 import 'saved_stories.dart';
@@ -15,6 +17,7 @@ import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/routes.dart';
 import '../widgets/story_cover.dart';
+import '../widgets/story_pdf_flow.dart';
 
 class LibraryScreen extends StatefulWidget {
   /// Masal kaydedildikten sonra gelindiyse, o masalla yeni kazanılan başarımlar
@@ -35,6 +38,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   static const double _captionHeight = 60;
 
   late Future<List<SavedStory>> _storiesFuture;
+
+  /// PDF hazırlanırken ekran beklenir (üstte "PDF hazırlanıyor..." görünür).
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -104,6 +110,65 @@ class _LibraryScreenState extends State<LibraryScreen> {
     Navigator.of(context).pushReplacement(AppRoutes.fade(const LoadingAnimationScreen()));
   }
 
+  /// Uzun basınca: PDF Olarak İndir / Sil / Vazgeç (profiller ekranındaki gibi).
+  /// PDF yalnızca Android'de olduğu için başka platformda doğrudan silme sorulur.
+  void _showStoryOptions(SavedStory story) {
+    if (_exporting) return;
+    if (!StoryPdfExporter.isSupported) {
+      _confirmDelete(story);
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => MagicDialog(
+        icon: Icons.menu_book_rounded,
+        title: story.title,
+        message: 'Bu masalla ne yapmak istersin?',
+        actions: [
+          MagicDialogAction(
+            'PDF Olarak İndir',
+            () {
+              Navigator.of(ctx).pop();
+              _downloadPdf(story);
+            },
+            kind: MagicActionKind.primary,
+          ),
+          MagicDialogAction(
+            'Sil',
+            () {
+              Navigator.of(ctx).pop();
+              _confirmDelete(story);
+            },
+            kind: MagicActionKind.danger,
+          ),
+          MagicDialogAction('Vazgeç', () => Navigator.of(ctx).pop(), kind: MagicActionKind.link),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _downloadPdf(SavedStory story) async {
+    // Resimleri henüz tamamlanmamış masal: resimler gelmeye devam etsin; PDF onları bekler.
+    final job = story.imageJob;
+    final illustration = job == null
+        ? null
+        : IllustrationService.obtain(job: job, pageImages: story.pageImages, notice: story.imageNotice);
+    if (StoryPdfFlow.imagesPending(illustration)) unawaited(illustration!.start());
+
+    await StoryPdfFlow.download(
+      context,
+      title: story.title,
+      illustration: illustration,
+      pages: () => [
+        for (final p in story.pages)
+          (text: p.text, imagePath: StoryPdfFlow.imageOf(illustration, p.page, p.imagePath)),
+      ],
+      onBusy: (busy) {
+        if (mounted) setState(() => _exporting = busy);
+      },
+    );
+  }
+
   Future<void> _confirmDelete(SavedStory story) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -133,10 +198,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final cover = StoryImages.provider(story.coverImagePath);
     return Semantics(
       button: true,
-      label: '${story.title}, ${_formatDate(story.createdAt)}. Silmek için uzun bas.',
+      label: '${story.title}, ${_formatDate(story.createdAt)}. $_longPressAction için uzun bas.',
       child: GestureDetector(
         onTap: () => _openStory(story),
-        onLongPress: () => _confirmDelete(story), // Uzun basınca silme
+        onLongPress: () => _showStoryOptions(story), // Uzun basınca: PDF / Sil
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -228,7 +293,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  /// Silme yalnızca uzun basışla yapıldığı için keşfedilemiyordu: listenin üstünde
+  /// Uzun basınca yapılabilenler (ipucu ve ekran okuyucu için).
+  String get _longPressAction => StoryPdfExporter.isSupported ? 'PDF olarak indirmek ya da silmek' : 'Silmek';
+
+  /// PDF indirme ve silme yalnızca uzun basışla açıldığı için keşfedilemiyordu: listenin üstünde
   /// küçük bir ipucu gösterir.
   Widget _withHint(Widget grid) {
     return Column(
@@ -236,7 +304,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
           child: Text(
-            'Bir masalı silmek için üzerine uzun bas.',
+            StoryPdfExporter.isSupported
+                ? 'PDF olarak indirmek ya da silmek için masalın üzerine uzun bas.'
+                : 'Bir masalı silmek için üzerine uzun bas.',
             textAlign: TextAlign.center,
             style: GoogleFonts.berkshireSwash(
               fontSize: 12,
@@ -286,7 +356,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _goBack();
+        // PDF hazırlanırken ekrandan çıkılmaz (kaydetme penceresi birazdan açılacak).
+        if (!didPop && !_exporting) _goBack();
       },
       child: Scaffold(
         body: Stack(
@@ -354,6 +425,37 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: MagicIconButton.back(onTap: _goBack),
               ),
             ),
+
+            // ─── PDF HAZIRLANIYOR ───
+            // Birkaç saniye sürebilir; bu sırada başka masala basılmasın, geri çıkılmasın.
+            if (_exporting) ...[
+              const ModalBarrier(dismissible: false, color: Color(0x66000000)),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8E7),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFD9B45C), width: 3),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(color: Color(0xFF5C3A16)),
+                      const SizedBox(height: 16),
+                      Text(
+                        'PDF hazırlanıyor...',
+                        style: GoogleFonts.fredoka(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF5C3A16),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

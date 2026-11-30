@@ -6,11 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/achievement_service.dart';
 import '../../services/flutter_story_service.dart';
 import '../../services/story_illustrator.dart';
+import '../../services/story_pdf_export.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import '../widgets/sign_button.dart';
 import '../widgets/story_cover.dart';
+import '../widgets/story_pdf_flow.dart';
 import 'library_screen.dart';
 import 'loading_animation_screen.dart';
 import 'saved_stories.dart';
@@ -39,10 +41,36 @@ class StorySaveScreen extends StatefulWidget {
 class _StorySaveScreenState extends State<StorySaveScreen> {
   bool _saving = false;
 
+  /// PDF hazırlanıp kaydedilirken diğer düğmeler beklenir (masal bu sırada silinmesin).
+  bool _exporting = false;
+
+  bool get _busy => _saving || _exporting;
+
+  @override
+  void initState() {
+    super.initState();
+    // Resimler bu ekrandayken de gelebilir: PDF düğmesi resimler bitince kendiliğinden açılır.
+    widget.illustration?.addListener(_onIllustration);
+  }
+
+  @override
+  void dispose() {
+    widget.illustration?.removeListener(_onIllustration);
+    super.dispose();
+  }
+
+  void _onIllustration() {
+    if (mounted) setState(() {});
+  }
+
+  /// Sayfanın o an bilinen resim dosyası: bu ekran açıkken gelen resim de sayılır.
+  String _imageOf(Map<String, dynamic> page) =>
+      StoryPdfFlow.imageOf(widget.illustration, page['page'] as int, page['imagePath'] as String);
+
   /// Masalı KAYDETMEDEN ana sayfaya döner. Masal kaybolacağı için indirilen
   /// resimleri de siler (yoksa diskte sahipsiz kalıyorlardı).
   Future<void> _discardAndGoHome() async {
-    if (_saving) return;
+    if (_busy) return;
     setState(() => _saving = true); // Art arda basılmasın.
     unawaited(StoryDraftStore.clear());
     unawaited(IllustrationService.discard(widget.illustration));
@@ -55,16 +83,11 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
   }
 
   Future<void> _saveAndGoToLibrary() async {
-    if (_saving) return;
+    if (_busy) return;
     setState(() => _saving = true);
 
     // Bu ekran açıkken de resim gelebilir: en güncel dosyalar yazılır; kalanlar sonradan eklenir.
     final illustration = widget.illustration;
-    String imageOf(Map<String, dynamic> p) {
-      final latest = illustration?.fileFor(p['page'] as int) ?? '';
-      return latest.isNotEmpty ? latest : p['imagePath'] as String;
-    }
-
     final story = SavedStory(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       childId: widget.request.childId,
@@ -74,7 +97,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
           .map((p) => SavedStoryPage(
                 page: p['page'] as int,
                 text: p['text'] as String,
-                imagePath: imageOf(p),
+                imagePath: _imageOf(p),
               ))
           .toList(),
       createdAt: DateTime.now(),
@@ -122,6 +145,32 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     );
   }
 
+  // ─── PDF olarak indir ───
+
+  bool get _imagesPending => StoryPdfFlow.imagesPending(widget.illustration);
+
+  String get _pdfLabel {
+    if (_exporting) return 'PDF hazırlanıyor...';
+    if (_imagesPending) return 'Resimler çiziliyor...';
+    return 'PDF Olarak İndir';
+  }
+
+  Future<void> _downloadPdf() async {
+    if (_busy) return;
+    await StoryPdfFlow.download(
+      context,
+      title: widget.request.title,
+      illustration: widget.illustration,
+      pages: () => [
+        for (final p in widget.pages) (text: p['text'] as String, imagePath: _imageOf(p)),
+      ],
+      onBusy: (busy) {
+        if (mounted) setState(() => _exporting = busy);
+      },
+      savedHint: 'Masalı uygulamada da saklamak istersen "Masalı Kaydet"e bas.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
@@ -140,7 +189,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     // kaydedilmiş olduğu hâlde kullanıcı okuma ekranına döner, "bitir"e basıp
     // aynı masalı ikinci kez kaydedebilirdi.
     return PopScope(
-      canPop: !_saving,
+      canPop: !_busy,
       child: Scaffold(
       body: Stack(
         children: [
@@ -158,7 +207,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
             left: 16,
             child: BouncingButton(
               semanticLabel: 'Kaydetmeden çık',
-              onTap: _saving ? () {} : _discardAndGoHome,
+              onTap: _busy ? () {} : _discardAndGoHome,
               child: const Padding(
                 padding: EdgeInsets.all(12.0),
                 child: Icon(Icons.close, size: 32, color: Color(0xFF5C3A16)),
@@ -232,16 +281,32 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                           textColor: const Color(0xFFFFF0D0),
                           shadowColor: const Color(0xCC3A2208),
                           textLeftFraction: 0.22,
-                          onTap: _saving ? () {} : _saveAndGoToLibrary,
+                          onTap: _busy ? () {} : _saveAndGoToLibrary,
                         ),
                         SizedBox(height: math.min(18.0, h * 0.022)),
+                        // PDF yalnızca burada, masalın sonunda indirilir (paylaşma yok, yalnızca kaydetme).
+                        if (StoryPdfExporter.isSupported) ...[
+                          Opacity(
+                            // Resimler beklenirken ya da PDF hazırlanırken soluk: basınca nedenini söyler.
+                            opacity: _exporting || _imagesPending ? 0.65 : 1,
+                            child: SignButton(
+                              asset: 'assets/images/buton_gumus_yeni.webp',
+                              label: _pdfLabel,
+                              textColor: const Color(0xFF3E4A55),
+                              shadowColor: const Color(0x88FFFFFF),
+                              textLeftFraction: 0.22,
+                              onTap: _busy ? () {} : _downloadPdf,
+                            ),
+                          ),
+                          SizedBox(height: math.min(18.0, h * 0.022)),
+                        ],
                         SignButton(
                           asset: 'assets/images/buton_koyu_yeni.webp',
                           label: 'Kaydetme',
                           textColor: const Color(0xFFF5D9A8),
                           shadowColor: const Color(0xCC241202),
                           textLeftFraction: 0.22,
-                          onTap: _saving ? () {} : _discardAndGoHome,
+                          onTap: _busy ? () {} : _discardAndGoHome,
                         ),
                       ],
                     ),

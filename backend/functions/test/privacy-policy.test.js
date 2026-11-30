@@ -19,6 +19,19 @@ test("politikadaki saklama süreleri backend sabitleriyle AYNI", () => {
   assert.match(policy, new RegExp(`${days("REPORT_TTL_DAYS")} gün sonra otomatik silinir`), "bildirim süresi");
 });
 
+test("uygulamada PDF indirme varken politika ve veri silme sayfası onu anlatır", () => {
+  const exporter = path.join(root, "..", "frontend", "lib", "services", "story_pdf_export.dart");
+  if (!fs.existsSync(exporter)) return;
+  const deletion = fs.readFileSync(path.join(root, "hosting", "veri-silme.html"), "utf8");
+  // PDF telefonda hazırlanır, hiçbir yere gönderilmez; ebeveynin seçtiği yerde, uygulamadan bağımsız durur.
+  assert.match(policy, /PDF olarak indirilen masallar/);
+  assert.match(policy, /PDF telefonunuzda\s+hazırlanır/);
+  assert.match(policy, /bize ya da başka bir hizmete\s+gönderilmez/);
+  assert.match(policy, /masalı ya da uygulamayı\s+silmek onu silmez/);
+  assert.match(deletion, /PDF olarak indirilen masallar/);
+  assert.match(deletion, /silmek bu dosyaları silmez/);
+});
+
 test("politika çocuğun adının gönderilmediğini ve bildirimlerden çıkarıldığını söyler", () => {
   assert.match(policy, /adı bize ve yapay zekâ hizmetine hiç gönderilmez/);
   assert.match(policy, /Çocuğun adı gönderilmez/);

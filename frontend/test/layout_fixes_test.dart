@@ -509,7 +509,7 @@ void main() {
           )));
       await tester.pumpWidget(const MaterialApp(home: LibraryScreen(key: ValueKey('yeni'))));
       await _pumpUntil(tester, () => find.text('Büyük Şato Macerası').evaluate().isNotEmpty);
-      expect(find.text('Bir masalı silmek için üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('PDF olarak indirmek ya da silmek için masalın üzerine uzun bas.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -582,8 +582,8 @@ void main() {
       }
     });
 
-    testWidgets('butonlar ahşap tabela: ekranın yüzde 84 genişliğinde, iki buton alt alta ve ekrana sığar', (tester) async {
-      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_ahsap_yeni.webp', 'buton_koyu_yeni.webp']);
+    testWidgets('butonlar tabela: ekranın yüzde 84 genişliğinde, üç buton alt alta ve ekrana sığar', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_ahsap_yeni.webp', 'buton_gumus_yeni.webp', 'buton_koyu_yeni.webp']);
       for (final size in const [Size(390, 844), Size(412, 915), Size(360, 780)]) {
         phone(tester, size.width, size.height);
         await tester.pumpWidget(MaterialApp(home: StorySaveScreen(request: _req, pages: pagesArg)));
@@ -591,15 +591,18 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$size');
 
         final buttons = find.byType(SignButton);
-        expect(buttons, findsNWidgets(2), reason: '$size: Masalı Kaydet + Kaydetme');
+        expect(buttons, findsNWidgets(3), reason: '$size: Masalı Kaydet + PDF Olarak İndir + Kaydetme');
         final save = tester.getRect(buttons.at(0));
-        final discard = tester.getRect(buttons.at(1));
+        final pdf = tester.getRect(buttons.at(1));
+        final discard = tester.getRect(buttons.at(2));
         expect(save.width, closeTo(size.width * 0.84, 1), reason: '$size: buton eskisinden küçük kalmamalı');
         expect(save.height, greaterThan(95), reason: '$size: buton yüksekliği');
-        expect(discard.top, greaterThan(save.bottom - 1), reason: '$size: butonlar alt alta olmalı, binmemeli');
-        // Kaydırmadan, ikisi de ekranda.
+        expect(pdf.top, greaterThan(save.bottom - 1), reason: '$size: butonlar alt alta olmalı, binmemeli');
+        expect(discard.top, greaterThan(pdf.bottom - 1), reason: '$size: butonlar alt alta olmalı, binmemeli');
+        // Kaydırmadan, hepsi ekranda.
         expect(Rect.fromLTWH(0, 0, size.width, size.height).contains(discard.bottomRight), isTrue, reason: '$size: alttaki buton ekran dışında ($discard)');
         expect(find.text('Masalı Kaydet'), findsOneWidget);
+        expect(find.text('PDF Olarak İndir'), findsOneWidget);
         expect(find.text('Kaydetme'), findsOneWidget);
       }
     });

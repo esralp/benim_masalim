@@ -87,7 +87,9 @@ Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke 
 
 ### İçerik derecelendirmesi (IARC anketi)
 Dürüst ve temkinli cevap ver:
-- Kullanıcılar birbiriyle iletişim kurabiliyor / içerik paylaşabiliyor mu? **Hayır.**
+- Kullanıcılar birbiriyle iletişim kurabiliyor / içerik paylaşabiliyor mu? **Hayır.** ("PDF Olarak İndir" yalnızca
+  Android'in kaydetme penceresiyle telefona kaydeder; uygulamada paylaşma düğmesi yoktur. Paylaşma eklenirse bu cevap ve
+  Aileler politikasının "sosyal özellik" şartları yeniden ele alınmalı.)
 - Konum paylaşımı? **Hayır.** Sınırsız internet erişimi (tarayıcı)? **Hayır.**
 - Dijital satın alma? **Evet** (uygulama içi masal hakkı, Google Play ödemesi).
 - Şiddet / korku: Masallar çocuğa uygun yazdırılır ama ton seçeneklerinde **"Korkunç"** var ve içerik
