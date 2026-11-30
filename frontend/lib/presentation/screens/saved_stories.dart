@@ -7,6 +7,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/flutter_story_service.dart';
+import '../../services/story_illustrator.dart';
+import 'story_draft_store.dart';
 
 /// Kaydedilmiş bir masalın tek bir sayfası (metin + cihaza indirilmiş görsel yolu).
 class SavedStoryPage {
@@ -34,6 +36,12 @@ class SavedStory {
   final List<SavedStoryPage> pages;
   final DateTime createdAt;
 
+  /// Resimleri henüz tamamlanmamış masalda sonraki resimleri istemek için gerekenler; yoksa null.
+  final IllustrationJob? imageJob;
+
+  /// Resmi olmayan sayfalar ve sebepleri ("Resim neden yok?").
+  final ImageNotice imageNotice;
+
   SavedStory({
     required this.id,
     required this.childId,
@@ -41,7 +49,12 @@ class SavedStory {
     required this.title,
     required this.pages,
     required this.createdAt,
+    this.imageJob,
+    this.imageNotice = ImageNotice.none,
   });
+
+  /// Sayfa → resim dosyası ('' = yok).
+  Map<int, String> get pageImages => {for (final p in pages) p.page: p.imagePath};
 
   String get coverImagePath => pages.isNotEmpty ? pages.first.imagePath : '';
 
@@ -52,6 +65,8 @@ class SavedStory {
         'title': title,
         'pages': pages.map((p) => p.toJson()).toList(),
         'createdAt': createdAt.toIso8601String(),
+        if (imageJob != null) 'imageJob': imageJob!.toJson(),
+        if (!imageNotice.isEmpty) 'imageNotice': imageNotice.toJson(),
       };
 
   factory SavedStory.fromJson(Map<String, dynamic> json) => SavedStory(
@@ -63,6 +78,8 @@ class SavedStory {
             .map((p) => SavedStoryPage.fromJson(p as Map<String, dynamic>))
             .toList(),
         createdAt: DateTime.parse(json['createdAt'] as String),
+        imageJob: IllustrationJob.fromJson(json['imageJob']),
+        imageNotice: ImageNotice.fromJson(json['imageNotice']),
       );
 }
 
@@ -94,10 +111,10 @@ class SavedStoriesStore {
     _lock = Future.value();
   }
 
-  static Future<File> _file() async {
-    final dir = _directoryOverride ?? await getApplicationDocumentsDirectory();
-    return File('${dir.path}/$_fileName');
-  }
+  /// Masal dosyalarının durduğu klasör (testlerde [useDirectory] ile değiştirilir).
+  static Future<Directory> directory() async => _directoryOverride ?? await getApplicationDocumentsDirectory();
+
+  static Future<File> _file() async => File('${(await directory()).path}/$_fileName');
 
   /// İşlemleri tek tek, sırayla çalıştırır (okuma-değiştirme-yazma yarışını önler).
   static Future<T> _synchronized<T>(Future<T> Function() action) {
@@ -198,6 +215,29 @@ class SavedStoriesStore {
         await _writeRaw(raw);
       });
 
+  /// Resimleri sonradan gelen bir masalın kaydını günceller. Bu resim sırasına ait masal
+  /// kütüphanede yoksa hiçbir şey yapmaz (kayıt OLUŞTURMAZ).
+  static Future<void> updateImages(StoryIllustration illustration) => _synchronized(() async {
+        final raw = await _readRawOrEmpty();
+        var changed = false;
+        for (final entry in raw) {
+          final job = entry['imageJob'];
+          if (job is! Map || job['id'] != illustration.job.id) continue;
+          final pages = entry['pages'];
+          if (pages is! List) continue;
+          for (final page in pages) {
+            if (page is Map && page['page'] is int) {
+              final file = illustration.fileFor(page['page'] as int);
+              if (file.isNotEmpty) page['imagePath'] = file;
+            }
+          }
+          if (!illustration.notice.isEmpty) entry['imageNotice'] = illustration.notice.toJson();
+          if (illustration.isFinished) entry.remove('imageJob');
+          changed = true;
+        }
+        if (changed) await _writeRaw(raw);
+      });
+
   /// Masalı ve cihazdaki resim dosyalarını siler.
   static Future<void> delete(String id) => _deleteWhere((s) => s.id == id);
 
@@ -223,6 +263,9 @@ class SavedStoriesStore {
       if (removed.isNotEmpty) await _writeRaw(kept);
       return removed;
     });
+    for (final story in removed) {
+      IllustrationService.cancel(story.imageJob?.id); // Silinen masala resim istenmesin.
+    }
     await StoryImages.deleteAll(removed.expand((s) => s.pages.map((p) => p.imagePath)));
   }
 
@@ -236,7 +279,8 @@ class SavedStoriesStore {
     try {
       final raw = await _synchronized(_readRaw); // Bozuksa burada fırlatır → iptal.
 
-      final referenced = <String>{};
+      // Henüz kaydedilmemiş masalın (taslak) resimleri de kullanımdadır.
+      final referenced = <String>{...await StoryDraftStore.imageNames()};
       for (final entry in raw) {
         final pages = entry['pages'];
         if (pages is! List) continue;

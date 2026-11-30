@@ -40,6 +40,42 @@ test("politika masal haklarını ve satın almaları gerçeğe uygun anlatır (s
   assert.match(policy, /3 ücretsiz masal/);
 });
 
+test("backend resim servisini kullanabildiği sürece politika ve koşullar resimli masalı açıklar", () => {
+  const images = fs.readFileSync(path.join(__dirname, "..", "images.js"), "utf8");
+  assert.match(images, /https:\/\/fal\.run\//, "resim servisi değişirse politika, koşullar ve uygulama metinleri de güncellenmeli");
+  assert.match(policy, /fal\.ai \(Features &amp; Labels Inc\., ABD\)/);
+  // Resim veri olarak sunucuya döner (sync_mode) ve sunucu telefona iletir: bağlantı yok, telefon
+  // fal.ai'ye bağlanmaz. Bu kod değişirse metin de değişmeli.
+  assert.match(images, /sync_mode: true/);
+  assert.match(policy, /herkese açık bir resim bağlantısı\s+oluşturulmaz/);
+  assert.match(policy, /Telefonunuz resim hizmetine bağlanmaz/);
+  // Resimler sayfa sayfa istenir: telefon mühürlü tarif paketini ve 1. resmi sunucuya geri gönderir.
+  assert.match(source, /exports\.drawStoryPage = onCall\(/);
+  assert.match(policy, /ilk resmi sunucumuza geri\s+gönderir/);
+  assert.match(policy, /sahne tariflerini sunucumuz\s+saklamaz/);
+  assert.doesNotMatch(policy, /doğrudan fal\.ai sunucularından indirir|adresini bilen herkesin/);
+  // İstek saklanmasın başlığının etkisi canlıda doğrulanmadı: metin saklama süresini kısaltarak yazamaz.
+  assert.match(policy, /varsayılan olarak 90 güne kadar saklayabilir/);
+});
+
+test("masal isteği kaydı ve yeniden teslim kuralı metinlerde backend ile AYNI", () => {
+  const { REQUEST_RETENTION_DAYS, MAX_FREE_REDELIVERIES } = require("../ledger");
+  assert.match(policy, /Masal isteği kaydı[^<]*hangi sayfanın resminin çizildiği[^<]*masal metni ve resim içermez/);
+  assert.match(policy, new RegExp(`<td>${REQUEST_RETENTION_DAYS} gün sonra otomatik silinir</td>`));
+  const terms = fs.readFileSync(path.join(root, "hosting", "kullanim-kosullari.html"), "utf8");
+  assert.match(terms, /resimler de bir yapay zekâ hizmeti tarafından\s+çizilir/);
+  assert.match(terms, /resimlerden biri bile çizilemezse[\s\S]{0,260}hak geri verilir/);
+  assert.match(terms, new RegExp(`${REQUEST_RETENTION_DAYS} gün içinde[\\s\\S]{0,160}hak yeniden\\s+düşülmez`));
+  assert.match(terms, new RegExp(`en çok ${MAX_FREE_REDELIVERIES} kez`));
+  assert.doesNotMatch(terms, /uygulamadan çıkarsanız masal kaybolur/);
+  assert.match(terms, new RegExp(`Resimler masal açıldıktan sonra[\\s\\S]{0,260}${REQUEST_RETENTION_DAYS} gün içinde`));
+});
+
+test("bildirimde resimlerin de gönderildiği ve aynı sürede silindiği yazıyor", () => {
+  assert.match(source, /reports\/\$\{report\.id\}\/images\//);
+  assert.match(policy, /Bildirdiğiniz masal: başlığı ve metni \(çocuğun adı çıkarılarak\), varsa resimleri/);
+});
+
 test("politika gerçek sağlayıcıları ve bölgeyi söyler", () => {
   assert.match(policy, /Anthropic/);
   assert.match(policy, /Türkiye dışındaki/);

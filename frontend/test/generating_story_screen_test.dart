@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:benim_masalim/presentation/screens/generating_story_screen.dart';
 import 'package:benim_masalim/presentation/screens/global_state.dart';
+import 'package:benim_masalim/presentation/screens/saved_stories.dart';
+import 'package:benim_masalim/presentation/screens/story_draft_store.dart';
 import 'package:benim_masalim/presentation/screens/story_reading_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_request.dart';
 import 'package:benim_masalim/presentation/widgets/magic_dialog.dart';
@@ -20,11 +22,11 @@ const _request = StoryRequest(childId: 'ela', name: 'Ela', age: 6, gender: 'kız
 class _FakeService extends StoryService {
   _FakeService(this.behavior);
 
-  final Future<List<GeneratedStoryPage>> Function(int call) behavior;
+  final Future<GeneratedStory> Function(int call) behavior;
   int calls = 0;
 
   @override
-  Future<List<GeneratedStoryPage>> generateStory(StoryRequest request) => behavior(++calls);
+  Future<GeneratedStory> generateStory(StoryRequest request) => behavior(++calls);
 }
 
 /// Üretim ekranındaki noktalar sonsuz animasyon oynattığı için pumpAndSettle bitmez;
@@ -146,7 +148,7 @@ void main() {
       for (final (name, w, h, top, bottom) in phones) {
         phone(tester, w, h, top: top, bottom: bottom);
         // Hiç tamamlanmayan servis: ekran "hazırlanıyor" durumunda kalır, hata penceresi çıkmaz.
-        final never = Completer<List<GeneratedStoryPage>>();
+        final never = Completer<GeneratedStory>();
         await tester.pumpWidget(MaterialApp(home: GeneratingStoryScreen(request: _request, service: _FakeService((_) => never.future))));
         await tester.pump();
 
@@ -183,7 +185,7 @@ void main() {
       }
     });
     phone(tester, 412, 915, top: 32);
-    final never = Completer<List<GeneratedStoryPage>>();
+    final never = Completer<GeneratedStory>();
     await tester.pumpWidget(MaterialApp(home: GeneratingStoryScreen(request: _request, service: _FakeService((_) => never.future))));
     await tester.pump();
 
@@ -289,10 +291,10 @@ void main() {
   group('başarı ve çıkış', () {
     testWidgets('masal gelince okuma ekranı açılır', (tester) async {
       phone(tester, 390, 844, top: 47, bottom: 34);
-      final service = _FakeService((_) async => [
+      final service = _FakeService((_) async => GeneratedStory(pages: [
             GeneratedStoryPage(page: 1, text: 'Birinci sayfa', imagePath: ''),
             GeneratedStoryPage(page: 2, text: 'İkinci sayfa', imagePath: ''),
-          ]);
+          ]));
       await _open(tester, service);
       await tester.pump(const Duration(milliseconds: 700));
 
@@ -300,20 +302,24 @@ void main() {
       expect(find.text('Birinci sayfa'), findsOneWidget);
     });
 
-    testWidgets('beklerken çıkış: onay sorar; "Beklerim" kalır, "Çık" çıkar; sonradan gelen masalın resimleri silinir',
+    testWidgets('beklerken çıkış: onay sorar; "Beklerim" kalır, "Çık" çıkar; sonradan gelen masal TASLAK olarak saklanır',
         (tester) async {
       phone(tester, 390, 844, top: 47, bottom: 34);
       final dir = Directory.systemTemp.createTempSync('gen_leave_');
       StoryImages.debugSetDirectory(dir);
+      SavedStoriesStore.useDirectory(dir);
+      StoryDraftStore.debugReset();
       addTearDown(() {
         StoryImages.debugSetDirectory(null);
+        SavedStoriesStore.useDirectory(null);
         try {
           dir.deleteSync(recursive: true);
         } catch (_) {}
       });
-      final orphan = File('${dir.path}/geç_gelen.jpg')..writeAsBytesSync([1, 2, 3]);
+      final image = File('${dir.path}/geç_gelen.jpg')..writeAsBytesSync([1, 2, 3]);
+      final draftFile = File('${dir.path}/draft_story.json');
 
-      final pending = Completer<List<GeneratedStoryPage>>();
+      final pending = Completer<GeneratedStory>();
       await _open(tester, _FakeService((_) => pending.future));
       expect(find.byType(GeneratingStoryScreen), findsOneWidget);
 
@@ -335,15 +341,16 @@ void main() {
       await _flush(tester);
       expect(find.byType(GeneratingStoryScreen), findsNothing);
 
-      // Kullanıcı çıktıktan SONRA masal gelirse: ekran yok, resimler diskte yetim kalmamalı.
-      pending.complete([GeneratedStoryPage(page: 1, text: 'x', imagePath: 'geç_gelen.jpg')]);
-      // Silme gerçek dosya G/Ç'si: paralel testler bilgisayarı yorduğunda sabit bir bekleme
-      // yetmeyebiliyordu (testin ara sıra düşmesinin sebebi). Silinene kadar en çok ~5 sn bekle.
-      for (var i = 0; i < 50 && orphan.existsSync(); i++) {
+      // Kullanıcı çıktıktan SONRA masal gelirse: hak harcandı, masal kaybolmamalı.
+      pending.complete(GeneratedStory(pages: [GeneratedStoryPage(page: 1, text: 'x', imagePath: 'geç_gelen.jpg')]));
+      // Gerçek dosya G/Ç'si: yazılana kadar en çok ~5 sn bekle.
+      for (var i = 0; i < 50 && !draftFile.existsSync(); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pump();
       }
-      expect(orphan.existsSync(), isFalse);
+      expect(draftFile.existsSync(), isTrue);
+      expect(draftFile.readAsStringSync(), contains('geç_gelen.jpg'));
+      expect(image.existsSync(), isTrue, reason: 'taslağın resmi silinmemeli');
     });
   });
 

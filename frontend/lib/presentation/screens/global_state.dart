@@ -175,7 +175,8 @@ class GlobalState {
   // v3: çocuğun adı artık gönderilmiyor (yer tutucu ad), bildirimlerden ad çıkarılıyor.
   // v4: masal hakları (3 ücretsiz + ayda 1, sonrası Google Play ile ücretli) ve cihaz hesap numarası.
   // v5: profiller ve masallar, telefonun Google yedeklemesi açıksa kullanıcının Google yedeğine de girer.
-  static const _parentalNoticeKey = 'parental_notice_v5_accepted';
+  // v6: resimli masallar: resim hizmeti (fal.ai), ona giden tarifler ve indirme sırasında IP adresi.
+  static const _parentalNoticeKey = 'parental_notice_v6_accepted';
 
   static Future<bool> hasAcceptedParentalNotice() async {
     final prefs = await SharedPreferences.getInstance();
@@ -236,7 +237,7 @@ class GlobalState {
     const Achievement(
       id: 'detail_hunter',
       title: 'Detay Avcısı',
-      description: 'Masal promptuna özel detaylar girdin.',
+      description: 'Bir seçimde kendi fikrini yazdın.',
       icon: Icons.saved_search_rounded,
       color: Color(0xFFE57373),
       category: AchievementCategory.discovery,
@@ -244,7 +245,7 @@ class GlobalState {
     const Achievement(
       id: 'sweet_dreams',
       title: 'Tatlı Rüyalar',
-      description: 'Uyku temalı sakin bir masal oluşturdun.',
+      description: 'Sakin tonda bir masal yarattın.',
       icon: Icons.bedtime_rounded,
       color: Color(0xFF9575CD),
       category: AchievementCategory.habit,

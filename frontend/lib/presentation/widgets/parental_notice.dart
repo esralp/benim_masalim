@@ -18,7 +18,8 @@ import 'routes.dart';
 /// çıkmadan önce gizlilik politikasıyla birlikte gözden geçirilmelidir.
 /// Metindeki gerçekler (sağlayıcı adı, saklama süreleri) backend'in gerçek davranışıyla
 /// aynı olmalıdır: backend/functions/index.js (REPORT_TTL_DAYS) ve about_screen.dart.
-/// Resim üretimi açılırsa (kImagesEnabled) resim sağlayıcısı (fal.ai) da buraya eklenmelidir.
+/// Resim sağlayıcısı (fal.ai) metinde koşullu anlatılır ("resimli hazırlanırken"): resim üretimi
+/// (sunucuda IMAGES_ENABLED) kapalıyken de doğru kalır. Sağlayıcı değişirse burası da güncellenmelidir.
 class ParentalNotice {
   ParentalNotice._();
 
@@ -35,11 +36,14 @@ class ParentalNotice {
         icon: Icons.family_restroom_rounded,
         title: 'Ebeveyn bilgilendirmesi',
         content: Text(
-          'Benim Masalım, masalları yapay zekâ ile yazar. Yapay zekâ bazen beklenmedik şeyler yazabilir; '
-          'masalları çocuğunuzla birlikte okumanızı öneririz.\n\n'
+          'Benim Masalım, masalları yapay zekâ ile yazar; resimli masallarda resimleri de yapay zekâ çizer. '
+          'Yapay zekâ bazen beklenmedik şeyler üretebilir; masalları çocuğunuzla birlikte okumanızı öneririz.\n\n'
           '• Çocuğunuzun adı bize ve yapay zekâ hizmetine gönderilmez. Masal yazılırken masalı yazan yapay '
           'zekâ hizmetine (Anthropic) yalnızca yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '
           'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n'
+          '• Masal resimli hazırlanırken resimleri çizen yapay zekâ hizmetine (fal.ai) kahramanın uydurulan '
+          'görünüşünün ve sahnelerin tarifi gönderilir. Resimler telefona bizim sunucumuz üzerinden gelir. '
+          'Bu hizmet de verileri Türkiye dışında işler.\n'
           '• Çocuk profilleri ve kaydedilen masallar telefonda saklanır, bize gönderilmez. Telefonun '
           'Google yedeklemesi açıksa sizin Google hesabınızdaki yedeğe de eklenir; uygulamayı yeniden '
           'yüklediğinizde geri gelir.\n'
@@ -47,7 +51,8 @@ class ParentalNotice {
           'Haklar, telefonun kimliğinden geri döndürülemez biçimde türetilen bir numarayla bu cihaza '
           'bağlanır.\n'
           '• Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bildirebilirsiniz. '
-          'Bildirdiğiniz masalın metni (çocuğun adı çıkarılarak) bize gönderilir ve 30 gün saklanır.\n'
+          'Bildirdiğiniz masalın metni (çocuğun adı çıkarılarak) ve varsa resimleri bize gönderilir ve '
+          '30 gün saklanır.\n'
           '• Kendi yazdığınız seçeneklere soyad, adres, okul gibi kişisel bilgiler yazmayın.\n\n'
           'Veri sorumlusu Albatix Software\'dir. İşleme amaçları, hukuki sebepler ve haklarınız gizlilik '
           'politikasında, ücretli masallar ve iade kullanım koşullarında yazar ("Daha fazla bilgi").',

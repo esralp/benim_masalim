@@ -218,6 +218,22 @@ void main() {
       expect(find.textContaining('çocuğun adı çıkarılarak'), findsOneWidget);
     });
 
+    testWidgets('resimli masal: resim hizmeti, resmin sunucumuzdan geldiği, saklama ve hak iadesi açıkça yazıyor', (tester) async {
+      await _pumpAbout(tester);
+      expect(find.textContaining('resimli masallarda resimleri de yapay zekâ çizer'), findsOneWidget);
+      expect(find.textContaining('(fal.ai)'), findsOneWidget);
+      expect(find.textContaining('resimler telefona bizim sunucumuz üzerinden gelir'), findsOneWidget);
+      await _expandData(tester);
+      expect(find.textContaining('Telefonunuz resim hizmetine bağlanmaz'), findsOneWidget);
+      expect(find.textContaining('90 güne kadar saklayabilir'), findsOneWidget);
+      expect(find.textContaining('IP adresini görür'), findsNothing, reason: 'telefon resim hizmetine bağlanmıyor');
+      expect(find.textContaining('varsa resimleri (çocuğun adı çıkarılarak)'), findsNothing);
+      expect(find.textContaining('(çocuğun adı çıkarılarak), varsa resimleri'), findsOneWidget);
+      expect(find.textContaining('2 gün sonra otomatik silinir'), findsOneWidget, reason: 'masal isteği kaydı');
+      await _scrollTo(tester, find.textContaining('resimlerden biri bile çizilemezse'));
+      expect(find.textContaining('resimlerden biri bile çizilemezse'), findsOneWidget);
+    });
+
     testWidgets('saklama süreleri backend sabitleriyle AYNI: değişirse bu test başarısız olur', (tester) async {
       final usageDays = _backendDays('USAGE_TTL_DAYS');
       final reportDays = _backendDays('REPORT_TTL_DAYS');

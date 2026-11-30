@@ -47,4 +47,14 @@ function dailyStoryLimitPerUser(env = process.env) {
   return positiveIntFromEnv("DAILY_STORY_LIMIT_PER_USER", 20, env);
 }
 
-module.exports = { appCheckEnforced, positiveIntFromEnv, dailyStoryLimitPerUser };
+/**
+ * Masal resimleri. KAPALI: masallar yalnızca metin olarak yazılır.
+ *
+ * `true` yapmadan önce frontend/README.md "Resimli masallar" listesindeki koşullar sağlanmalı
+ * (resim sağlayıcısının yaş şartı ve kredi). Karar yalnızca sunucudadır; uygulama güncellemesi
+ * gerekmez, `firebase deploy --only functions` yeterlidir. Bilerek `.env` ile açılmaz (yayından
+ * önce `.env` silinir).
+ */
+const IMAGES_ENABLED = false;
+
+module.exports = { IMAGES_ENABLED, appCheckEnforced, positiveIntFromEnv, dailyStoryLimitPerUser };

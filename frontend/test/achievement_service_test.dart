@@ -293,6 +293,18 @@ void main() {
       }
     });
 
+    test('açıklamalar kuralı doğru anlatır ve çocuk diliyle yazılır', () {
+      String description(String id) => GlobalState.allAchievements.firstWhere((a) => a.id == id).description;
+      // Kural yalnızca "Sakin" tonuna bakar: açıklama olmayan bir "uyku teması" istememeli.
+      expect(description('sweet_dreams'), contains('Sakin tonda'));
+      expect(description('sweet_dreams').toLowerCase(), isNot(contains('uyku')));
+      // Kural, "Kendi ... Yarat" ile yazılan seçime bakar.
+      expect(description('detail_hunter'), contains('kendi fikrini'));
+      for (final a in GlobalState.allAchievements) {
+        expect(a.description.toLowerCase(), isNot(contains('prompt')), reason: a.id);
+      }
+    });
+
     test('her başarımın bir kategorisi var; her kategoride en az 2 başarım', () {
       for (final c in AchievementCategory.values) {
         expect(GlobalState.allAchievements.where((a) => a.category == c).length, greaterThanOrEqualTo(2), reason: c.label);

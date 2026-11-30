@@ -104,51 +104,139 @@ class NamePrivacy {
     final sound = soundOf(realName);
     final options = _standIns[sound.harmony]![sound.ending]!;
     final girl = turkishLower(gender.trim()) == 'kız';
-    final preferred = girl ? options.girl : options.boy;
-    final other = girl ? options.boy : options.girl;
-    final real = turkishLower(realName.trim());
-    for (final candidate in [...preferred, ...other]) {
-      // Gerçek adın kendisi yer tutucu olamaz: yoksa ad yine gönderilmiş olurdu.
-      if (turkishLower(candidate) == real) continue;
-      if (avoid.any((text) => _pattern(candidate, caseSensitive: false).hasMatch(text))) continue;
+    final candidates = girl ? [...options.girl, ...options.boy] : [...options.boy, ...options.girl];
+    // Çocuğun adlarından HİÇBİRİ yer tutucu olamaz ("Nisa Ela" için "Nisa" seçilirse ad yine gider).
+    bool isRealName(String candidate) => _findName(realName, candidate).isNotEmpty;
+    for (final candidate in candidates) {
+      if (isRealName(candidate)) continue;
+      if (avoid.any((text) => _findName(text, candidate).isNotEmpty)) continue;
       return candidate;
     }
-    // Her sınıfta en az iki seçenek var; buraya ancak hepsi seçimlerde geçerse düşülür.
-    return [...preferred, ...other].firstWhere((c) => turkishLower(c) != real, orElse: () => preferred.first);
+    // Buraya ancak bütün adaylar elenirse düşülür. Gizlilik ek uyumundan önce gelir: gerekirse
+    // başka ses sınıfından bir ad alınır.
+    return [...candidates, ...allStandIns.map((s) => s.name)].firstWhere((c) => !isRealName(c));
   }
 
-  /// Ada doğrudan (kesme işaretsiz) eklenebilen yaygın ekler. Uygulamadaki metin kutuları kesme
-  /// işaretine izin vermediği için ebeveyn "Elanın doğum günü" gibi yazabilir.
-  static const _suffixes = 'nın|nin|nun|nün|ın|in|un|ün|ya|ye|yı|yi|yu|yü|nı|ni|nu|nü|na|ne|'
-      'da|de|ta|te|dan|den|tan|ten|nda|nde|ndan|nden|yla|yle|la|le|lar|ler|ları|leri|'
-      'cık|cik|cuk|cük|çık|çik|çuk|çük|cığım|ciğim|cuğum|cüğüm|a|e|ı|i|u|ü';
+  // ─── GİZLEME (geniş) ───
+  // Ebeveynin yazdığı seçimlerde ve bildirimlerde ad HİÇBİR yaygın biçimde dışarı çıkmamalı: iki
+  // isimli çocuğun tek adı, birleşik ekler ("Elalarda", "Elanınkiler"), Türkçe büyük/küçük harf
+  // ("İpek" → "ipek") ve Türkçe karaktersiz yazım ("Ayşe" → "ayse") da yakalanır.
+  // Yakalanamayanlar: takma adlar ve yanlış yazımlar; bunlar için kutuda "Kişisel bilgi yazma" uyarısı var.
 
-  /// Adı, tek başına ya da (kesme işaretli veya işaretsiz) bir ekle birlikte yakalar; başka bir kelimenin
-  /// parçası olarak geçtiğinde ("Can" → "Canavar") yakalamaz. Yalnızca adın kendisi eşleşir, ek kalır.
-  static RegExp _pattern(String name, {required bool caseSensitive}) => RegExp(
-        r'(?<!\p{L})' + RegExp.escape(name) + r"(?=(?:" + _suffixes + r")?(?!\p{L}))",
-        unicode: true,
-        caseSensitive: caseSensitive,
-      );
+  /// Bundan kısa adlarda ("Su") Türkçe harfler gevşetilmez: "şu" kelimesi ad sanılmasın.
+  static const _minLooseLength = 3;
+
+  /// Karşılaştırma için sadeleştirme: Türkçe küçük harf ve Türkçe karaktersiz biçim. Her harf yine
+  /// TEK harfe dönüşür; sadeleşmiş metindeki konumlar özgün metindekilerle aynıdır.
+  static String _loose(String s) => turkishLower(s)
+      .replaceAll('ç', 'c')
+      .replaceAll('ğ', 'g')
+      .replaceAll('ı', 'i')
+      .replaceAll('ö', 'o')
+      .replaceAll('ş', 's')
+      .replaceAll('ü', 'u')
+      .replaceAll('â', 'a')
+      .replaceAll('î', 'i')
+      .replaceAll('û', 'u');
+
+  // Ada bitişik yazılabilen ekler, Türkçedeki sırasıyla ve sadeleşmiş biçimde (bkz. [_loose]):
+  // küçültme + "-gil" + çoğul + iyelik + hâl + "-ki" (+ çoğul + hâl) + ek fiil. Her biri isteğe bağlı.
+  // "-lı", "-siz", "-lik" gibi yapım ekleri BİLEREK yok: "canlı", "mertlik" gibi kelimeler bozulmasın.
+  static const _plural = '(?:lar|ler)';
+  static const _case = '(?:ndan|nden|nin|nun|nda|nde|dan|den|tan|ten|yla|yle|'
+      'in|un|ya|ye|yi|yu|na|ne|ni|nu|da|de|ta|te|la|le|ca|ce|a|e|i|u)';
+  static const _suffixChain = '(?:cik|cuk|cig|cug|cagiz|cegiz)?'
+      '(?:gil)?'
+      '$_plural?'
+      '(?:imiz|umuz|iniz|unuz|miz|muz|niz|nuz|lari|leri|im|um|si|su|m|i|u)?'
+      '$_case?'
+      '(?:ki$_plural?$_case?)?'
+      '(?:ydi|ydu|ymis|ymus|dir|dur|tir|tur)?';
+
+  /// [text] içinde [name]'in (tamamı, bitişik yazımı ya da adlardan biri) geçtiği aralıklar. Ek aralığa
+  /// dahil değildir. Başka bir kelimenin parçası ("Can" → "Canavar") sayılmaz.
+  static List<({int start, int end})> _findName(String text, String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty || text.isEmpty) return const [];
+
+    // Her yazım için (aranan kalıp, harfi harfine karşılaştırma biçimi).
+    final spellings = <List<String>>[
+      parts,
+      if (parts.length > 1) [parts.join()],
+      if (parts.length > 1)
+        for (final p in parts)
+          if (p.length >= 2) [p],
+    ]..sort((a, b) => b.join(' ').length.compareTo(a.join(' ').length)); // en uzunu önce dene
+
+    final alternatives = spellings.map((s) => s.map((p) => RegExp.escape(_loose(p))).join(r'\s+')).join('|');
+    final pattern = RegExp(
+      r'(?<!\p{L})(?:' + alternatives + r')(?=' + _suffixChain + r'(?!\p{L}))',
+      unicode: true,
+    );
+    final exact = {for (final s in spellings) turkishLower(s.join(' '))};
+
+    return [
+      for (final m in pattern.allMatches(_loose(text)))
+        if (m.end - m.start >= _minLooseLength || exact.contains(turkishLower(text.substring(m.start, m.end))))
+          (start: m.start, end: m.end),
+    ];
+  }
+
+  static String _replaceName(String text, String realName, String replacement) {
+    final result = StringBuffer();
+    var last = 0;
+    for (final range in _findName(text, realName)) {
+      result
+        ..write(text.substring(last, range.start))
+        ..write(replacement);
+      last = range.end;
+    }
+    result.write(text.substring(last));
+    return result.toString();
+  }
 
   /// Ebeveynin yazdığı masal seçimlerinde gerçek ad geçiyorsa yer tutucuyla değiştirir.
-  static String hide(String text, String realName, String standIn) {
-    final name = realName.trim();
-    if (name.isEmpty || text.isEmpty) return text;
-    return text.replaceAll(_pattern(name, caseSensitive: false), standIn);
-  }
-
-  /// Gelen masal metnindeki yer tutucu adı gerçek adla değiştirir (ekler aynen kalır).
-  static String restore(String text, String standIn, String realName) {
-    final name = realName.trim();
-    if (name.isEmpty || text.isEmpty || standIn == name) return text;
-    return text.replaceAll(_pattern(standIn, caseSensitive: true), name);
-  }
+  static String hide(String text, String realName, String standIn) => _replaceName(text, realName, standIn);
 
   /// Bildirim gibi sunucuya gidecek metinlerden çocuğun adını çıkarır.
-  static String redact(String text, String realName) {
+  static String redact(String text, String realName) => _replaceName(text, realName, '[ad]');
+
+  // ─── GERİ KOYMA (sıkı) ───
+  // Burada geniş davranmak hikâyeyi bozar ("Durum", "Nisan", "Mertçe" sıradan kelimelerdir). Yapay
+  // zekâ özel ada çekim ekini kesme işaretiyle yazar; kesmesiz yalnızca aşağıdakiler kabul edilir.
+
+  /// Ada kesme işaretsiz eklenebilen yaygın tekil ekler.
+  static const _storySuffixes = 'nın|nin|nun|nün|ın|in|un|ün|ya|ye|yı|yi|yu|yü|nı|ni|nu|nü|na|ne|'
+      'da|de|ta|te|dan|den|tan|ten|nda|nde|ndan|nden|yla|yle|la|le|lar|ler|ları|leri|a|e|ı|i|u|ü';
+
+  /// Küçültme ekleri doğru yazımda da kesmesizdir ve ardından başka ek alır: "Elacığımın".
+  static const _storyDiminutive = '(?:cık|cik|cuk|cük|çık|çik|çuk|çük|cığ|ciğ|cuğ|cüğ|çığ|çiğ|çuğ|çüğ)'
+      '(?:ım|im|um|üm)?(?:$_storySuffixes)?';
+
+  /// Gizlenen seçimlerde yer tutucuya bitişik kalan ekler ("Nisamız" → "mız"). Yapay zekâ ebeveynin
+  /// yazdığı ifadeyi hikâyede tekrarlayabilir; [restore] bu biçimleri de gerçek ada çevirir.
+  static Set<String> echoedSuffixes(Iterable<String> hiddenTexts, String standIn) {
+    final pattern = RegExp(r'(?<!\p{L})' + RegExp.escape(standIn) + r'(\p{L}+)', unicode: true);
+    return {
+      for (final text in hiddenTexts)
+        for (final m in pattern.allMatches(text)) ...[m.group(1)!, turkishLower(m.group(1)!)],
+    };
+  }
+
+  /// Gelen masal metnindeki yer tutucu adı gerçek adla değiştirir (ekler aynen kalır). [echoes],
+  /// [echoedSuffixes] sonucudur.
+  static String restore(String text, String standIn, String realName, {Iterable<String> echoes = const []}) {
     final name = realName.trim();
-    if (name.isEmpty || text.isEmpty) return text;
-    return text.replaceAll(_pattern(name, caseSensitive: false), '[ad]');
+    if (name.isEmpty || text.isEmpty || standIn == name) return text;
+    final allowed = [
+      _storyDiminutive,
+      for (final suffix in echoes) '${RegExp.escape(suffix)}(?:$_storySuffixes)?',
+      _storySuffixes,
+    ].join('|');
+    final pattern = RegExp(
+      r'(?<!\p{L})' + RegExp.escape(standIn) + r'(?=(?:' + allowed + r')?(?!\p{L}))',
+      unicode: true,
+    );
+    return text.replaceAll(pattern, name);
   }
 }

@@ -135,6 +135,45 @@ veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri 
 - Anthropic: kredi/limit kontrolü ve destek mesajı.
 - Metinler hukukçu incelemesinden geçmedi; imkân olursa bir avukata okutulması önerilir.
 
+## Resimli masallar (fal.ai) – metinler güncellendi (30 Kasım 2026, hukuki görüş değildir)
+
+Resimli masal planlanıyor ama henüz KAPALI (`backend/functions/config.js` → `IMAGES_ENABLED = false`, fal.ai kredisi yok).
+
+**⚠️ AÇIK ENGEL – fal.ai koşulları ve yaş sınırı** (resmî sayfalardan 30 Kasım 2026'da okundu):
+- Kullanım Koşulları, 2. madde (https://fal.ai/legal/terms-of-service): hizmeti kullanmak için 18 yaş şartı;
+  kendi ürünüyle son kullanıcılara hizmet veren müşteri için: "you are responsible for ensuring that your End Users
+  are at least 18 years of age (or the age of legal majority in the jurisdiction of the End Users)". "End Users" =
+  müşterinin ürününü kullanan son kullanıcı müşterileri.
+- Kabul Edilebilir Kullanım (https://fal.ai/legal/acceptable-use-policy): 18 yaş altı hizmeti kullanamaz; son
+  kullanıcılar için yasal olarak gereken yaş doğrulamasının yapılmaması ihlal sayılıyor. İhlalde hesap askıya
+  alınabilir ya da kapatılabilir.
+- Benim Masalım çocuklar için bir uygulama (sözleşmenin tarafı ebeveyn olsa da) ve uygulamada yetişkin kapısı yok.
+  Ebeveyni tek "son kullanıcı" saymanın yeterli olup olmadığı belirsiz.
+- **Yapılacak:** kredi yüklemeden önce support@fal.ai'ye uygulama anlatılıp yazılı onay istenmeli (çocuklara yönelik
+  uygulama; istekler yalnızca sunucudan; çocuğun adı, fotoğrafı ve kimliği gitmiyor; cihazlar resmi doğrudan
+  indiriyor). Onay alınamazsa çocuklara yönelik uygulamalara açıkça izin veren bir sağlayıcı seçilmeli.
+
+**Veri akışı (koddan, 30 Kasım 2026 güncel):**
+- Sunucu → fal.ai: Claude'un yazdığı İngilizce karakter görünüşü ve sahne tarifleri (yaş, cinsiyet ve seçimlerden
+  üretilir; fotoğraf yok, gerçek ad yok). 2-4. sayfalar için ilk resmin verisi de gider.
+- Resimler sayfa sayfa istenir: sunucu → telefon sahne tariflerini mühürlü bilet olarak verir (sunucuda
+  saklanmaz); telefon → sunucu her resim isteğinde bileti ve 2-4. sayfalar için yapay zekânın çizdiği 1. resmi geri
+  gönderir. Bilet telefonda (kaydedilen masalla birlikte, resimler tamamlanana kadar) durur.
+- fal.ai → sunucu → telefon: resimler `sync_mode` ile veri olarak döner; herkese açık bağlantı oluşturulmaz,
+  **telefon fal.ai'ye bağlanmaz** (IP adresi gitmez), sunucu resmi saklamaz. Bu tasarım canlıda henüz denenmedi.
+- fal.ai'nin belgelerine göre: sunucular ABD'de ve başka ülkelerde; istek girdi ve çıktıları varsayılan olarak
+  90 gün saklanır; `sync_mode` ile çıktı istek geçmişinde tutulmaz. `X-Fal-Store-IO: 0` başlığı gönderiliyor;
+  doğrudan `fal.run` çağrısında etkisi DOĞRULANMADI, bu yüzden metinler "90 güne kadar saklayabilir" diyor.
+- fal.ai için KVKK standart sözleşmesi aranmadı/yapılmadı; veri işleme eki (DPA) AB sözleşme maddelerine dayanıyor.
+- Yeni sunucu kayıtları: masal isteği durumu (`storyRequests`: hak, teslim, sayfaların çizim durumu, 1. resmin
+  parmak izi; içerik yok, 2 gün) ve bildirilen masalın resimleri
+  (`reports/*/images`, 30 gün).
+
+**Güncellenen metinler (henüz YAYINLANMADI):** `backend/hosting/gizlilik.html`, `kullanim-kosullari.html`
+(yürürlük tarihi 30 Kasım 2026 yazıldı; yayın günü farklıysa güncellenmeli), `veri-silme.html`, ebeveyn
+bilgilendirmesi (v6), Hakkında ekranı, resimli masalın sonundaki yapay zekâ notu. İfadeler koşulludur
+("resimli masal hazırlanırken").
+
 ## Ücretli masallar eklendi (22 Kasım 2026) – yayından önce bakılacaklar
 
 Uygulamaya masal hakları eklendi: cihaz başına 3 hediye masal, her ay 1 ücretsiz masal, sonrası Google Play

@@ -1,17 +1,22 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import '../../services/credits_service.dart';
+import '../../services/story_illustrator.dart';
 import 'about_screen.dart';
 import 'credits_screen.dart';
 import 'story_selection_screen.dart';
 import 'library_screen.dart';
 import 'profile_screen.dart';
+import 'story_draft_store.dart';
+import 'story_reading_screen.dart';
 import 'global_state.dart';
 import 'story_request.dart';
 import '../widgets/credits_badge.dart';
 import '../widgets/home_assets.dart';
+import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magical_clouds.dart';
 import '../widgets/parental_notice.dart';
@@ -32,6 +37,9 @@ class LoadingAnimationScreen extends StatefulWidget {
 class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with WidgetsBindingObserver {
   bool _isPrecaching = false;
 
+  /// Bekleyen masal penceresi açıkken ikincisi açılmasın.
+  bool _offeringDraft = false;
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +49,75 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
     // değeri gösterir (bkz. CreditsService.loadCached); uygulama menüyle açılıyorsa istek main'de
     // zaten başlamıştır, burada ona katılınır. Sorun olursa ve kayıtlı değer de yoksa rozet görünmez.
     CreditsService.instance.refresh();
+    // Hazırlanıp kaydedilmemiş bir masal varsa (uygulama kapanmış ya da beklerken çıkılmış) sunulur.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerDraft());
+  }
+
+  /// Bekleyen masal varsa ne yapılacağını sorar. Yeni maceraya devam edilebilirse true: taslak yoktu
+  /// ya da silindi. Okumaya gidildiyse ya da "Sonra" dendiyse false.
+  Future<bool> _offerDraft() async {
+    if (_offeringDraft) return false;
+    _offeringDraft = true;
+    try {
+      final draft = await StoryDraftStore.load();
+      if (draft == null) return true;
+      if (GlobalState.profileById(draft.request.childId) == null) {
+        await StoryDraftStore.discard(draft); // Profili silinmiş çocuğun masalı.
+        return true;
+      }
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+
+      final choice = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => MagicDialog(
+          icon: Icons.auto_stories_rounded,
+          title: 'Bir masalın seni bekliyor ✨',
+          message: '"${draft.request.title}" hazır ama henüz kaydedilmedi.',
+          actions: [
+            MagicDialogAction('Oku', () => Navigator.of(ctx).pop('read'), kind: MagicActionKind.primary),
+            MagicDialogAction('Sonra', () => Navigator.of(ctx).pop('later')),
+            MagicDialogAction('Masalı sil', () => Navigator.of(ctx).pop('delete'), kind: MagicActionKind.link),
+          ],
+        ),
+      );
+      if (!mounted) return false;
+      if (choice == 'read') {
+        final job = draft.imageJob;
+        final illustration = job == null
+            ? null
+            : IllustrationService.obtain(job: job, pageImages: draft.pageImages, notice: draft.notice);
+        unawaited(Navigator.push(
+          context,
+          AppRoutes.slide(StoryReadingScreen(
+            request: draft.request,
+            pages: draft.pageMaps,
+            imageNotice: draft.notice,
+            illustration: illustration,
+          )),
+        ));
+        return false;
+      }
+      if (choice != 'delete') return false;
+      // Kullanılan hakkın masalı: yanlışlıkla silinmesin diye bir kez daha sorulur.
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => MagicDialog(
+          icon: Icons.delete_outline_rounded,
+          title: 'Masal silinsin mi?',
+          message: 'Bu masalı bir daha okuyamayacaksın.',
+          actions: [
+            MagicDialogAction('Vazgeç', () => Navigator.of(ctx).pop(false)),
+            MagicDialogAction('Sil', () => Navigator.of(ctx).pop(true), kind: MagicActionKind.danger),
+          ],
+        ),
+      );
+      if (sure != true) return false;
+      await StoryDraftStore.discard(draft);
+      return true;
+    } finally {
+      _offeringDraft = false;
+    }
   }
 
   @override
@@ -52,7 +129,11 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
   /// Uygulamaya geri dönülünce (ör. bir gün sonra) aylık ücretsiz masal açılmış olabilir.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) CreditsService.instance.refresh();
+    if (state == AppLifecycleState.resumed) {
+      CreditsService.instance.refresh();
+      // İnternet geri gelmiş olabilir: eksik masal resimlerine devam edilir.
+      unawaited(IllustrationService.resumePending());
+    }
   }
 
   void _openCredits() => Navigator.push(context, AppRoutes.slide(const CreditsScreen()));
@@ -93,6 +174,9 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
   /// onaydan sonra sihirbazı açar.
   Future<void> _startAdventure() async {
     if (!await ParentalNotice.ensureAccepted(context)) return;
+    if (!mounted) return;
+    // Yeni masal, bekleyen taslağın yerine geçer: önce o okunur ya da silinir.
+    if (!await _offerDraft()) return;
     if (!mounted) return;
     final active = GlobalState.activeProfile;
     Navigator.push(

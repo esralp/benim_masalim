@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/achievement_service.dart';
 import '../../services/flutter_story_service.dart';
+import '../../services/story_illustrator.dart';
+import '../widgets/drawing_image_placeholder.dart';
 import '../widgets/achievement_overlay.dart';
 import '../../utils/sound_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,9 +12,11 @@ import 'dart:ui';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_dialog.dart';
 import '../widgets/magic_snack.dart';
+import '../widgets/missing_images_dialog.dart';
 import '../widgets/routes.dart';
 import 'global_state.dart';
 import 'loading_animation_screen.dart'; // Ana sayfaya dönmek için
+import 'story_draft_store.dart';
 import 'story_request.dart';
 import 'story_save_screen.dart'; // Masalı kaydetme ekranı
 
@@ -26,6 +31,10 @@ class StoryReadingScreen extends StatefulWidget {
   // (sonunda tekrar "Kaydet mi?" sorulmaz, sadece geri dönülür).
   final bool isSavedStory;
   final String? savedTitle; // Kütüphaneden gelen başlık
+  /// Resmi gelmeyen sayfalar ve sebepleri.
+  final ImageNotice imageNotice;
+  /// Resimleri hâlâ gelen masalda resim sırası; resimler geldikçe ekran güncellenir.
+  final StoryIllustration? illustration;
 
   const StoryReadingScreen({
     super.key,
@@ -33,6 +42,8 @@ class StoryReadingScreen extends StatefulWidget {
     required this.pages,
     this.isSavedStory = false,
     this.savedTitle,
+    this.imageNotice = ImageNotice.none,
+    this.illustration,
   });
 
   @override
@@ -53,10 +64,52 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
     if (widget.pages.length <= 1) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _countRead());
     }
+    final illustration = widget.illustration;
+    // Resmi gelmeyen sayfa varsa sebebi, sonuç kesinleşince BİR kez gösterilir. Kütüphaneden açılan
+    // masalda sonuç zaten belliyse kendiliğinden gösterilmez ("Resim neden yok?" düğmesi kalır).
+    _missingShown = widget.isSavedStory && (illustration == null || illustration.isFinished);
+    if (illustration != null) {
+      illustration.addListener(_onIllustration);
+      unawaited(illustration.start()); // Duraklamış resimler varsa devam eder.
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowMissingImages());
   }
+
+  bool _missingShown = false;
+
+  ImageNotice get _notice => widget.illustration?.notice ?? widget.imageNotice;
+
+  /// Sayfanın o an bilinen resim dosyası ('' = yok).
+  String _imagePathOf(Map<String, dynamic> page) {
+    final latest = widget.illustration?.fileFor(page['page'] as int) ?? '';
+    return latest.isNotEmpty ? latest : page['imagePath'] as String;
+  }
+
+  /// Sayfalar, o ana kadar gelmiş resimleriyle.
+  List<Map<String, dynamic>> get _currentPages =>
+      [for (final p in widget.pages) {...p, 'imagePath': _imagePathOf(p)}];
+
+  void _onIllustration() {
+    if (!mounted) return;
+    setState(() {});
+    _maybeShowMissingImages();
+  }
+
+  void _maybeShowMissingImages() {
+    if (!mounted || _missingShown || _notice.isEmpty) return;
+    if (!(widget.illustration?.isFinished ?? true)) return;
+    // Başka bir ekran ya da pencere üstteyse (ör. kaydetme) onun üstüne açılmaz.
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _missingShown = true;
+    _showMissingImages();
+  }
+
+  void _showMissingImages({int? page}) =>
+      MissingImagesDialog.show(context, _notice, pageCount: widget.pages.length, page: page);
 
   @override
   void dispose() {
+    widget.illustration?.removeListener(_onIllustration);
     _pageController.dispose();
     super.dispose();
   }
@@ -110,7 +163,9 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
       MaterialPageRoute(
         builder: (context) => StorySaveScreen(
           request: widget.request,
-          pages: widget.pages,
+          pages: _currentPages,
+          illustration: widget.illustration,
+          imageNotice: _notice,
         ),
       ),
     );
@@ -148,8 +203,10 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
       case _ExitChoice.save:
         _openSaveScreen();
       case _ExitChoice.discard:
-        // Kaydedilmeyecek masalın resimleri diskte yetim kalmasın.
-        await StoryImages.deleteAll(widget.pages.map((p) => p['imagePath'] as String));
+        // Kaydedilmeyecek masalın taslağı ve resimleri kalmasın.
+        unawaited(StoryDraftStore.clear());
+        unawaited(IllustrationService.discard(widget.illustration));
+        await StoryImages.deleteAll(_currentPages.map((p) => p['imagePath'] as String));
         if (mounted) _goHome();
       case _ExitChoice.stay:
       case null:
@@ -321,6 +378,10 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
         pages: widget.pages.map((p) => p['text'] as String).toList(),
         reason: reason,
         childName: widget.request.name, // ad sunucuya gönderilmeden metinden çıkarılır
+        imagePaths: {
+          for (final p in _currentPages)
+            if ((p['imagePath'] as String).isNotEmpty) p['page'] as int: p['imagePath'] as String,
+        },
       );
       _snack(messenger, 'Teşekkürler, bildiriminiz bize ulaştı.');
     } on StoryGenerationException catch (e) {
@@ -337,9 +398,44 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
   void _snack(ScaffoldMessengerState messenger, String text) =>
       showMagicSnack(messenger, text, bottomMargin: 96);
 
-  /// Resimsiz sayfalarda (resim üretimi kapalıyken) boş bir kare yerine küçük
-  /// bir süs gösterilir; metne daha çok yer kalır.
-  Widget _buildNoImageOrnament(double w) {
+  /// Resimsiz sayfalarda boş bir kare yerine küçük bir süs gösterilir; metne daha çok yer kalır.
+  /// Resim çizilemediyse altında sebebi açan bir düğme çıkar.
+  Widget _buildNoImageOrnament(double w, int page) {
+    final ornament = _ornament(w);
+    if (_notice.issueFor(page) == null) return ornament;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ornament,
+        BouncingButton(
+          semanticLabel: 'Bu sayfanın resmi neden yok?',
+          onTap: () => _showMissingImages(page: page),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8E7),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFD9B45C), width: 2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.brush_rounded, size: 18, color: Color(0xFF5C3A16)),
+                const SizedBox(width: 6),
+                Text(
+                  'Resim neden yok?',
+                  style: GoogleFonts.fredoka(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF5C3A16)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _ornament(double w) {
     const gold = Color(0xFFD9B45C);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -363,7 +459,9 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
     // Resim karesi kısa ekranlarda küçülür (390x844'te 0.72*w ile aynı kalır). Eskiden her
     // ekranda sabit w*0.72 idi; 320x568 gibi ekranlarda metne neredeyse yer kalmıyordu.
     final imageSide = math.min(w * 0.72, math.max(120.0, h * 0.34));
-    final image = StoryImages.provider(pageData['imagePath'] as String);
+    final page = pageData['page'] as int;
+    final image = StoryImages.provider(_imagePathOf(pageData));
+    final phase = widget.illustration?.phaseOf(page);
     final text = pageData['text'] as String;
 
     return Column(
@@ -420,8 +518,13 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
 
         // Resim Alanı (Üstte) - Tıklanınca büyüme özelliği eklendi.
         // Resim yoksa boş çerçeve yerine küçük bir süs gösterilir.
-        if (image == null)
-          _buildNoImageOrnament(w)
+        // Resim yoldaysa aynı boyutta "çiziliyor" çerçevesi; olmayacaksa süs ve sebep düğmesi.
+        if (image == null && (phase == PageImagePhase.waiting || phase == PageImagePhase.drawing))
+          DrawingImagePlaceholder(side: imageSide)
+        else if (image == null && phase == PageImagePhase.paused)
+          DrawingImagePlaceholder(side: imageSide, onRetry: () => widget.illustration!.start())
+        else if (image == null)
+          _buildNoImageOrnament(w, page)
         else
           GestureDetector(
             onTap: () {
@@ -497,7 +600,11 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
               ),
             ),
             // Yazılar uzun: aşağı kaydırılarak okunur (devamı varsa ok gösterir).
-            child: StoryPageText(text: text, isLastPage: isLastPage),
+            child: StoryPageText(
+              text: text,
+              isLastPage: isLastPage,
+              illustrated: widget.pages.any((p) => _imagePathOf(p).isNotEmpty),
+            ),
           ),
         ),
       ],
@@ -515,7 +622,10 @@ class StoryPageText extends StatefulWidget {
   final String text;
   final bool isLastPage;
 
-  const StoryPageText({super.key, required this.text, required this.isLastPage});
+  /// Masal resimliyse yapay zekâ notu resimleri de söyler.
+  final bool illustrated;
+
+  const StoryPageText({super.key, required this.text, required this.isLastPage, this.illustrated = false});
 
   @override
   State<StoryPageText> createState() => _StoryPageTextState();
@@ -582,7 +692,9 @@ class _StoryPageTextState extends State<StoryPageText> with SingleTickerProvider
           if (widget.isLastPage) ...[
             const SizedBox(height: 18),
             Text(
-              '✨ Bu masal yapay zekâ ile yazıldı.',
+              widget.illustrated
+                  ? '✨ Bu masal ve resimleri yapay zekâ ile hazırlandı.'
+                  : '✨ Bu masal yapay zekâ ile yazıldı.',
               textAlign: TextAlign.center,
               style: GoogleFonts.fredoka(
                 fontSize: 13,
@@ -688,8 +800,8 @@ class _ReportDialogState extends State<_ReportDialog> {
           Text(
             'Masalda çocuğa uygun olmayan bir şey mi gördünüz? '
             'Bize bildirin, inceleyelim.\n\n'
-            'Bildirdiğinizde masalın metni (çocuğun adı çıkarılarak) ve yazdığınız neden bize gönderilir '
-            've 30 gün saklanır.',
+            'Bildirdiğinizde masalın metni (çocuğun adı çıkarılarak), varsa resimleri ve yazdığınız neden '
+            'bize gönderilir ve 30 gün saklanır.',
             textAlign: TextAlign.center,
             style: GoogleFonts.fredoka(
               fontSize: 16,

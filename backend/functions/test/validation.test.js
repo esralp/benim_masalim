@@ -49,7 +49,7 @@ test("geçerli bir istek olduğu gibi kabul edilir ve varsayılanlar atanır", (
   assert.equal(out.childGender, "kız");
   assert.equal(out.mevsim, "Güneşli");
   assert.equal(out.dostKarakter, "Sevimli bir tilki");
-  assert.equal(out.skipImages, false);
+  assert.equal(out.inlineImages, false);
 });
 
 test("metin: boşluklar sadeleşir, NFC'ye çevrilir", () => {
@@ -143,9 +143,11 @@ test("istek gövdesi nesne değilse reddedilir", () => {
   }
 });
 
-test("skipImages sadece gerçek true ise açılır", () => {
-  assert.equal(validateStoryInput({ ...validBody, skipImages: true }).skipImages, true);
-  assert.equal(validateStoryInput({ ...validBody, skipImages: "true" }).skipImages, false);
+test("inlineImages sadece gerçek true ise sayılır; eski skipImages alanı okunmaz", () => {
+  assert.equal(validateStoryInput({ ...validBody, inlineImages: true }).inlineImages, true);
+  assert.equal(validateStoryInput({ ...validBody, inlineImages: "true" }).inlineImages, false);
+  assert.equal(validateStoryInput({ ...validBody, skipImages: false }).inlineImages, false);
+  assert.equal("skipImages" in validateStoryInput({ ...validBody, skipImages: false }), false);
 });
 
 test("kota günü Türkiye takvimine göre belirlenir", () => {

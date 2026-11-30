@@ -33,6 +33,37 @@ class StoryRequest {
     this.usedCustomInput = false,
   });
 
+  /// Kaydedilmemiş masalın taslağında saklanır (yalnızca telefonda).
+  Map<String, dynamic> toJson() => {
+        'childId': childId,
+        'name': name,
+        'age': age,
+        'gender': gender,
+        'tema': tema,
+        'mekan': mekan,
+        'gorev': gorev,
+        'ders': ders,
+        'ton': ton,
+        'mevsim': mevsim,
+        'dostKarakter': dostKarakter,
+        'usedCustomInput': usedCustomInput,
+      };
+
+  factory StoryRequest.fromJson(Map<String, dynamic> json) => StoryRequest(
+        childId: json['childId'] as String,
+        name: json['name'] as String,
+        age: json['age'] as int,
+        gender: json['gender'] as String,
+        tema: json['tema'] as String?,
+        mekan: json['mekan'] as String?,
+        gorev: json['gorev'] as String?,
+        ders: json['ders'] as String?,
+        ton: json['ton'] as String?,
+        mevsim: json['mevsim'] as String?,
+        dostKarakter: json['dostKarakter'] as String?,
+        usedCustomInput: json['usedCustomInput'] == true,
+      );
+
   StoryRequest copyWith({
     String? tema,
     String? mekan,

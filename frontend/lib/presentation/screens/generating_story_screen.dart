@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,16 +6,22 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/billing_service.dart';
 import '../../services/flutter_story_service.dart';
+import '../../services/story_illustrator.dart';
 import '../widgets/credits_paywall.dart';
 import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magical_clouds.dart';
 import '../widgets/routes.dart';
+import 'saved_stories.dart';
+import 'story_draft_store.dart';
 import 'story_reading_screen.dart';
 import 'story_request.dart';
 
 class GeneratingStoryScreen extends StatefulWidget {
   final StoryRequest request;
+
+  /// Resimli masalda "Resimleri beklemeden oku" düğmesi bu süreden sonra çıkar.
+  static const skipOfferDelay = Duration(seconds: 15);
 
   /// Normalde null (gerçek servis kullanılır). Testlerde sahte bir servis vermek için.
   @visibleForTesting
@@ -40,6 +47,15 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
   late final StoryService _storyService = widget.service ?? StoryService();
   bool _isGenerating = false;
 
+  /// Masal yazıldı, ilk iki resim bekleniyor: o sıradaki resim işi.
+  StoryIllustration? _illustrating;
+
+  bool _offerSkip = false;
+  Timer? _skipTimer;
+
+  /// İlk iki resim belli olunca ya da kullanıcı beklemek istemeyince tamamlanır.
+  Completer<void>? _opening;
+
   @override
   void initState() {
     super.initState();
@@ -53,28 +69,66 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
 
   @override
   void dispose() {
+    _skipTimer?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _openNow() {
+    final opening = _opening;
+    if (opening != null && !opening.isCompleted) opening.complete();
+  }
+
+  /// Masal, 1. ve 2. sayfanın resmi belli olunca açılır (3 ve 4 arkadan gelir).
+  Future<void> _waitForOpeningImages(StoryIllustration illustration) async {
+    final opening = _opening = Completer<void>();
+    void check() {
+      if (illustration.openingPagesSettled) _openNow();
+    }
+
+    illustration.addListener(check);
+    setState(() => _illustrating = illustration);
+    _skipTimer = Timer(GeneratingStoryScreen.skipOfferDelay, () {
+      if (mounted) setState(() => _offerSkip = true);
+    });
+    check();
+    await opening.future;
+    _skipTimer?.cancel();
+    illustration.removeListener(check);
   }
 
   Future<void> _generate() async {
     _isGenerating = true;
     try {
-      final generated = await _storyService.generateStory(widget.request);
-      if (!mounted) {
-        // Kullanıcı beklerken "Çık" demişti: masal hiçbir yerde gösterilmeyecek,
-        // indirilen resimler diskte yetim kalmasın.
-        await StoryImages.deleteAll(generated.map((p) => p.imagePath));
-        return;
+      final story = await _storyService.generateStory(widget.request);
+      final draft = StoryDraft(
+        request: widget.request,
+        pages: [
+          for (final p in story.pages) SavedStoryPage(page: p.page, text: p.text, imagePath: p.imagePath),
+        ],
+        imageJob: story.imageJob,
+      );
+      // Masal telefona ulaştı: kaydedilene ya da silinene kadar taslak olarak durur. Kullanıcı
+      // beklerken "Çık" demiş olsa da (ekran yok) kaybolmaz; ana menü onu yeniden sunar.
+      // (Beklenmez: dosya yazılırken masalın açılması gecikmesin.)
+      unawaited(StoryDraftStore.save(draft));
+
+      // Resimli masal: resimler arka planda sırayla istenir; ekran kapansa da sürer.
+      final job = story.imageJob;
+      StoryIllustration? illustration;
+      if (job != null) {
+        illustration = IllustrationService.obtain(job: job, pageImages: draft.pageImages, drawer: _storyService);
+        unawaited(illustration.start());
+      }
+      if (!mounted) return;
+      if (illustration != null) {
+        await _waitForOpeningImages(illustration);
+        if (!mounted) return;
       }
       _isGenerating = false;
 
-      final pages = generated
-          .map((p) => {'page': p.page, 'text': p.text, 'imagePath': p.imagePath})
-          .toList();
-
       Navigator.of(context).pushReplacement(AppRoutes.fade(
-        StoryReadingScreen(request: widget.request, pages: pages),
+        StoryReadingScreen(request: widget.request, pages: draft.pageMaps, illustration: illustration),
         duration: const Duration(milliseconds: 500),
       ));
     } catch (e) {
@@ -96,14 +150,18 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
     }
   }
 
-  /// Masal hazırlanırken çıkmak isteyene uyarı. Sunucu çıktıktan sonra da
-  /// masalı üretmeye devam eder ve masal hakkı kullanılmış olur, masal ise kaybolur.
+  /// Masal hazırlanırken çıkmak isteyene uyarı. Masal arka planda hazırlanmaya devam eder: telefona
+  /// ulaşınca taslak olarak saklanır; ulaşmazsa sonraki masalda yeni hak düşmez (2 gün içinde).
   Future<void> _confirmLeave() async {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => MagicDialog(
         title: 'Masal hazırlanıyor ✨',
-        message: 'Şimdi çıkarsan bu masal kaybolacak ve kullanılan masal hakkı geri gelmeyecek. Yine de çıkmak istiyor musun?',
+        message: _illustrating == null
+            ? 'Şimdi çıkarsan masal hazırlanmaya devam eder; hazır olunca "Maceramı Başlat" dediğinde seni bekler. '
+                'Yine de çıkmak istiyor musun?'
+            : 'Masalın yazıldı, resimleri çiziliyor. Şimdi çıkarsan "Maceramı Başlat" dediğinde seni bekler. '
+                'Yine de çıkmak istiyor musun?',
         actions: [
           MagicDialogAction('Çık', () => Navigator.of(ctx).pop(true)),
           MagicDialogAction('Beklerim', () => Navigator.of(ctx).pop(false), kind: MagicActionKind.primary),
@@ -207,6 +265,45 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
   // 844 - tipik üst (47) ve alt (34) güvenli alan payı.
   static const double _canvasH = 763;
 
+  /// Alttaki bekleme mesajı ve düğmesinin kapladığı yükseklik (büyük yazı ayarında uzar).
+  static double _imageWaitHeight(BuildContext context) =>
+      80 + 60 * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.7);
+
+  /// Masal yazıldı, ilk resimler bekleniyor. Bir süre sonra beklemeden okuma seçeneği çıkar.
+  Widget _buildImageWait() {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8E7),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFD9B45C), width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x445C3A14), blurRadius: 8, offset: Offset(0, 4))],
+              ),
+              child: Text(
+                'Masalın yazıldı! İlk resimler çiziliyor… 🎨',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.fredoka(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF5C3A16)),
+              ),
+            ),
+            if (_offerSkip) ...[
+              const SizedBox(height: 10),
+              MagicButton(
+                action: MagicDialogAction('Resimleri beklemeden oku', _openNow, kind: MagicActionKind.primary),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const h = _designH;
@@ -236,7 +333,10 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
 
           // ─── YÜKLENİYOR İÇERİĞİ ───
           SafeArea(
-            child: Center(
+            child: Padding(
+              // Resimler beklenirken alttaki mesaj ve düğmeye yer açılır; içerik orantılı küçülür.
+              padding: EdgeInsets.only(bottom: _illustrating == null ? 0 : _imageWaitHeight(context)),
+              child: Center(
               child: FittedBox(
                 // Ekran tuvalden küçükse orantılı küçült; büyükse olduğu gibi bırak.
                 fit: BoxFit.scaleDown,
@@ -406,6 +506,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
               ),
           ),
         ),
+          ),
 
         // ─── GERİ BUTONU (Kullanıcı beklerken vazgeçmek isterse) ───
           Positioned(
@@ -429,6 +530,15 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
               ),
             ),
           ),
+
+          // ─── RESİMLER BEKLENİRKEN (bulutların üstünde, dokunulabilir) ───
+          if (_illustrating != null)
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: 20,
+              child: SafeArea(child: _buildImageWait()),
+            ),
         ],
       ),
       ),

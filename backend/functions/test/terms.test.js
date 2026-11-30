@@ -156,5 +156,6 @@ test("veri silme sayfası (Play Veri güvenliği şartı): uygulama ve geliştir
   assert.match(page, new RegExp(`${days(ledger, "BINDING_RETENTION_DAYS")} gün sonra silinir`));
   assert.match(page, new RegExp(`${days(index, "USAGE_TTL_DAYS")} gün sonra silinir`));
   assert.match(page, new RegExp(`${days(index, "REPORT_TTL_DAYS")} gün sonra silinir`));
+  assert.match(page, new RegExp(`Masal isteği kaydı[^\n]*${days(ledger, "REQUEST_RETENTION_DAYS")} gün sonra silinir`));
   assert.ok(policy.includes("https://benimmasalim.web.app/veri-silme"), "gizlilik politikası veri silme sayfasına bağlanır");
 });

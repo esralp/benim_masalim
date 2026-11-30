@@ -33,13 +33,26 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
   `about_screen.dart`'taki metinler kısa bir bilgilendirmedir, hukuki metin DEĞİLDİR. Gizlilik
   politikasıyla birlikte (KVKK / Google Play Aileler politikası vb. açısından) gözden geçirilmeli.
   Metin önemli ölçüde değişirse `GlobalState._parentalNoticeKey` sürümünü artır: ebeveynlerden
-  yeniden onay istenir (şu an v2). Metindeki saklama süreleri backend'le aynı olmalı
+  yeniden onay istenir (şu an v6). Metindeki saklama süreleri backend'le aynı olmalı
   (`backend/functions/index.js`: `USAGE_TTL_DAYS`, `REPORT_TTL_DAYS`); `test/about_screen_test.dart` denetler.
-- **Resimli masallar:** fal.ai kredisi yüklenince `lib/services/flutter_story_service.dart`
-  içindeki `kImagesEnabled` değerini `true` yap. Bunu yapınca: (1) resim sağlayıcısını (fal.ai)
-  ebeveyn bilgilendirmesine, Hakkında metnine ve gizlilik politikasına ekle; (2) `isTrustedImageUrl`
-  yalnızca `fal.media` ve `fal.run` alan adlarını kabul eder, fal.ai adresleri taşırsa güncelle ve
-  bir masalla dene.
+- **Resimli masallar** (planlanan; şu an KAPALI): açma anahtarı sunucudadır
+  (`../backend/functions/config.js` → `IMAGES_ENABLED`); uygulama güncellemesi gerekmez, ama kullanıcılarda
+  resmi cevabın içinde alabilen sürüm (1.0.6'dan sonrası) olmalı; eski sürümler resimsiz masal alır. Resim hizmeti
+  (fal.ai) ebeveyn bilgilendirmesinde, Hakkında ekranında, gizlilik politikasında ve kullanım koşullarında
+  anlatılıyor. `IMAGES_ENABLED = true` yapmadan ÖNCE:
+  1. **fal.ai koşulları netleşmeli:** son kullanıcılar için 18 yaş şartı var
+     (`../docs/hukuki-inceleme-notlari.md`, "Resimli masallar"). Yazılı onay alınamazsa başka sağlayıcı;
+     sağlayıcı değişirse `backend/functions/images.js`, bütün metinler ve testler güncellenmeli.
+  2. fal.ai kredisi yüklenmeli.
+  3. **Gerçek bir masalla denenmeli** (hiç canlıda denenmedi): resimlerin `sync_mode` ile veri olarak
+     döndüğü, her resmin ne kadar sürdüğü (ilk iki resim beklenirken kullanıcı ne kadar bekliyor),
+     `safety_tolerance: "1"` filtresinin sonuçları ve kahramanın sayfalar arasında aynı kalması. Beklenen veri
+     dönmezse sayfa resimsiz kalır ve hak iade edilir; sunucu günlüğünde "beklenen resim verisini döndürmedi" yazar.
+  4. Maliyet izlenmeli: resim gelmeyince hak iade edilir ama yapay zekâ ücreti sende kalır.
+
+  **Akış:** metin hemen gelir → 1. resim → 2, 3, 4 birlikte istenir → masal 1 ve 2 belli olunca açılır (15 sn sonra
+  "Resimleri beklemeden oku"). Sıra `lib/services/story_illustrator.dart`; resimler geldikçe taslağa ya da
+  kütüphanedeki masala yazılır, yarıda kalanlar uygulama açılınca ve geri gelinince devam eder.
 - **Yükleme anahtarı (upload keystore) ve imza:** Play Store'a yüklenecek paket (AAB) bir anahtarla
   imzalanmalı. `android/key.properties` yokken AAB derlemesi bilerek HATA verir (debug anahtarıyla
   imzalı paket Play'e yüklenemez); APK derlemeleri (yerel deneme) etkilenmez.
@@ -78,6 +91,10 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
 - **Çocuğun adı telefondan çıkmaz:** `lib/services/name_privacy.dart`. Yapay zekâya gerçek ad yerine aynı ses
   sınıfından (son ünlü + bitiş harfi) bir yer tutucu ad gider; masal gelince telefonda gerçek adla değiştirilir,
   böylece Türkçe ekler doğru kalır. Bildirimlerden ad "[ad]" olarak çıkarılır. `test/name_privacy_test.dart`.
+  Ebeveynin yazdığı seçimlerde iki isimli çocuğun tek adı, birleşik ekler, Türkçe büyük/küçük harf ve (3 harf ve
+  üzeri adlarda) Türkçe karaktersiz yazım da yakalanır. Takma adlar ve yanlış yazımlar YAKALANAMAZ; kutudaki
+  "Kişisel bilgi yazma" uyarısı bu yüzden kalmalı. Gizleme bilerek geniş, hikâyeye geri koyma sıkıdır ("Durum",
+  "Mertçe" gibi kelimeler bozulmasın). Hazır seçenekler değiştirilmez.
 - **Yetişkin kapısı YOK:** kullanıcı kararıyla (23 Kasım 2026) uygulamanın hiçbir yerinde çarpma sorusu
   yok (ebeveyn bilgilendirmesi, satın alma, dış bağlantılar). Satın almayı Google Play'in ekranı onaylatır;
   metinler ebeveynlere Play Store'da satın alma kimlik doğrulamasını açmayı önerir.

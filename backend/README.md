@@ -2,8 +2,10 @@
 
 Backend şu Cloud Function'lardan oluşur:
 
-- `generateStory`: Claude ile masal metnini, fal.ai ile resimleri üretir. Önce bir **masal hakkı**
-  harcar (hak yoksa `resource-exhausted` + `reason: no-credits`); masal yazılamazsa hakkı geri verir.
+- `generateStory`: Claude ile masal metnini yazar ve **hemen** gönderir. Önce bir **masal hakkı** harcar
+  (hak yoksa `resource-exhausted` + `reason: no-credits`); masal yazılamazsa hakkı geri verir.
+- `drawStoryPage`: (resimler açıksa) masalın **tek bir sayfasının** resmini fal.ai ile çizer. Bir resim kesin
+  olarak çizilemezse masal hakkı bir kez geri verilir (bkz. "Zaman aşımı, hak iadesi ve resimler").
 - `getCredits`: Cihazın masal haklarını söyler (hak DÜŞMEZ). Cihaz ilk kez görülüyorsa hesabı açar
   (3 hoş geldin masalı).
 - `redeemPurchase`: Google Play satın almasını Google'a sorarak doğrular, hak ekler, ürünü tüketir.
@@ -85,7 +87,7 @@ değil; asıl koruma aşağıdaki ayarlar. Hangisinin açık olduğunu kontrol e
    Application restrictions: Android apps.** Paket adı (`com.albatixsoft.benimmasalim`)
    ve imza SHA-1 parmak izini ekle. Anahtar repoda görünür (normal), ama
    kısıtlanmazsa başkası kendi uygulamasında kullanabilir.
-3. `GLOBAL_DAILY_STORY_LIMIT` zaten günlük faturanın üst sınırını belirler
+3. `GLOBAL_DAILY_FREE_STORY_LIMIT` ücretsiz masalların günlük faturasının üst sınırını belirler
    (aşağıdaki tabloya bak). Bu limit dolarsa herkes o gün masal üretemez; bu
    bilinçli bir "acil fren" tercihi.
 
@@ -102,12 +104,14 @@ firebase deploy --only firestore
 |---|---|---|
 | `usage`, `users` | Günlük genel ve kullanıcı sayacı | `USAGE_TTL_DAYS` = 8 gün |
 | `reportUsers` | Günlük bildirim sayacı | 8 gün |
-| `reports` | Bildirilen masal (başlık, metin, neden, anonim kimlik) | `REPORT_TTL_DAYS` = 30 gün |
+| `reports`, `images` | Bildirilen masal (başlık, metin, neden, anonim kimlik) ve varsa resimleri | `REPORT_TTL_DAYS` = 30 gün |
+| `storyRequests` | Masal isteğinin durumu (masal metni YOK); ulaşmayan masalda hak ikinci kez düşmesin | 2 gün (`ledger.js`) |
 
 **Önemli:** Uygulamadaki gizlilik metinleri (Hakkında ekranı, ebeveyn bilgilendirmesi, bildirme
 penceresi) bu süreleri söylüyor. TTL ilkesi açılmazsa metinler yanlış olur. Süreleri değiştirirsen
 metinleri de değiştir; `frontend/test/about_screen_test.dart` ikisinin uyumunu denetler.
-Doğrulamak için: `firebase firestore:indexes` çıktısında dört alan için `"ttl": true` görünmeli.
+Doğrulamak için: `firebase firestore:indexes` çıktısında `firestore.indexes.json` içindeki her koleksiyon grubu
+için `"ttl": true` görünmeli.
 
 ### Günlüklere (Cloud Logging) ne yazılır?
 Çocuk verisi (ad, masal metni, başlık) günlüklere yazılmaz; yalnızca anonim kimlik, sayaçlar ve
@@ -151,24 +155,49 @@ deploy edilmemiş ya da bozuk olabilir; bu "güvenli" anlamına gelmez.
 ## Ayarlanabilir değerler (`functions/index.js`)
 | Sabit | Varsayılan | Anlamı |
 |---|---|---|
-| `DAILY_STORY_LIMIT_PER_USER` | 5 | Bir cihazın günlük masal hakkı (geliştirmede `.env` ile yükseltilebilir, bkz. yukarısı) |
-| `GLOBAL_DAILY_STORY_LIMIT` | 300 | Tüm uygulamanın günlük üst sınırı (acil fren) |
+| `DAILY_STORY_LIMIT_PER_USER` | 20 | Bir cihazın günlük masal hakkı (geliştirmede `.env` ile yükseltilebilir, bkz. yukarısı) |
+| `GLOBAL_DAILY_FREE_STORY_LIMIT` | 300 | Tüm uygulamada ücretsiz masalların günlük üst sınırı (acil fren) |
+| `GLOBAL_DAILY_PAID_STORY_LIMIT` | 3000 | Satın alınmış masalların günlük acil freni |
+| `IMAGES_ENABLED` (`config.js`) | `false` | Resimli masal; yalnızca sunucu karar verir |
 | `DAILY_REPORT_LIMIT_PER_USER` | 10 | Bir cihazın günlük bildirim hakkı |
 | `maxInstances` | 10 | Aynı anda çalışabilecek sunucu sayısı |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Masal metnini yazan model |
 | `REQUEST_DEADLINE_MS` | 270 sn | Bir masal isteği en çok bu kadar sürer; dolunca dış çağrılar iptal edilir ve hak iade edilir |
-| `CLAUDE_TIMEOUT_MS` / `FAL_TIMEOUT_MS` | 100 sn / 60 sn | Tek bir Claude / fal.ai denemesinin süre sınırı |
+| `CLAUDE_TIMEOUT_MS` | 150 sn | Tek bir Claude denemesinin süre sınırı |
+| `PAGE_BUDGET_MS` (`images.js`) | 180 sn | Bir sayfanın resmi için takılma sınırı (yavaş deneme erken kesilmez) |
+| `MAX_PAGE_CALLS` (`ledger.js`) | 3 | Bir sayfanın resmi en fazla kaç kez istenebilir (masraf sınırı) |
 
 Günlük fren "günü" **Türkiye saatine** göre (gece yarısı sıfırlanır).
 
-## Zaman aşımı ve hak iadesi nasıl çalışır?
-Masal üretilemezse (Claude/fal.ai hatası, süre dolması) kullanıcının harcanan masal
-hakkı (aynı türden: aylık, hediye ya da satın alınan) ve günlük sayaç geri verilir. Google fonksiyonu 300 sn'de sert biçimde öldürdüğü için iade o anda
-çalışamaz; bu yüzden kendi sınırımız (270 sn) daha kısa. Süre dolunca ya da bir
-görsel isteği hata verince diğer görsel istekleri de iptal edilir, böylece iade
-edilmiş bir masal için fal.ai'ye boşuna ücret ödenmez. fal.ai çağrıları yalnızca
-geçici hatalarda (ağ, 408, 429, 5xx) bir kez tekrar denenir; 401/402/422 gibi
-kalıcı hatalarda denenmez.
+## Zaman aşımı, hak iadesi ve resimler
+**Metin yazılamazsa** (Claude hatası, süre dolması, model reddi) harcanan hak aynı türden (aylık, hediye ya da
+satın alınan) geri verilir. Google fonksiyonu 300 sn'de sert biçimde öldürdüğü için kendi sınırımız (270 sn) daha
+kısadır.
+
+**Günlük sayaç:** Claude ücreti oluştuysa (cevap geldi, süre doldu ya da bağlantı koptu) hak iade edilse de
+günlük sayaç bu denemeyi saymaya devam eder; yalnızca Claude hata koduyla döndüğünde sayaç da geri alınır.
+Böylece bilerek başarısız ettirilen istekler faturayı sınırsız büyütemez.
+
+**Resimler masaldan ayrı, sayfa sayfa çizilir** (`images.js`, `tickets.js`). `generateStory` metni hemen
+gönderir; sahne tariflerini sunucuda saklamaz, **mühürlü bir biletle** (HMAC) telefona verir. Telefon her sayfa
+için `drawStoryPage` çağırır: önce 1. sayfa, o gelince 2, 3, 4. Telefon bileti ve 2-4. sayfalar için 1. resmi
+geri gönderir. Sunucu şunları denetler: bilet bizim ve süresi dolmamış mı, bu telefonun mu, gelen 1. resim
+sunucunun gönderdiği resim mi (parmak izi), bu sayfa daha önce kaç kez istendi. Telefon resim tarifi yazamaz.
+
+Her sayfanın **kendi süresi** vardır (180 sn, yalnızca takılmaya karşı); yavaşlık tek başına hata sayılmaz.
+fal.ai çağrıları yalnızca geçici hatalarda (ağ, 408, 429, 5xx) bir kez tekrar denenir. Bir sayfa **kesin** olarak
+çizilemezse (hizmet hatası, kredi bitmesi, yanıt gelmemesi, uygunsuz bulunması) cevapta sebebi döner
+(`timeout`, `unavailable`, `filtered`) ve **masal hakkı o anda, bir kez geri verilir**; uygulama sebebi
+popup'ta gösterir. 1. resim çizilemezse diğerleri istenmez. Resimler `sync_mode` ile veri olarak alınıp telefona
+iletilir; sunucuda saklanmaz. Uygulama kapalıyken eksik kalan resimler 2 gün içinde istenmeye devam eder.
+
+**Telefona ulaşmayan masal:** uygulama her isteğe bir numara verir. Bağlantı kopar ya da uygulama kapanırsa
+sonraki istek aynı numarayla gelir ve **ikinci kez hak düşülmez** (2 gün içinde, en çok 2 kez; `ledger.js`).
+Masal metni sunucuda saklanmaz: masal yeniden yazılır. Daha önce teslim edilmiş bir numarada hata olursa hak
+iade edilmez (yoksa aynı numarayla hem masal hem hak alınabilirdi).
+
+**Deploy sırası:** yeni sunucu eski uygulama sürümleriyle uyumludur (onlar resimsiz masal alır). Yeni koleksiyonlar
+için `firebase deploy --only functions,firestore` kullan.
 
 ## Çocuğa uygun olmayan girdiler
 "Kendi ... Yarat" kutuları serbest metin alır. `functions/validation.js` içinde
@@ -178,9 +207,9 @@ sözcükleri system prompt yönetir. Listeyi büyütmek istersen `BLOCKED_WORDS`
 `BLOCKED_PHRASES`'ı düzenle ve `npm test` ile "meşru sözcükler engellenmiyor"
 testinin geçtiğinden emin ol.
 
-## Görselleri açmak
-fal.ai'ye kredi yükledikten sonra `frontend/lib/services/flutter_story_service.dart`
-içindeki `kImagesEnabled` değerini `true` yap. Backend'de değişiklik gerekmez.
+## Resimleri açmak
+`functions/config.js` içinde `IMAGES_ENABLED = true` yapıp deploy edilir. Önce `../frontend/README.md`
+"Resimli masallar" listesi tamamlanmalı (resim sağlayıcısının yaş şartı, kredi, gerçek masalla deneme).
 
 ## Loglar ve bildirimler
 - Loglar: `firebase functions:log` ya da Console → Functions → Logs

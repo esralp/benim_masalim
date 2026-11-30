@@ -16,6 +16,7 @@ import 'presentation/widgets/magic_snack.dart';
 import 'services/billing_service.dart';
 import 'services/credits_service.dart';
 import 'services/flutter_story_service.dart';
+import 'services/story_illustrator.dart';
 import 'utils/sound_helper.dart';
 
 /// Fontların OFL lisansı, font dosyalarıyla birlikte lisans metninin de
@@ -124,6 +125,9 @@ void main() async {
       }
     }));
   }
+
+  // Resimleri yarıda kalmış masal varsa eksik sayfalar istenmeye devam eder.
+  if (Firebase.apps.isNotEmpty) unawaited(IllustrationService.resumePending());
 
   // Kaydedilmemiş masallardan kalan resimleri sessizce temizle (ilk karenin
   // çizilmesini geciktirmemek için uygulama açıldıktan sonra).

@@ -15,7 +15,7 @@ function functionBlock(name) {
 }
 
 test("masal üretimi ve satın alma: App Check zorunlu ve jeton TEK KULLANIMLIK (replay koruması)", () => {
-  for (const name of ["generateStory", "redeemPurchase"]) {
+  for (const name of ["generateStory", "drawStoryPage", "redeemPurchase"]) {
     const block = functionBlock(name);
     assert.match(block, /enforceAppCheck: ENFORCE_APP_CHECK/, name);
     assert.match(block, /consumeAppCheckToken: ENFORCE_APP_CHECK/, name);
@@ -27,12 +27,14 @@ test("masal üretimi ve satın alma: App Check zorunlu ve jeton TEK KULLANIMLIK 
 test("masal üretimi: girdi doğrulanmadan hak harcanmaz; hata olursa hak iade edilir", () => {
   const block = functionBlock("generateStory");
   const validate = block.indexOf("validateStoryInput(request.data)");
-  const reserve = block.indexOf("reserveStory(accountId, uid)");
-  assert.ok(validate >= 0 && reserve > validate, "önce doğrulama, sonra hak ayırma");
+  const requestId = block.indexOf("validateRequestId(request.data?.requestId)");
+  const reserve = block.indexOf("reserveStory(accountId, uid, requestId)");
+  assert.ok(validate >= 0 && requestId >= 0 && reserve > validate && reserve > requestId, "önce doğrulama, sonra hak ayırma");
   const catchPart = block.slice(block.indexOf("} catch (error) {"));
-  assert.match(catchPart, /await refund\(\)/);
-  // Başarılı cevap güncel hakları da döner (uygulama rozetini günceller).
-  assert.equal((block.match(/credits: reservation\.credits/g) || []).length, 2);
+  // Yapay zekâ ücreti oluştuysa hak iade edilir ama günlük sayaç denemeyi saymaya devam eder.
+  assert.match(catchPart, /await reservation\.refund\(\{ keepUsage: usage\.billed \}\)/);
+  // Başarılı cevap güncel hakları da döner (uygulama rozetini günceller). Davranış: generate-story.test.js.
+  assert.match(block, /return \{ pages, credits: reservation\.credits, images \};/);
 });
 
 test("satın alma: uygulamanın sözüne değil Google'a sorulur; hak, doğrulamadan SONRA eklenir", () => {

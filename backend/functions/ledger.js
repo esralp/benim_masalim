@@ -9,6 +9,10 @@
 //   uidBindings/{uid}           Anonim oturum → hesap bağı: tek bir oturum farklı cihaz kimlikleri
 //                               deneyerek yeni hesaplar açamaz.
 //   usage/{gün}, usage/{gün}/devices/{hesap}   Günlük sayaçlar (kötüye kullanım freni).
+//   storyRequests/{hesap+istek-hash}  Masal isteğinin durumu: hangi hak kullanıldı, bitti mi; resimli
+//                               masalda hangi sayfanın resminin çizildiği ve 1. resmin parmak izi. MASAL
+//                               METNİ ve RESİM YOK. Telefona ulaşmayan masal için aynı istek numarası
+//                               tekrar gelince ikinci kez hak düşülmez.
 //
 // Hesap numarası cihaz kimliğinden türetilir (identity.js). `db`, `now` ve `ts` dışarıdan verilir;
 // testlerde sahte bir veritabanı kullanılır (test/ledger.test.js).
@@ -25,6 +29,18 @@ const LEDGER_RETENTION_DAYS = 730;
 const PURCHASE_RETENTION_DAYS = 730;
 const BINDING_RETENTION_DAYS = 400;
 const USAGE_RETENTION_DAYS = 8;
+// Masal isteği kaydı bu kadar saklanır; yeniden teslim yalnızca bu süre içinde ücretsizdir.
+const REQUEST_RETENTION_DAYS = 2;
+// "Hazırlanıyor" görünen bir istek bundan eskiyse yarıda kalmıştır (fonksiyon en çok 300 sn çalışır).
+const REQUEST_STALE_MS = 6 * 60 * 1000;
+// Aynı hakla, ilk denemeden sonra en fazla kaç kez daha masal yazdırılabilir. Kopan bağlantı için
+// yeterli; aynı istek numarasını tekrar tekrar göndererek bedava masal almayı sınırlar.
+const MAX_FREE_REDELIVERIES = 2;
+// Bir sayfanın resmi en fazla kaç kez istenebilir (cevap yolda kaybolursa tekrar istenir). Her istek
+// fal.ai ücreti demektir; bu sınır bir masalın resim masrafını sınırlar.
+const MAX_PAGE_CALLS = 3;
+// "Çiziliyor" görünen sayfa bundan eskiyse yarıda kalmıştır (fonksiyon en çok 300 sn çalışır).
+const PAGE_STALE_MS = 6 * 60 * 1000;
 
 function createLedger({
   db,
@@ -41,6 +57,9 @@ function createLedger({
   const ledgerRef = (id) => db.doc(`accounts/${id}/ledger/${crypto.randomUUID()}`);
   const deviceDayRef = (day, id) => db.doc(`usage/${day}/devices/${id}`);
   const globalDayRef = (day) => db.doc(`usage/${day}`);
+  const requestRef = (key) => db.doc(`storyRequests/${key}`);
+  const requestKeyFor = (accountId, requestId) =>
+    crypto.createHash("sha256").update(`${accountId}:${requestId}`).digest("hex");
 
   const expireIn = (nowMs, days) => ts(nowMs + days * DAY_MS);
 
@@ -117,18 +136,38 @@ function createLedger({
   }
 
   /**
-   * Bir masal için hak ayırır (harcar). Hak yoksa, günlük cihaz sınırı ya da genel acil fren
-   * dolduysa HttpsError fırlatır (details.reason ile). Masal üretilemezse `refundStoryCredit(claim)`.
+   * Bu istek numarası için daha önce hak ayrılmış ve hâlâ geçerliyse o kaydı döner (yeniden teslim).
+   * İstek şu an hazırlanıyorsa hata fırlatır: aynı masal iki kez üretilmesin.
    */
-  async function reserveStoryCredit(accountId, uid) {
+  function redeliveryOf(snap, nowMs) {
+    if (!snap?.exists) return null;
+    const prior = snap.data();
+    if (prior.status === "refunded" || nowMs - prior.startedAtMs >= REQUEST_RETENTION_DAYS * DAY_MS) return null;
+    if (prior.status === "running" && nowMs - prior.startedAtMs < REQUEST_STALE_MS) {
+      throw new HttpsError("aborted", "Masalın hâlâ hazırlanıyor. Biraz bekleyip tekrar dene.", { reason: "in-progress" });
+    }
+    return (prior.redeliveries || 0) < MAX_FREE_REDELIVERIES ? prior : null;
+  }
+
+  /**
+   * Bir masal için hak ayırır (harcar). Hak yoksa, günlük cihaz sınırı ya da genel acil fren
+   * dolduysa HttpsError fırlatır (details.reason ile). Masal teslim edilince `completeStoryRequest`,
+   * üretilemezse `refundStoryCredit` (yeniden teslimde `releaseRedelivery`).
+   *
+   * [requestId] uygulamanın ürettiği istek numarasıdır. Aynı numara tekrar gelirse (bağlantı koptu,
+   * uygulama kapandı) yeni hak DÜŞMEZ; günlük sayaçlar yine artar (yapay zekâ yeniden çalışır).
+   */
+  async function reserveStoryCredit(accountId, uid, requestId = null) {
+    const requestKey = requestId ? requestKeyFor(accountId, requestId) : null;
     return db.runTransaction(async (tx) => {
       const nowMs = now();
       const day = dayKey(new Date(nowMs));
-      const [bindingSnap, accountSnap, deviceSnap, globalSnap] = await Promise.all([
+      const [bindingSnap, accountSnap, deviceSnap, globalSnap, requestSnap] = await Promise.all([
         tx.get(bindingRef(uid)),
         tx.get(accountRef(accountId)),
         tx.get(deviceDayRef(day, accountId)),
         tx.get(globalDayRef(day)),
+        requestKey ? tx.get(requestRef(requestKey)) : null,
       ]);
       const binding = checkBinding(bindingSnap, accountId, nowMs);
 
@@ -138,8 +177,9 @@ function createLedger({
         created = newAccountDoc(nowMs);
         account = created.account;
       }
+      const reuse = redeliveryOf(requestSnap, nowMs);
       const state = credits.creditState(account, nowMs);
-      let kind = credits.chooseCredit(state);
+      let kind = reuse ? reuse.claim.kind : credits.chooseCredit(state);
       if (kind === null) {
         throw new HttpsError("resource-exhausted", "Masal hakkın kalmadı.", {
           reason: "no-credits",
@@ -162,7 +202,8 @@ function createLedger({
       if (kind !== "paid" && freeCount >= globalFreeLimit) {
         // Ücretsiz masalların günlük genel freni doldu. Satın alınmış hakkı varsa onunla devam edilir
         // (ücretsiz hakkı silinmez, yarın kullanılır); yoksa yarın denemesi istenir.
-        if (state.paidCredits > 0) {
+        // (Yeniden teslimde yeni hak harcanmadığı için ücretliye geçilmez.)
+        if (!reuse && state.paidCredits > 0) {
           kind = "paid";
         } else {
           throw new HttpsError(
@@ -178,7 +219,14 @@ function createLedger({
         });
       }
 
-      const { update, claim } = credits.consumeCredit(account, kind, nowMs);
+      let update = {};
+      let claim;
+      if (reuse) {
+        const { day: _previousDay, ...previousClaim } = reuse.claim;
+        claim = previousClaim;
+      } else {
+        ({ update, claim } = credits.consumeCredit(account, kind, nowMs));
+      }
       const after = { ...account, ...update };
       const usageExpire = expireIn(nowMs, USAGE_RETENTION_DAYS);
 
@@ -189,7 +237,24 @@ function createLedger({
         tx.set(accountRef(accountId), { ...update, ...accountMeta(after, nowMs) }, { merge: true });
       }
       if (binding) tx.set(bindingRef(uid), binding);
-      tx.set(ledgerRef(accountId), ledgerEntry(nowMs, { type: "consume", kind, delta: -1 }));
+      tx.set(
+        ledgerRef(accountId),
+        ledgerEntry(nowMs, reuse ? { type: "redeliver", kind, delta: 0 } : { type: "consume", kind, delta: -1 })
+      );
+      if (requestKey) {
+        // Bu hakla daha önce bir resim telefona gönderildiyse, sonraki teslimde eksik resim için hak
+        // geri verilmez (yoksa aynı numarayla hem resimli masal hem hak alınabilirdi).
+        const priorServed = reuse?.served === true || reuse?.priorServed === true;
+        tx.set(requestRef(requestKey), {
+          accountId,
+          status: "running",
+          claim: { ...claim, day },
+          startedAtMs: nowMs,
+          redeliveries: reuse ? (reuse.redeliveries || 0) + 1 : 0,
+          expireAt: expireIn(nowMs, REQUEST_RETENTION_DAYS),
+          ...(priorServed ? { priorServed } : {}),
+        });
+      }
       tx.set(deviceDayRef(day, accountId), { count: deviceCount + 1, expireAt: usageExpire }, { merge: true });
       tx.set(
         globalDayRef(day),
@@ -200,12 +265,139 @@ function createLedger({
       return {
         claim: { ...claim, day },
         credits: credits.publicCredits(credits.creditState(after, nowMs)),
+        requestKey,
+        // Bu teslimin kimliği: resim bileti yalnızca verildiği teslimde geçerlidir.
+        delivery: nowMs,
+        // Yeniden teslimse önceki durum: başarısızlıkta ne yapılacağını belirler (releaseRedelivery).
+        redelivery: reuse ? { previousStatus: reuse.status, previousRedeliveries: reuse.redeliveries || 0 } : null,
       };
     });
   }
 
-  /** Masal üretilemediyse ayrılan hakkı ve günlük sayaçları geri verir. Hak durumunu döner. */
-  async function refundStoryCredit(accountId, claim) {
+  /** Masal telefona gönderildi (hak harcanmış kalır). */
+  async function completeStoryRequest(requestKey) {
+    await db.runTransaction(async (tx) => {
+      tx.set(requestRef(requestKey), { status: "delivered" }, { merge: true });
+    });
+  }
+
+  const expired = () =>
+    new HttpsError("failed-precondition", "Bu masalın resim süresi doldu.", { reason: "expired" });
+
+  /** Bilete ait istek kaydı; yoksa, süresi dolduysa ya da masal yeniden teslim edildiyse hata. */
+  function requestOfTicket(snap, accountId, delivery, nowMs) {
+    if (!snap.exists) throw expired();
+    const data = snap.data();
+    if (data.accountId !== accountId) {
+      throw new HttpsError("permission-denied", "Cihaz doğrulanamadı.", { reason: "wrong-account" });
+    }
+    if (data.startedAtMs !== delivery || nowMs - data.startedAtMs >= REQUEST_RETENTION_DAYS * DAY_MS) throw expired();
+    return data;
+  }
+
+  /**
+   * Bir sayfanın resmi çizilmeden ÖNCE: izin var mı? Dönen `action`: "draw" (çiz), "failed" (bu sayfa
+   * daha önce kesin olarak başarısız oldu; `reason`) ya da "exhausted" (istek sınırı doldu). Sayfa şu an
+   * çiziliyorsa hata fırlatır. [referenceHash]: 2-4. sayfalarda uygulamanın geri gönderdiği 1. resmin
+   * parmak izi; sunucunun gönderdiği resimle aynı olmalı.
+   */
+  async function beginPageDraw({ accountId, requestKey, delivery, page, referenceHash = null }) {
+    return db.runTransaction(async (tx) => {
+      const nowMs = now();
+      const snap = await tx.get(requestRef(requestKey));
+      const data = requestOfTicket(snap, accountId, delivery, nowMs);
+      const state = data.pages?.[page];
+      if (state?.status === "failed") {
+        return { action: "failed", reason: state.reason, creditRefunded: data.imagesRefunded === true };
+      }
+      if (state?.status === "drawing" && nowMs - state.startedAtMs < PAGE_STALE_MS) {
+        throw new HttpsError("aborted", "Bu resim hâlâ çiziliyor.", { reason: "in-progress" });
+      }
+      if ((state?.calls || 0) >= MAX_PAGE_CALLS) {
+        return { action: "exhausted", creditRefunded: data.imagesRefunded === true };
+      }
+      if (page > 1 && (!data.referenceHash || data.referenceHash !== referenceHash)) {
+        throw new HttpsError("failed-precondition", "İlk resim doğrulanamadı.", { reason: "reference-mismatch" });
+      }
+      const next = { status: "drawing", calls: (state?.calls || 0) + 1, startedAtMs: nowMs };
+      tx.set(requestRef(requestKey), { pages: { ...data.pages, [page]: next } }, { merge: true });
+      return { action: "draw" };
+    });
+  }
+
+  /**
+   * Çizim bitti. [reason] null ise resim gönderiliyor. İlk KESİN başarısızlıkta masal hakkı aynı
+   * transaction'da BİR kez geri verilir (günlük sayaç denemeyi saymaya devam eder: ücret oluştu).
+   * [imageHash]: 1. sayfanın resminin parmak izi.
+   */
+  async function finishPageDraw({ accountId, requestKey, delivery, page, reason = null, imageHash = null }) {
+    return db.runTransaction(async (tx) => {
+      const nowMs = now();
+      const [snap, accountSnap] = await Promise.all([tx.get(requestRef(requestKey)), tx.get(accountRef(accountId))]);
+      const data = snap.exists ? snap.data() : null;
+      // Bu sırada masal yeniden teslim edildiyse eski çizimin sonucu kayda işlenmez.
+      if (!data || data.accountId !== accountId || data.startedAtMs !== delivery) {
+        return { creditRefunded: false, credits: null };
+      }
+      const pageState = { ...data.pages?.[page], status: reason ? "failed" : "done", ...(reason ? { reason } : {}) };
+      const update = { pages: { ...data.pages, [page]: pageState } };
+      if (!reason) {
+        update.served = true;
+        if (imageHash) update.referenceHash = imageHash;
+      }
+
+      let creditRefunded = data.imagesRefunded === true;
+      let credit = null;
+      const account = readAccount(accountSnap, nowMs);
+      if (reason && !creditRefunded && !data.priorServed && account) {
+        const accountUpdate = credits.refundCredit(account, data.claim);
+        const after = { ...account, ...accountUpdate };
+        tx.set(accountRef(accountId), { ...accountUpdate, ...accountMeta(after, nowMs) }, { merge: true });
+        tx.set(ledgerRef(accountId), ledgerEntry(nowMs, { type: "refund", kind: data.claim.kind, delta: 1 }));
+        update.imagesRefunded = true;
+        update.status = "refunded"; // Aynı numarayla yeni masal istenirse yeniden hak düşer.
+        creditRefunded = true;
+        credit = credits.publicCredits(credits.creditState(after, nowMs));
+      }
+      tx.set(requestRef(requestKey), update, { merge: true });
+      return { creditRefunded, credits: credit };
+    });
+  }
+
+  /** Günlük sayaçlardan bu masalı geri düşer. */
+  function releaseUsage(tx, accountId, claim, deviceSnap, globalSnap) {
+    if (deviceSnap.exists) {
+      tx.set(deviceDayRef(claim.day, accountId), { count: Math.max(0, (deviceSnap.data().count || 0) - 1) }, { merge: true });
+    }
+    if (globalSnap.exists) {
+      const field = claim.kind === "paid" ? "paidCount" : "freeCount";
+      tx.set(globalDayRef(claim.day), { [field]: Math.max(0, (globalSnap.data()[field] || 0) - 1) }, { merge: true });
+    }
+  }
+
+  /**
+   * Daha önce teslim edilmiş sayılan bir masalın yeniden teslimi başarısız oldu: hak GERİ VERİLMEZ
+   * (yoksa aynı numarayla bilerek hata çıkaran hem masalı hem hakkı alırdı); yeniden teslim hakkı
+   * korunur, kullanıcı tekrar deneyebilir. [keepUsage]: yapay zekâ ücreti oluştuysa sayaç düşülmez.
+   */
+  async function releaseRedelivery(accountId, claim, { requestKey, previousRedeliveries, keepUsage = false }) {
+    await db.runTransaction(async (tx) => {
+      const [deviceSnap, globalSnap] = await Promise.all([
+        tx.get(deviceDayRef(claim.day, accountId)),
+        tx.get(globalDayRef(claim.day)),
+      ]);
+      if (!keepUsage) releaseUsage(tx, accountId, claim, deviceSnap, globalSnap);
+      tx.set(requestRef(requestKey), { status: "delivered", redeliveries: previousRedeliveries }, { merge: true });
+    });
+  }
+
+  /**
+   * Masal (ya da resimleri) üretilemediyse ayrılan hakkı geri verir. Hak durumunu döner.
+   *
+   * [keepUsage]: yapay zekâ ücreti oluştuysa günlük sayaçlar DÜŞÜLMEZ. Yoksa bilerek başarısız
+   * ettirilen istekler günlük sınırlara hiç takılmadan faturayı büyütebilirdi.
+   */
+  async function refundStoryCredit(accountId, claim, { keepUsage = false, requestKey = null } = {}) {
     return db.runTransaction(async (tx) => {
       const nowMs = now();
       const [accountSnap, deviceSnap, globalSnap] = await Promise.all([
@@ -219,13 +411,8 @@ function createLedger({
       const after = { ...account, ...update };
       tx.set(accountRef(accountId), { ...update, ...accountMeta(after, nowMs) }, { merge: true });
       tx.set(ledgerRef(accountId), ledgerEntry(nowMs, { type: "refund", kind: claim.kind, delta: 1 }));
-      if (deviceSnap.exists) {
-        tx.set(deviceDayRef(claim.day, accountId), { count: Math.max(0, (deviceSnap.data().count || 0) - 1) }, { merge: true });
-      }
-      if (globalSnap.exists) {
-        const field = claim.kind === "paid" ? "paidCount" : "freeCount";
-        tx.set(globalDayRef(claim.day), { [field]: Math.max(0, (globalSnap.data()[field] || 0) - 1) }, { merge: true });
-      }
+      if (!keepUsage) releaseUsage(tx, accountId, claim, deviceSnap, globalSnap);
+      if (requestKey) tx.set(requestRef(requestKey), { status: "refunded" }, { merge: true });
       return credits.publicCredits(credits.creditState(after, nowMs));
     });
   }
@@ -347,7 +534,18 @@ function createLedger({
     return applied;
   }
 
-  return { getOrCreateAccount, reserveStoryCredit, refundStoryCredit, recordPurchase, markConsumed, applyVoidedPurchases };
+  return {
+    getOrCreateAccount,
+    reserveStoryCredit,
+    completeStoryRequest,
+    beginPageDraw,
+    finishPageDraw,
+    releaseRedelivery,
+    refundStoryCredit,
+    recordPurchase,
+    markConsumed,
+    applyVoidedPurchases,
+  };
 }
 
-module.exports = { createLedger, ACCOUNT_RETENTION_DAYS };
+module.exports = { createLedger, ACCOUNT_RETENTION_DAYS, REQUEST_RETENTION_DAYS, MAX_FREE_REDELIVERIES, MAX_PAGE_CALLS };

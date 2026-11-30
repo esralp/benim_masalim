@@ -2,6 +2,7 @@
 // `npm test` ile gerçek Firebase olmadan test edilebilir.
 
 const { HttpsError } = require("firebase-functions/v2/https");
+const { IMAGE_DATA_URI } = require("./images");
 
 // Uygulamadaki giriş kutularıyla aynı kural: sadece Türkçe harfler ve boşluk.
 // Uygulamadaki kısıtlama tek başına yetmez, çünkü biri uygulamayı atlayıp
@@ -106,8 +107,49 @@ function validateStoryInput(data) {
     ton: cleanText(data.ton, "ton"),
     mevsim: cleanText(data.mevsim, "mevsim", { required: false }) || "Güneşli",
     dostKarakter: cleanText(data.dostKarakter, "dostKarakter", { required: false }) || "Sevimli bir tilki",
-    skipImages: data.skipImages === true,
+    // Uygulama yalnızca resmi VERİ olarak alabildiğini bildirir. Resim üretilip üretilmeyeceğine sunucu
+    // karar verir (config.js IMAGES_ENABLED): istemci resmi açtıramaz. Eski sürümlerin gönderdiği
+    // `skipImages` artık okunmaz; onlar bu alanı göndermediği için resimsiz masal alır.
+    inlineImages: data.inlineImages === true,
   };
 }
 
-module.exports = { SAFE_TEXT, ALLOWED_GENDERS, cleanText, parseAge, validateStoryInput, isBlocked };
+const REQUEST_ID = /^[a-f0-9]{32}$/;
+
+/** Uygulamanın ürettiği masal isteği numarası; eski sürümler göndermez (null). */
+function validateRequestId(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || !REQUEST_ID.test(value)) {
+    throw new HttpsError("invalid-argument", "Geçersiz istek.");
+  }
+  return value;
+}
+
+/** Bir bildirimle gönderilebilecek en büyük resim (veri adresi uzunluğu; Firestore belgesi 1 MB altı). */
+const MAX_REPORT_IMAGE_CHARS = 950_000;
+
+/** Bildirimdeki resimler: en fazla 4 sayfa; bozuk, büyük ya da yinelenen girdiler atlanır. */
+function validateReportImages(value) {
+  if (!Array.isArray(value)) return [];
+  const byPage = new Map();
+  for (const item of value.slice(0, 4)) {
+    const page = item?.page;
+    const data = item?.data;
+    if (!Number.isInteger(page) || page < 1 || page > 4) continue;
+    if (typeof data !== "string" || data.length > MAX_REPORT_IMAGE_CHARS || !IMAGE_DATA_URI.test(data)) continue;
+    byPage.set(page, data);
+  }
+  return [...byPage].map(([page, data]) => ({ page, data }));
+}
+
+module.exports = {
+  SAFE_TEXT,
+  ALLOWED_GENDERS,
+  MAX_REPORT_IMAGE_CHARS,
+  cleanText,
+  parseAge,
+  validateStoryInput,
+  validateRequestId,
+  validateReportImages,
+  isBlocked,
+};

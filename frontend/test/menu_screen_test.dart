@@ -278,7 +278,7 @@ void main() {
     });
 
     testWidgets('onay zaten verildiyse hiç sorulmaz', (tester) async {
-      SharedPreferences.setMockInitialValues({'parental_notice_v5_accepted': true});
+      SharedPreferences.setMockInitialValues({'parental_notice_v6_accepted': true});
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: LoadingAnimationScreen()));
       await tester.pump(const Duration(milliseconds: 200));

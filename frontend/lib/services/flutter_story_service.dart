@@ -1,28 +1,32 @@
 // flutter_story_service.dart
 //
-// Backend'deki (Firebase Cloud Functions) `generateStory` fonksiyonunu çağırır,
-// dönen sayfa metinlerini ve görsel URL'lerini alır, görselleri cihaza indirip
-// kalıcı bir klasöre kaydeder ve dosya adlarıyla birlikte döndürür.
+// Backend'deki (Firebase Cloud Functions) `generateStory` (masal metni) ve `drawStoryPage` (tek sayfa
+// resmi; sırası story_illustrator.dart'ta) fonksiyonlarını çağırır. Gelen resimler kalıcı bir klasöre
+// kaydedilir. Telefon resim hizmetine hiç bağlanmaz.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../presentation/screens/story_request.dart';
+import '../presentation/screens/story_steps.dart';
 import 'backend_client.dart';
 import 'credits_service.dart';
 import 'device_identity.dart';
+import 'image_notice.dart';
 import 'name_privacy.dart';
+import 'pending_story_request.dart';
+import 'story_illustrator.dart';
 
-/// fal.ai'ye kredi yüklenince bunu `true` yap: masallar resimli üretilir.
-/// `false` iken sadece metin üretilir (hızlı ve ucuz).
-const bool kImagesEnabled = false;
+export 'image_notice.dart';
 
 /// Backend'den dönen, görseli cihaza indirilmiş tek bir masal sayfası.
 class GeneratedStoryPage {
@@ -35,6 +39,16 @@ class GeneratedStoryPage {
     required this.text,
     required this.imagePath,
   });
+}
+
+/// Üretilen masal metni. Resimli masalda resimler sonradan [imageJob] ile sayfa sayfa istenir.
+class GeneratedStory {
+  final List<GeneratedStoryPage> pages;
+
+  /// Resimli masal değilse null.
+  final IllustrationJob? imageJob;
+
+  GeneratedStory({required this.pages, this.imageJob});
 }
 
 /// Bir masal üretme hatasının kullanıcıya nasıl sunulacağını belirler.
@@ -125,30 +139,23 @@ class StoryImages {
   }
 }
 
-/// Bir resim indirme denemesinin başarısızlığı. [retryable] true ise (ağ
-/// hatası, zaman aşımı, 5xx) tekrar denemeye değer; false ise (404, dosya
-/// sistemi hatası...) denemenin anlamı yok.
-class _DownloadFailure implements Exception {
-  final bool retryable;
-  _DownloadFailure({required this.retryable});
-}
+/// Masal fonksiyonunu çağıran işlev (testlerde sahtesi verilir).
+typedef StoryBackend = Future<Map<String, dynamic>> Function(Map<String, Object> payload);
 
-class StoryService {
-  StoryService({http.Client? httpClient}) : _http = httpClient ?? _sharedClient;
+class StoryService implements PageDrawer {
+  StoryService({@visibleForTesting StoryBackend? backend, @visibleForTesting StoryBackend? drawBackend})
+      : _backend = backend,
+        _drawBackend = drawBackend;
 
-  /// Ortak HTTP istemcisi. `StoryService` ekranlarda sık sık oluşturulduğu için
-  /// her seferinde yeni (ve hiç kapatılmayan) bir istemci açmak yerine tek bir
-  /// istemci paylaşılır.
-  static final http.Client _sharedClient = http.Client();
-
-  final http.Client _http;
+  final StoryBackend? _backend;
+  final StoryBackend? _drawBackend;
 
   /// Tembel: Firebase hazır değilse (ör. desteklenmeyen platform, testler)
   /// nesne oluşturulurken hata fırlamasın.
   FirebaseFunctions get _functions => FirebaseFunctions.instanceFor(region: 'europe-west1');
 
-  static const _imageTimeout = Duration(seconds: 30);
-  static const _imageAttempts = 3;
+  /// Telefona kaydedilecek bir resmin en büyük boyutu.
+  static const _maxImageBytes = 5 * 1024 * 1024;
 
   /// Firebase başlatılamadıysa (ör. henüz yapılandırılmamış iOS/macOS) kullanıcıya
   /// anlaşılır bir mesaj ver; kütüphane/profil gibi bölümler yine çalışır.
@@ -173,60 +180,121 @@ class StoryService {
     }
   }
 
-  /// Ana fonksiyon: backend'i çağırır, görselleri indirir, sayfa listesini
-  /// döndürür. Bu listeyi Kütüphane'ye kaydedebilirsin.
-  Future<List<GeneratedStoryPage>> generateStory(StoryRequest request) async {
-    _requireFirebase();
-    await _ensureSignedIn();
+  Future<Map<String, dynamic>> _callGenerate(Map<String, Object> payload) async {
+    final fake = _backend;
+    if (fake != null) return fake(payload);
+    return BackendClient.callWithDevice(
+      'generateStory',
+      payload,
+      // Backend'in kendi sınırı 270 sn (bkz. REQUEST_DEADLINE_MS); biraz üstünde bekleyip
+      // backend'in hata cevabını almaya şans tanıyoruz.
+      timeout: const Duration(seconds: 280),
+      // Masal hak düşer: tek kullanımlık App Check jetonu (backend: consumeAppCheckToken).
+      limitedUseAppCheckToken: true,
+    );
+  }
+
+  /// Sunucu bu kodlarla cevap verdiyse masal yazılmadığı KESİNDİR. Diğer hatalarda (bağlantı, süre
+  /// aşımı...) masal yazılmış olabilir.
+  static const _definitiveErrors = {
+    'invalid-argument',
+    'failed-precondition',
+    'resource-exhausted',
+    'unauthenticated',
+    'permission-denied',
+  };
+
+  /// Ana fonksiyon: backend'i çağırır, gelen resimleri telefona kaydeder ve masalı döndürür.
+  Future<GeneratedStory> generateStory(StoryRequest request) async {
+    if (_backend == null) {
+      _requireFirebase();
+      await _ensureSignedIn();
+    }
 
     // Çocuğun adı telefondan çıkmaz: yapay zekâya yer tutucu ad gider (bkz. name_privacy.dart).
     final prepared = buildRequestPayload(request);
+    // Ulaşmayan bir masal varsa aynı numara gider: sunucu ikinci kez hak düşmez.
+    final requestId = await PendingStoryRequest.begin();
+
+    Future<Never> fail(StoryGenerationException error, {required bool outcomeUnknown}) async {
+      await PendingStoryRequest.failed(outcomeUnknown: outcomeUnknown);
+      throw error;
+    }
+
     final Map<String, dynamic> data;
     try {
-      data = await BackendClient.callWithDevice(
-        'generateStory',
-        prepared.payload,
-        // Backend'in kendi sınırı 270 sn (bkz. REQUEST_DEADLINE_MS); biraz üstünde bekleyip
-        // backend'in hata cevabını almaya şans tanıyoruz.
-        timeout: const Duration(seconds: 280),
-        // Masal hak düşer: tek kullanımlık App Check jetonu (backend: consumeAppCheckToken).
-        limitedUseAppCheckToken: true,
-      );
+      data = await _callGenerate({...prepared.payload, 'requestId': requestId});
     } on FirebaseFunctionsException catch (e) {
-      throw _exceptionFor(e);
+      return fail(_exceptionFor(e), outcomeUnknown: !_definitiveErrors.contains(e.code));
     } on FirebaseAuthException {
-      throw StoryGenerationException('Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.');
+      return fail(
+        StoryGenerationException('Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.'),
+        outcomeUnknown: false,
+      );
     } on DeviceIdentityUnavailable {
-      throw StoryGenerationException(
-        'Bu cihaz doğrulanamadı, bu yüzden masal yazılamıyor. Uygulamayı güncelleyip tekrar dene.',
-        kind: GenerationFailure.changeChoices,
+      return fail(
+        StoryGenerationException(
+          'Bu cihaz doğrulanamadı, bu yüzden masal yazılamıyor. Uygulamayı güncelleyip tekrar dene.',
+          kind: GenerationFailure.changeChoices,
+        ),
+        outcomeUnknown: false,
       );
     } on SocketException {
-      throw StoryGenerationException(
-        'İnternet bağlantısı yok gibi görünüyor. Bağlanıp tekrar dene.',
+      return fail(
+        StoryGenerationException('İnternet bağlantısı yok gibi görünüyor. Bağlanıp tekrar dene.'),
+        outcomeUnknown: true,
       );
     } catch (e) {
       debugPrint('generateStory beklenmeyen hata: $e');
-      throw StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar dene.');
+      return fail(
+        StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar dene.'),
+        outcomeUnknown: true,
+      );
     }
 
     // Cevap güncel hakları da taşır: menüdeki rozet hemen güncellenir.
     CreditsService.instance.apply(data['credits']);
 
-    final List<Map<dynamic, dynamic>> rawPages;
+    final GeneratedStory story;
     try {
-      rawPages = (data['pages'] as List).cast<Map<dynamic, dynamic>>();
+      final rawPages = (data['pages'] as List).cast<Map<dynamic, dynamic>>();
+      story = storyFromResponse(
+        restoreNames(rawPages, prepared.standIn, request.name, echoes: prepared.echoes),
+        data['images'],
+        requestId: requestId,
+      );
     } catch (e) {
       debugPrint('Backend cevabı beklenmedik biçimde: $e');
-      throw StoryGenerationException('Masal hazırlanırken bir sorun oluştu. Lütfen tekrar dene.');
+      return fail(
+        StoryGenerationException('Masal hazırlanırken bir sorun oluştu. Lütfen tekrar dene.'),
+        outcomeUnknown: true,
+      );
     }
-    return downloadPages(restoreNames(rawPages, prepared.standIn, request.name));
+    await PendingStoryRequest.delivered();
+    return story;
+  }
+
+  /// Sihirbazın raflarındaki hazır seçeneklerin tamamı.
+  static final Set<String> _presetChoices = {
+    for (final step in storySteps)
+      for (final option in step.options) StoryRequest.clean(option.name),
+  };
+
+  /// Sunucunun bir seçim için kabul ettiği en uzun metin (backend validation.js, `cleanText`).
+  static const _maxChoiceLength = 40;
+
+  /// Yer tutucu gerçek addan uzun olabilir; seçim sınırı aşarsa sondaki kelimeler bırakılır
+  /// (yoksa sunucu isteği "geçersiz alan" diye reddeder).
+  static String _limitChoice(String value) {
+    if (value.length <= _maxChoiceLength) return value;
+    final space = value.lastIndexOf(' ', _maxChoiceLength);
+    return value.substring(0, space > 0 ? space : _maxChoiceLength).trimRight();
   }
 
   /// Backend'e gidecek istek. Çocuğun gerçek adı yerine, aynı ses sınıfından bir yer tutucu ad
   /// gönderilir; ebeveynin yazdığı seçimlerde ad geçiyorsa o da yer tutucuyla değiştirilir.
   @visibleForTesting
-  static ({Map<String, Object> payload, String standIn}) buildRequestPayload(StoryRequest request) {
+  static ({Map<String, Object> payload, String standIn, Set<String> echoes}) buildRequestPayload(StoryRequest request) {
     final fields = {
       'tema': StoryRequest.clean(request.tema),
       'mekan': StoryRequest.clean(request.mekan),
@@ -237,57 +305,220 @@ class StoryService {
       'dostKarakter': StoryRequest.clean(request.dostKarakter),
     };
     final standIn = NamePrivacy.standInFor(request.name, request.gender, avoid: fields.values);
+    // Yalnızca ebeveynin YAZDIĞI seçimlerde ad aranır. Hazır seçenekler uygulamanın sabit
+    // metinleridir, kişisel bilgi taşımaz; değiştirmek onları bozardı (adı Barış olan çocukta
+    // "Barış Yap", adı Ada olan çocukta "Issız Ada").
+    final hidden = {
+      for (final e in fields.entries)
+        e.key: _presetChoices.contains(e.value)
+            ? e.value
+            : _limitChoice(NamePrivacy.hide(e.value, request.name, standIn)),
+    };
     return (
       payload: <String, Object>{
         'childName': standIn,
         'childAge': request.age,
         'childGender': request.gender,
-        for (final e in fields.entries) e.key: NamePrivacy.hide(e.value, request.name, standIn),
-        'skipImages': !kImagesEnabled,
+        ...hidden,
+        // Resim üretilip üretilmeyeceğine sunucu karar verir. Uygulama yalnızca resmi cevabın içinde
+        // veri olarak alabildiğini bildirir. `skipImages` bu alanı bilmeyen ESKİ sunucu içindir
+        // (yeni sunucu okumaz): güncellenmemiş sunucu resim üretmeye kalkmasın.
+        'inlineImages': true,
+        'skipImages': true,
       },
       standIn: standIn,
+      echoes: NamePrivacy.echoedSuffixes(hidden.values, standIn),
     );
   }
 
   /// Gelen masal sayfalarında yer tutucu adı telefonda gerçek adla değiştirir.
   @visibleForTesting
-  static List<Map<dynamic, dynamic>> restoreNames(List<Map<dynamic, dynamic>> pages, String standIn, String realName) {
+  static List<Map<dynamic, dynamic>> restoreNames(
+    List<Map<dynamic, dynamic>> pages,
+    String standIn,
+    String realName, {
+    Iterable<String> echoes = const [],
+  }) {
     return [
       for (final p in pages)
-        {...p, if (p['text'] is String) 'text': NamePrivacy.restore(p['text'] as String, standIn, realName)},
+        {
+          ...p,
+          if (p['text'] is String) 'text': NamePrivacy.restore(p['text'] as String, standIn, realName, echoes: echoes),
+        },
     ];
   }
 
-  /// Backend'den gelen sayfaları görselleriyle birlikte cihaza indirir.
-  /// Herhangi bir sayfa başarısız olursa o ana kadar indirilen dosyalar
-  /// silinir (diskte yetim resim kalmaz).
+  /// Backend'in cevabını masala çevirir. [images] resimli masalda resim biletini taşır.
   @visibleForTesting
-  Future<List<GeneratedStoryPage>> downloadPages(List<Map<dynamic, dynamic>> rawPages) async {
-    final savedFiles = <String>[];
-    try {
-      // Görselleri paralel indir, cihaza kaydet
-      final pages = await Future.wait(rawPages.map((p) async {
-        final pageNumber = p['page'] as int;
-        final imageUrl = p['imageUrl'] as String?;
-        final fileName = (imageUrl == null || imageUrl.isEmpty)
-            ? ''
-            : await _downloadWithRetry(imageUrl, pageNumber);
-        if (fileName.isNotEmpty) savedFiles.add(fileName);
+  static GeneratedStory storyFromResponse(List<Map<dynamic, dynamic>> rawPages, Object? images, {required String requestId}) {
+    if (rawPages.isEmpty) throw const FormatException('Masalda sayfa yok');
+    final pages = [
+      for (final p in rawPages) GeneratedStoryPage(page: p['page'] as int, text: p['text'] as String, imagePath: ''),
+    ]..sort((a, b) => a.page.compareTo(b.page));
+    final ticket = images is Map ? images['ticket'] : null;
+    return GeneratedStory(
+      pages: pages,
+      imageJob: ticket is String && ticket.isNotEmpty
+          ? IllustrationJob(id: requestId, ticket: ticket, createdAt: DateTime.now())
+          : null,
+    );
+  }
 
-        return GeneratedStoryPage(
-          page: pageNumber,
-          text: p['text'] as String,
-          imagePath: fileName,
-        );
-      }));
+  Future<Map<String, dynamic>> _callDraw(Map<String, Object> payload) {
+    final fake = _drawBackend;
+    if (fake != null) return fake(payload);
+    return BackendClient.callWithDevice(
+      'drawStoryPage',
+      payload,
+      // Sunucuda sayfa sınırı 180 sn; biraz üstünde bekleyip sunucunun cevabını almaya şans tanırız.
+      timeout: const Duration(seconds: 210),
+      limitedUseAppCheckToken: true,
+    );
+  }
 
-      pages.sort((a, b) => a.page.compareTo(b.page));
-      return pages;
-    } catch (_) {
-      // Future.wait hepsi bitmeden hata fırlatmaz; yani savedFiles tamdır.
-      await StoryImages.deleteAll(savedFiles);
-      rethrow;
+  /// Tek bir sayfanın resmini ister. Hata fırlatmaz: sonuç "geldi", "olmayacak" ya da "sonra dene"dir.
+  @override
+  Future<PageDrawResult> drawPage({required String ticket, required int page, String? referenceFile}) async {
+    final payload = <String, Object>{'ticket': ticket, 'page': page};
+    if (referenceFile != null) {
+      final reference = await _referenceData(referenceFile);
+      // 1. resim telefonda okunamıyorsa kahramanı aynı tutacak referans yok.
+      if (reference == null) return const PageFailed(ImageIssue.reference);
+      payload['reference'] = reference;
     }
+
+    final Map<String, dynamic> data;
+    try {
+      if (_drawBackend == null) {
+        if (Firebase.apps.isEmpty) return const PageRetryLater();
+        await BackendClient.ensureSignedIn();
+      }
+      data = await _callDraw(payload);
+    } on FirebaseFunctionsException catch (e) {
+      return drawFailureFor(e);
+    } catch (e) {
+      debugPrint('Resim istenemedi: $e');
+      return const PageRetryLater();
+    }
+
+    CreditsService.instance.apply(data['credits']);
+    final refunded = data['creditRefunded'] == true;
+    final image = data['imageData'];
+    if (image is! String || image.isEmpty) {
+      return PageFailed(ImageIssue.parse(data['reason']), creditRefunded: refunded);
+    }
+    final fileName = await _saveImage(image, page);
+    return fileName == null
+        ? PageFailed(ImageIssue.device, creditRefunded: refunded)
+        : PageDrawn(fileName, creditRefunded: refunded);
+  }
+
+  @visibleForTesting
+  static PageDrawResult drawFailureFor(FirebaseFunctionsException e) {
+    switch (e.code) {
+      case 'aborted':
+        return const PageRetryLater(inProgress: true);
+      case 'failed-precondition':
+        final reason = BackendClient.reasonOf(e);
+        return PageFailed(reason == 'expired' ? ImageIssue.expired : ImageIssue.unavailable);
+      case 'invalid-argument':
+      case 'permission-denied':
+        return const PageFailed(ImageIssue.unavailable);
+      default:
+        // Bağlantı, süre aşımı, doğrulama, sunucu meşgul...
+        return const PageRetryLater();
+    }
+  }
+
+  /// Kayıtlı 1. sayfa resmini sunucuya geri gönderilecek veri adresine çevirir.
+  static Future<String?> _referenceData(String fileName) async {
+    try {
+      final file = StoryImages.resolve(fileName);
+      if (file == null || !await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      final type = _imageType(bytes);
+      return type == null ? null : 'data:image/$type;base64,${base64Encode(bytes)}';
+    } catch (e) {
+      debugPrint('İlk resim okunamadı: $e');
+      return null;
+    }
+  }
+
+  /// Baytların başından resim türünü tanır; JPEG ya da PNG değilse null.
+  static String? _imageType(List<int> bytes) {
+    bool startsWith(List<int> magic) =>
+        bytes.length > magic.length && [for (var i = 0; i < magic.length; i++) bytes[i] == magic[i]].every((m) => m);
+    if (startsWith(const [0xFF, 0xD8, 0xFF])) return 'jpeg';
+    if (startsWith(const [0x89, 0x50, 0x4E, 0x47])) return 'png';
+    return null;
+  }
+
+  static final _dataUri = RegExp(r'^data:image/(?:jpeg|png);base64,');
+
+  /// "data:image/...;base64," biçimindeki resmi kalıcı klasöre yazar; olmazsa (bozuk veri, dolu
+  /// disk, klasör hazır değil) null.
+  static Future<String?> _saveImage(String dataUri, int pageNumber) async {
+    try {
+      final header = _dataUri.matchAsPrefix(dataUri);
+      if (header == null) return null;
+      final bytes = base64Decode(dataUri.substring(header.end));
+      final type = _imageType(bytes);
+      if (type == null || bytes.length > _maxImageBytes) return null;
+      final fileName = 'story_${DateTime.now().microsecondsSinceEpoch}_page$pageNumber.${type == 'png' ? 'png' : 'jpg'}';
+      final file = StoryImages.resolve(fileName);
+      if (file == null) return null;
+      await file.writeAsBytes(bytes, flush: true);
+      return fileName;
+    } catch (e) {
+      debugPrint('Masal resmi kaydedilemedi: $e');
+      return null;
+    }
+  }
+
+  /// Bildirimle gidebilecek en büyük resim (base64 hâli sunucunun 950.000 karakter sınırında kalır).
+  static const maxReportImageBytes = 690000;
+
+  /// Bildirilecek resmi veri adresine çevirir; büyükse küçültür. Hazırlanamazsa null.
+  @visibleForTesting
+  static Future<String?> reportImageData(Uint8List bytes) async {
+    String? encode(Uint8List data) {
+      final type = _imageType(data);
+      return type == null || data.length > maxReportImageBytes ? null : 'data:image/$type;base64,${base64Encode(data)}';
+    }
+
+    final original = encode(bytes);
+    if (original != null) return original;
+    for (final width in const [768, 512, 384]) {
+      try {
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: width);
+        final frame = await codec.getNextFrame();
+        final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+        frame.image.dispose();
+        codec.dispose();
+        final result = png == null ? null : encode(png.buffer.asUint8List());
+        if (result != null) return result;
+      } catch (e) {
+        debugPrint('Bildirim resmi küçültülemedi: $e');
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /// Sayfaların kayıtlı resimlerini bildirime hazırlar. Okunamayan resim bildirimi engellemez.
+  static Future<List<Map<String, Object>>> _reportImages(Map<int, String> imagePaths) async {
+    final images = <Map<String, Object>>[];
+    for (final e in imagePaths.entries) {
+      try {
+        final file = StoryImages.resolve(e.value);
+        if (file == null || !await file.exists()) continue;
+        final data = await reportImageData(await file.readAsBytes());
+        if (data != null) images.add({'page': e.key, 'data': data});
+      } catch (error) {
+        debugPrint('Bildirim resmi okunamadı: $error');
+      }
+    }
+    return images;
   }
 
   /// Backend'in hata koduna göre çocuğun/ebeveynin anlayacağı bir mesaj seçer ve
@@ -300,6 +531,9 @@ class StoryService {
     // Boş mesaj "mesaj yok" sayılır; yoksa kullanıcı boş bir pencere görürdü.
     final backendMessage = (e.message ?? '').trim().isEmpty ? null : e.message!.trim();
     switch (e.code) {
+      case 'aborted':
+        // Aynı masal için önceki istek sunucuda hâlâ sürüyor.
+        return StoryGenerationException(backendMessage ?? 'Masalın hâlâ hazırlanıyor. Biraz bekleyip tekrar dene.');
       case 'resource-exhausted':
         if (BackendClient.reasonOf(e) == 'no-credits') {
           final details = e.details;
@@ -336,71 +570,6 @@ class StoryService {
     }
   }
 
-  /// Resim adresi güvenilir mi? Yalnızca https ve resim servisimizin (fal.ai) sunucuları
-  /// kabul edilir; başka bir şema (http, file, data...), kullanıcı bilgisi, farklı port ya da
-  /// başka bir alan adı reddedilir.
-  ///
-  /// fal.ai resim adreslerini başka bir alan adına taşırsa BURASI güncellenmelidir; resimler
-  /// açılırken (kImagesEnabled = true) bir masalla denenmelidir.
-  @visibleForTesting
-  static bool isTrustedImageUrl(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return false;
-    if (uri.userInfo.isNotEmpty) return false;
-    if (uri.hasPort && uri.port != 443) return false;
-    final host = uri.host.toLowerCase();
-    const trusted = ['fal.media', 'fal.run'];
-    return trusted.any((domain) => host == domain || host.endsWith('.$domain'));
-  }
-
-  /// Görseli indirir; geçici hatalarda (ağ, zaman aşımı, 5xx) birkaç kez dener.
-  /// Masalı üretmek için günlük hak zaten harcandı; geçici bir kesinti yüzünden
-  /// masalı (ve hakkı) kaybetmek istemiyoruz.
-  Future<String> _downloadWithRetry(String url, int pageNumber) async {
-    for (var attempt = 1; attempt <= _imageAttempts; attempt++) {
-      try {
-        return await _downloadAndSaveImage(url, pageNumber);
-      } on _DownloadFailure catch (e) {
-        if (!e.retryable || attempt == _imageAttempts) break;
-        await Future<void>.delayed(Duration(milliseconds: 700 * attempt));
-      }
-    }
-    throw StoryGenerationException(
-      '$pageNumber. sayfa görseli indirilemedi. İnternet bağlantını kontrol edip tekrar dene.',
-    );
-  }
-
-  /// Verilen URL'deki görseli indirir, uygulamanın kalıcı belgeler
-  /// klasörüne kaydeder (cache değil, silinmesin diye) ve dosya adını döner.
-  Future<String> _downloadAndSaveImage(String url, int pageNumber) async {
-    // Backend'den gelen adres olsa bile yalnızca güvenilir bir kaynaktan indiririz.
-    if (!isTrustedImageUrl(url)) throw _DownloadFailure(retryable: false);
-    try {
-      final response = await _http.get(Uri.parse(url)).timeout(_imageTimeout);
-      if (response.statusCode != 200) {
-        throw _DownloadFailure(retryable: response.statusCode >= 500 || response.statusCode == 429);
-      }
-
-      final fileName = 'story_${DateTime.now().millisecondsSinceEpoch}_page$pageNumber.jpg';
-      final file = StoryImages.resolve(fileName);
-      if (file == null) throw _DownloadFailure(retryable: false); // Klasör hazır değil.
-      await file.writeAsBytes(response.bodyBytes);
-      return fileName;
-    } on _DownloadFailure {
-      rethrow;
-    } on FormatException {
-      throw _DownloadFailure(retryable: false); // Geçersiz URL
-    } on FileSystemException {
-      throw _DownloadFailure(retryable: false); // Disk dolu vb.
-    } on TimeoutException {
-      throw _DownloadFailure(retryable: true);
-    } on IOException {
-      throw _DownloadFailure(retryable: true); // SocketException, HandshakeException...
-    } on http.ClientException {
-      throw _DownloadFailure(retryable: true);
-    }
-  }
-
   /// Bildirim olarak sunucuya gidecek veri. Çocuğun adı başlıktan, sayfalardan ve ebeveynin yazdığı
   /// nedenden çıkarılır ("[ad]"): inceleme için ada gerek yok, ad telefondan çıkmasın.
   @visibleForTesting
@@ -417,22 +586,22 @@ class StoryService {
     };
   }
 
-  /// Uygunsuz bulunan bir masalı backend'e bildirir (Google Play şartı).
+  /// Uygunsuz bulunan bir masalı backend'e bildirir (Google Play şartı). [imagePaths]: sayfa
+  /// numarası → kayıtlı resim; uygunsuz bir resim de incelenebilsin diye resimler de gönderilir.
   Future<void> reportStory({
     required String title,
     required List<String> pages,
     required String reason,
     String childName = '',
+    Map<int, String> imagePaths = const {},
   }) async {
     _requireFirebase(forReport: true);
     await _ensureSignedIn();
     try {
-      await _functions.httpsCallable('reportStory').call(buildReportPayload(
-        title: title,
-        pages: pages,
-        reason: reason,
-        childName: childName,
-      ));
+      await _functions.httpsCallable('reportStory').call({
+        ...buildReportPayload(title: title, pages: pages, reason: reason, childName: childName),
+        'images': await _reportImages(imagePaths),
+      });
     } on FirebaseFunctionsException catch (e) {
       // Günlük bildirim sınırı dolduysa backend'in anlaşılır mesajını göster.
       if (e.code == 'resource-exhausted' && e.message != null) {

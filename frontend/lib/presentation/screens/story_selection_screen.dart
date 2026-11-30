@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/billing_service.dart';
 import '../../services/credits_service.dart';
+import '../../services/pending_story_request.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/credits_paywall.dart';
 import '../widgets/magic_icon_button.dart';
@@ -118,6 +119,8 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
   Future<void> _checkCredits() async {
     final credits = await (widget.creditsLookup ?? CreditsService.instance.refresh)();
     if (!mounted || credits == null || credits.hasCredits) return;
+    // Telefona ulaşmamış bir masal varsa yeni hak istenmeden yeniden yazdırılabilir (sunucu karar verir).
+    if (await PendingStoryRequest.hasUnresolved() || !mounted) return;
 
     final bought = await CreditsPaywall.offer(context, credits: credits, billing: widget.billing);
     // Hak alınmadıysa: kullanıcı bu sırada ilerlemiş olabilir; hangi adımda olursa olsun ana menüye dön.

@@ -17,7 +17,8 @@ test("expireAt yazılan her koleksiyon grubu için TTL ilkesi tanımlı", () => 
   // usage/{gün} -> usage, .../users/{uid} (eski kayıtlar) -> users, .../devices/{hesap} -> devices,
   // .../reportUsers/{uid} -> reportUsers, reports -> reports, ve masal hakları (ledger.js):
   // accounts, accounts/{hesap}/ledger -> ledger, purchases, uidBindings
-  const expected = ["usage", "users", "devices", "reportUsers", "reports", "accounts", "ledger", "purchases", "uidBindings"];
+  // reports/{kimlik}/images/{sayfa} -> images, storyRequests -> masal isteği durumu
+  const expected = ["usage", "users", "devices", "reportUsers", "reports", "accounts", "ledger", "purchases", "uidBindings", "storyRequests", "images"];
   const ttl = indexes.fieldOverrides.filter((f) => f.ttl === true && f.fieldPath === "expireAt").map((f) => f.collectionGroup);
   assert.deepEqual([...ttl].sort(), [...expected].sort());
 });

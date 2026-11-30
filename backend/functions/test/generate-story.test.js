@@ -1,0 +1,434 @@
+// generateStory'nin TAMAMI: sahte Claude, fal.ai ve veritabanıyla. Hak, günlük sayaç ve resim kuralları
+// burada birlikte denenir.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Module = require("node:module");
+
+class FakeHttpsError extends Error {
+  constructor(code, message, details) {
+    super(message);
+    this.code = code;
+    this.details = details;
+  }
+}
+class FakeApiError extends Error {
+  constructor(status) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+const IMAGE = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+const SCENE_SECRET = "GIZLI-SAHNE-TARIFI";
+const STORY_SECRET = "GIZLI-MASAL-METNI";
+
+const claudeStory = () => ({
+  stop_reason: "end_turn",
+  content: [
+    {
+      type: "text",
+      text: JSON.stringify({
+        character_description: "a small girl",
+        pages: [1, 2, 3, 4].map((n) => ({
+          page: n,
+          text: `${STORY_SECRET} ${n}. Güzel bir gün başladı ve herkes mutluydu.`,
+          scene_prompt: `${SCENE_SECRET} ${n}`,
+        })),
+      }),
+    },
+  ],
+});
+
+function fakeDb() {
+  const store = new Map();
+  const ref = (path) => ({
+    path,
+    set: async (data) => store.set(path, data),
+  });
+  return {
+    store,
+    doc: ref,
+    collection: (name) => ({
+      add: async (data) => {
+        const id = `${name}-${store.size}`;
+        store.set(`${name}/${id}`, data);
+        return { id };
+      },
+    }),
+    async runTransaction(fn) {
+      const writes = [];
+      const tx = {
+        get: async (r) => {
+          const has = store.has(r.path);
+          return {
+            exists: has,
+            data: () => (has ? structuredClone(store.get(r.path)) : undefined),
+            get: (field) => store.get(r.path)?.[field],
+          };
+        },
+        set: (r, data, opts) => writes.push({ path: r.path, data: structuredClone(data), merge: opts?.merge === true }),
+      };
+      const result = await fn(tx);
+      for (const w of writes) {
+        store.set(w.path, w.merge && store.has(w.path) ? { ...store.get(w.path), ...w.data } : w.data);
+      }
+      return result;
+    },
+  };
+}
+
+/** index.js'i sahtelerle yükler. [claude] her çağrıda cevabı döner ya da hata fırlatır. */
+function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk() } = {}) {
+  const db = fakeDb();
+  const logs = [];
+  const falCalls = [];
+  let claudeCalls = 0;
+  const log = (...args) => logs.push(JSON.stringify(args));
+  class Anthropic {
+    constructor() {
+      this.beta = {
+        messages: {
+          create: async () => {
+            claudeCalls++;
+            return claude();
+          },
+        },
+      };
+    }
+  }
+  Anthropic.APIError = FakeApiError;
+  const realConfig = require("../config");
+  const fakes = {
+    "firebase-functions/v2/https": { onCall: (opts, handler) => handler ?? opts, HttpsError: FakeHttpsError },
+    "firebase-functions/v2/scheduler": { onSchedule: (opts, handler) => handler ?? opts },
+    "firebase-functions/params": { defineSecret: (name) => ({ name, value: () => "test-gizli-anahtar-0123456789" }) },
+    "firebase-functions/v2": { setGlobalOptions: () => {} },
+    "firebase-functions/logger": { info: log, warn: log, error: log },
+    "firebase-admin/app": { initializeApp: () => {} },
+    "firebase-admin/firestore": {
+      getFirestore: () => db,
+      Timestamp: { fromMillis: (ms) => ({ ms }) },
+      FieldValue: { serverTimestamp: () => "SUNUCU_ZAMANI" },
+    },
+    "@anthropic-ai/sdk": { Anthropic },
+    "./config": { ...realConfig, IMAGES_ENABLED: imagesEnabled },
+  };
+  const originalLoad = Module._load;
+  Module._load = function (request, ...rest) {
+    if (Object.prototype.hasOwnProperty.call(fakes, request)) return fakes[request];
+    return originalLoad.call(this, request, ...rest);
+  };
+  let index;
+  try {
+    for (const key of Object.keys(require.cache)) {
+      if (!key.includes("node_modules")) delete require.cache[key];
+    }
+    index = require("../index.js");
+  } finally {
+    Module._load = originalLoad;
+  }
+  const originalFetch = global.fetch;
+  global.fetch = async (url, options) => {
+    falCalls.push({ url, body: JSON.parse(options.body) });
+    return fal(falCalls.length, url, options);
+  };
+  test.after(() => (global.fetch = originalFetch));
+
+  const request = (data = {}) => ({
+    auth: { uid: "uid-1" },
+    data: {
+      deviceId: "a1b2c3d4e5f60718",
+      childName: "Nisa",
+      childAge: 6,
+      childGender: "kız",
+      tema: "Orman",
+      mekan: "Kamp",
+      gorev: "Hazine Bul",
+      ders: "Sevgi",
+      ton: "Komik",
+      inlineImages: true,
+      ...data,
+    },
+  });
+  const find = (pattern) => [...db.store.entries()].filter(([k]) => pattern.test(k)).map(([, v]) => v);
+  return {
+    index,
+    db,
+    logs,
+    falCalls,
+    claudeCalls: () => claudeCalls,
+    request,
+    account: () => find(/^accounts\/[^/]+$/)[0],
+    deviceCount: () => find(/^usage\/[^/]+\/devices\//)[0]?.count ?? 0,
+    globalCount: () => find(/^usage\/[^/]+$/)[0]?.freeCount ?? 0,
+    storyRequest: () => find(/^storyRequests\//)[0],
+  };
+}
+
+const falOk = () => ({ ok: true, status: 200, json: async () => ({ images: [{ url: IMAGE }], has_nsfw_concepts: [false] }), text: async () => "" });
+const falFail = (status, body = SCENE_SECRET) => ({ ok: false, status, json: async () => ({}), text: async () => body });
+const REQUEST_ID = "0123456789abcdef0123456789abcdef";
+
+test("resimler KAPALIYKEN istemci ne gönderirse göndersin fal.ai çağrılmaz (masraf açığı kapalı)", async () => {
+  for (const data of [{}, { inlineImages: true }, { skipImages: false }, { skipImages: false, inlineImages: true }]) {
+    const s = load();
+    const result = await s.index.generateStory(s.request(data));
+    assert.equal(s.falCalls.length, 0, JSON.stringify(data));
+    assert.equal(result.images, null);
+    assert.equal(result.pages.length, 4);
+    assert.ok(result.pages.every((p) => p.imageData === null && p.imageUrl === null));
+    assert.equal(s.account().welcomeLeft, 2);
+  }
+});
+
+test("resimler açık: eski uygulama (veri alamayan ya da istek numarası göndermeyen) resimsiz masal alır", async () => {
+  for (const data of [{ inlineImages: undefined, skipImages: true, requestId: REQUEST_ID }, { requestId: undefined }]) {
+    const s = load({ imagesEnabled: true });
+    const result = await s.index.generateStory(s.request(data));
+    assert.equal(result.images, null, JSON.stringify(data));
+    assert.equal(s.falCalls.length, 0);
+  }
+});
+
+/** Resimli masal yazdırır; [draw] aynı telefonun sayfa resmi isteğidir. */
+async function illustrated(options = {}) {
+  const s = load({ imagesEnabled: true, ...options });
+  const story = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  const draw = (page, extra = {}) =>
+    s.index.drawStoryPage(
+      s.request({ page, ticket: story.images.ticket, ...(page > 1 ? { reference: IMAGE } : {}), ...extra })
+    );
+  return { ...s, story, draw };
+}
+
+test("metin HEMEN gelir: masal yazdırılırken fal.ai çağrılmaz; resim için mühürlü bilet verilir", async () => {
+  const s = await illustrated();
+  assert.equal(s.falCalls.length, 0);
+  assert.equal(s.story.pages.length, 4);
+  assert.ok(s.story.pages.every((p) => p.text.includes(STORY_SECRET) && p.imageData === null));
+  assert.equal(typeof s.story.images.ticket, "string");
+  assert.equal(s.story.credits.total, 2);
+  assert.equal(s.storyRequest().status, "delivered");
+  assert.ok(!JSON.stringify([...s.db.store]).includes(SCENE_SECRET), "sahne tarifleri sunucuda SAKLANMAZ");
+});
+
+test("dört sayfa sırayla çizilir; 1. resim diğerlerine referanstır; hak harcanmış kalır", async () => {
+  const s = await illustrated();
+  for (const page of [1, 2, 3, 4]) {
+    const result = await s.draw(page);
+    assert.deepEqual([result.page, result.imageData, result.reason, result.creditRefunded], [page, IMAGE, null, false]);
+  }
+  assert.equal(s.falCalls.length, 4);
+  assert.match(s.falCalls[2].body.prompt, new RegExp(SCENE_SECRET + " 3"), "sayfanın kendi sahnesi");
+  assert.equal(s.falCalls[2].body.image_url, IMAGE);
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("bir resim çizilemezse masal hakkı O ANDA ve yalnızca BİR kez geri verilir; sayaç denemeyi sayar", async () => {
+  let broken = false;
+  const s = await illustrated({ fal: () => (broken ? falFail(402) : falOk()) });
+  await s.draw(1);
+  broken = true;
+  const second = await s.draw(2);
+  assert.deepEqual([second.imageData, second.reason, second.creditRefunded, second.credits.total], [null, "unavailable", true, 3]);
+  const third = await s.draw(3);
+  assert.equal(third.creditRefunded, true);
+  assert.equal(s.account().welcomeLeft, 3, "ikinci iade yok");
+  assert.equal(s.deviceCount(), 1);
+  assert.equal(s.storyRequest().status, "refunded");
+  broken = false;
+  assert.equal((await s.draw(4)).imageData, IMAGE, "iadeden sonra kalan sayfalar yine çizilir");
+});
+
+test("kesin başarısız sayfa yeniden istenirse fal.ai ÇAĞRILMAZ; aynı sebep döner", async () => {
+  const s = await illustrated({ fal: () => falFail(422, "content_policy_violation") });
+  await s.draw(1);
+  const calls = s.falCalls.length;
+  const again = await s.draw(1);
+  assert.deepEqual([again.reason, again.creditRefunded], ["filtered", true]);
+  assert.equal(s.falCalls.length, calls);
+});
+
+test("başarılı sayfa cevabı kaybolursa tekrar istenebilir ama en fazla 3 kez (masraf sınırı); fazlasında iade YOK", async () => {
+  const s = await illustrated();
+  for (let i = 0; i < 3; i++) assert.equal((await s.draw(1)).imageData, IMAGE);
+  const fourth = await s.draw(1);
+  assert.deepEqual([fourth.imageData, fourth.reason, fourth.creditRefunded], [null, "unavailable", false]);
+  assert.equal(s.falCalls.length, 3);
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("aynı sayfa çizilirken ikinci istek 'in-progress' alır (iki kez ücret ödenmez)", async () => {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const s = await illustrated({ fal: () => gate.then(falOk) });
+  const first = s.draw(1);
+  await new Promise((resolve) => setImmediate(resolve));
+  await assert.rejects(s.draw(1), (e) => e.code === "aborted" && e.details.reason === "in-progress");
+  release();
+  assert.equal((await first).imageData, IMAGE);
+  assert.equal(s.falCalls.length, 1);
+});
+
+test("telefon resim tarifi YAZAMAZ: değiştirilmiş, uydurulmuş ya da süresi dolmuş bilet reddedilir", async () => {
+  const s = await illustrated();
+  const [body, mac] = s.story.images.ticket.split(".");
+  const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  const forged = Buffer.from(JSON.stringify({ ...payload, s: ["evil", "evil", "evil", "evil"] })).toString("base64url");
+  for (const ticket of [forged + "." + mac, body + ".AAAA", body, "", 42, "a.b.c"]) {
+    await assert.rejects(s.draw(1, { ticket }), (e) => e.code === "invalid-argument", String(ticket).slice(0, 20));
+  }
+  const { sealTicket } = require("../tickets");
+  const old = sealTicket({ ...payload, e: Date.now() - 1 }, "test-gizli-anahtar-0123456789");
+  await assert.rejects(s.draw(1, { ticket: old }), (e) => e.details?.reason === "expired");
+  const wrongKey = sealTicket(payload, "baska-anahtar");
+  await assert.rejects(s.draw(1, { ticket: wrongKey }), (e) => e.code === "invalid-argument");
+  assert.equal(s.falCalls.length, 0);
+});
+
+test("başka bir telefon bu bileti kullanamaz", async () => {
+  const s = await illustrated();
+  await assert.rejects(s.draw(1, { deviceId: "ffeeddccbbaa0099" }), (e) => e.code === "permission-denied");
+  assert.equal(s.falCalls.length, 0);
+});
+
+test("2-4. sayfalar yalnızca sunucunun gönderdiği 1. resimle çizilir", async () => {
+  const s = await illustrated();
+  const other = "data:image/jpeg;base64,/9j/4BBBBBBBBBB=";
+  await assert.rejects(s.draw(2), (e) => e.details?.reason === "reference-mismatch", "1. resim henüz yok");
+  await s.draw(1);
+  await assert.rejects(s.draw(2, { reference: other }), (e) => e.details?.reason === "reference-mismatch");
+  await assert.rejects(s.draw(2, { reference: "https://example.com/x.jpg" }), (e) => e.code === "invalid-argument");
+  await assert.rejects(s.draw(2, { reference: undefined }), (e) => e.code === "invalid-argument");
+  assert.equal(s.falCalls.length, 1);
+});
+
+test("geçersiz sayfa numarası ve resimler kapalıyken istek reddedilir", async () => {
+  const s = await illustrated();
+  for (const page of [0, 5, "1", 1.5]) {
+    await assert.rejects(s.draw(page, { reference: IMAGE }), (e) => e.code === "invalid-argument", String(page));
+  }
+  const off = load();
+  await assert.rejects(off.index.drawStoryPage(off.request({ page: 1, ticket: s.story.images.ticket })), (e) => e.details?.reason === "images-disabled");
+  assert.equal(off.falCalls.length, 0);
+});
+
+test("masal yeniden teslim edilince eski bilet geçersiz olur", async () => {
+  const s = await illustrated();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  await assert.rejects(s.draw(1), (e) => e.details?.reason === "expired");
+});
+
+test("daha önce resmi gönderilmiş bir masal yeniden teslim edilirse eksik resim için hak KAZANILMAZ", async () => {
+  let broken = false;
+  const s = await illustrated({ fal: () => (broken ? falFail(402) : falOk()) });
+  await s.draw(1);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const again = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  broken = true;
+  const result = await s.index.drawStoryPage(s.request({ page: 1, ticket: again.images.ticket }));
+  assert.deepEqual([result.reason, result.creditRefunded], ["unavailable", false]);
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("hiç resim isteyemeden kaybolan masalın yeniden tesliminde eksik resim iade EDİLİR", async () => {
+  const s = await illustrated({ fal: () => falFail(402) });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const again = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  const result = await s.index.drawStoryPage(s.request({ page: 1, ticket: again.images.ticket }));
+  assert.equal(result.creditRefunded, true);
+  assert.equal(s.account().welcomeLeft, 3);
+});
+
+test("Claude reddederse (ücret oluştu): hak geri verilir ama günlük sayaç denemeyi sayar", async () => {
+  const s = load({ claude: () => ({ stop_reason: "refusal", content: [] }) });
+  await assert.rejects(s.index.generateStory(s.request()), (e) => e.code === "failed-precondition");
+  assert.equal(s.account().welcomeLeft, 3);
+  assert.equal(s.deviceCount(), 1);
+});
+
+test("Claude hata koduyla dönerse (ücret yok): hak VE sayaç geri verilir", async () => {
+  const s = load({ claude: () => { throw new FakeApiError(529); } });
+  await assert.rejects(s.index.generateStory(s.request()), (e) => e.code === "unavailable");
+  assert.equal(s.account().welcomeLeft, 3);
+  assert.equal(s.deviceCount(), 0);
+});
+
+test("Claude bağlantısı koparsa (ücret oluşmuş olabilir): sayaç denemeyi sayar", async () => {
+  const s = load({ claude: () => { throw new FakeApiError(undefined); } });
+  await assert.rejects(s.index.generateStory(s.request()), (e) => e.code === "unavailable");
+  assert.equal(s.account().welcomeLeft, 3);
+  assert.equal(s.deviceCount(), 1);
+});
+
+test("telefona ulaşmayan masal aynı istek numarasıyla gelince İKİNCİ hak düşmez", async () => {
+  const s = load();
+  await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  const again = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  assert.equal(again.pages.length, 4);
+  assert.equal(s.account().welcomeLeft, 2);
+  assert.equal(s.deviceCount(), 2, "yapay zekâ yeniden çalıştı: sayaç artar");
+});
+
+test("teslim edilmiş masalın numarasıyla bilerek hata çıkarmak hakkı geri KAZANDIRMAZ", async () => {
+  let refuse = false;
+  const s = load({ claude: () => (refuse ? { stop_reason: "refusal", content: [] } : claudeStory()) });
+  await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  refuse = true;
+  for (let i = 0; i < 3; i++) await assert.rejects(s.index.generateStory(s.request({ requestId: REQUEST_ID })));
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("bozuk istek numarası reddedilir; hak düşmez", async () => {
+  const s = load();
+  await assert.rejects(s.index.generateStory(s.request({ requestId: "../accounts" })), (e) => e.code === "invalid-argument");
+  assert.equal(s.account(), undefined);
+});
+
+test("teslim kaydı yazılamasa bile masal gönderilir", async () => {
+  const s = load();
+  const run = s.db.runTransaction.bind(s.db);
+  let transactions = 0;
+  s.db.runTransaction = async (fn) => {
+    if (++transactions === 2) throw new Error("veritabanı yok");
+    return run(fn);
+  };
+  const result = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  assert.equal(result.pages.length, 4);
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("günlüklere masal metni, sahne tarifi ve bilet yazılmaz (fal.ai hata gövdesi tarifi geri yansıtsa da)", async () => {
+  for (const status of [402, 422, 500]) {
+    const s = await illustrated({ fal: () => falFail(status, `bad prompt: ${SCENE_SECRET}`) });
+    await s.draw(1);
+    const all = s.logs.join("\n");
+    assert.ok(!all.includes(SCENE_SECRET), `HTTP ${status}: sahne tarifi günlükte`);
+    assert.ok(!all.includes(STORY_SECRET), `HTTP ${status}: masal metni günlükte`);
+    assert.ok(!all.includes(s.story.images.ticket.slice(0, 40)), `HTTP ${status}: bilet günlükte`);
+  }
+});
+
+test("bildirim resimleri ayrı belgelere silinme tarihiyle yazılır; bozuk olanlar atlanır", async () => {
+  const s = load();
+  await s.index.reportStory({
+    auth: { uid: "u" },
+    data: {
+      pages: ["bir", "iki"],
+      images: [
+        { page: 1, data: IMAGE },
+        { page: 2, data: "https://example.com/x.jpg" },
+        { page: 9, data: IMAGE },
+        { page: 3, data: "data:image/jpeg;base64," + "A".repeat(950_001) },
+      ],
+    },
+  });
+  const report = [...s.db.store.entries()].find(([k]) => k.startsWith("reports/") && !k.includes("/images/"));
+  assert.deepEqual(report[1].imagePages, [1]);
+  const images = [...s.db.store.entries()].filter(([k]) => k.includes("/images/"));
+  assert.equal(images.length, 1);
+  assert.equal(images[0][0], `${report[0].replace(/^reports\//, "reports/")}/images/1`);
+  assert.equal(images[0][1].data, IMAGE);
+  assert.ok(images[0][1].expireAt.ms > Date.now());
+});

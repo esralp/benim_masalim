@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/achievement_service.dart';
 import '../../services/flutter_story_service.dart';
+import '../../services/story_illustrator.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
@@ -12,16 +14,22 @@ import '../widgets/story_cover.dart';
 import 'library_screen.dart';
 import 'loading_animation_screen.dart';
 import 'saved_stories.dart';
+import 'story_draft_store.dart';
 import 'story_request.dart';
 
 class StorySaveScreen extends StatefulWidget {
   final StoryRequest request;
   final List<Map<String, dynamic>> pages;
+  /// Resimleri hâlâ gelen masalda resim sırası.
+  final StoryIllustration? illustration;
+  final ImageNotice imageNotice;
 
   const StorySaveScreen({
     super.key,
     required this.request,
     required this.pages,
+    this.illustration,
+    this.imageNotice = ImageNotice.none,
   });
 
   @override
@@ -36,6 +44,8 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
   Future<void> _discardAndGoHome() async {
     if (_saving) return;
     setState(() => _saving = true); // Art arda basılmasın.
+    unawaited(StoryDraftStore.clear());
+    unawaited(IllustrationService.discard(widget.illustration));
     await StoryImages.deleteAll(widget.pages.map((p) => p['imagePath'] as String));
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -48,6 +58,13 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     if (_saving) return;
     setState(() => _saving = true);
 
+    // Bu ekran açıkken de resim gelebilir: en güncel dosyalar yazılır; kalanlar sonradan eklenir.
+    final illustration = widget.illustration;
+    String imageOf(Map<String, dynamic> p) {
+      final latest = illustration?.fileFor(p['page'] as int) ?? '';
+      return latest.isNotEmpty ? latest : p['imagePath'] as String;
+    }
+
     final story = SavedStory(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       childId: widget.request.childId,
@@ -57,10 +74,12 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
           .map((p) => SavedStoryPage(
                 page: p['page'] as int,
                 text: p['text'] as String,
-                imagePath: p['imagePath'] as String,
+                imagePath: imageOf(p),
               ))
           .toList(),
       createdAt: DateTime.now(),
+      imageJob: illustration == null || illustration.isFinished ? null : illustration.job,
+      imageNotice: illustration?.notice ?? widget.imageNotice,
     );
 
     // 1) Masalı kaydet. Burası başarısız olursa kullanıcıya hata göster, tekrar denesin.
@@ -77,6 +96,11 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
       );
       return;
     }
+
+    // Masal kütüphanede: taslağa gerek kalmadı (resimler kütüphanenin).
+    unawaited(StoryDraftStore.clear());
+    // Kayıt sürerken gelen resim varsa kütüphanedeki masala da işlenir.
+    if (illustration != null) unawaited(illustration.sync());
 
     // 2) Başarımlar. Masal ARTIK KAYITLI; başarım hesabında bir sorun çıkarsa
     // kullanıcıya "kaydedilemedi" deyip aynı masalı ikinci kez kaydettirmeyelim.

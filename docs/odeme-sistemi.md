@@ -8,6 +8,8 @@
 | Aylık ücretsiz masal | Uygulamanın ilk kullanıldığı günden **1 ay sonra** başlar, her ay **1** masal. Birikmez. | `credits.js` |
 | Ücretli masal | Google Play'de `masal_1` ürünü = 1 masal hakkı. **Fiyat Play Console'dan** ayarlanır (40 TL); uygulama fiyatı Play'den okur, kodda fiyat yoktur. | `credits.js` → `PRODUCTS` |
 | Harcama sırası | Önce bu ayın ücretsiz masalı, sonra hediye, en son satın alınan. Masal yazılamazsa hak geri verilir. | `credits.js` |
+| Eksik resim | Resimli masalda bir sayfanın resmi kesin olarak çizilemezse masal hakkı bir kez geri verilir (günlük sayaç denemeyi sayar). Yavaşlık ya da telefonun internetsiz kalması iade sebebi değildir. | `ledger.js` (`finishPageDraw`) |
+| Ulaşmayan masal | Aynı istek numarasıyla 2 gün içinde en çok 2 kez yeni hak düşmeden yeniden yazdırılır. | `ledger.js` |
 | Günlük fren | Bir cihaz günde en fazla 20 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 300 sınırı. | `config.js`, `index.js` |
 
 ## Nasıl çalışır, neden güvenli
@@ -116,5 +118,6 @@ Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gservicea
 | `purchases/{jeton-hash}` | sipariş numarası, ürün, hak sayısı, tüketildi mi, iade edildi mi | 2 yıl |
 | `uidBindings/{uid}` | anonim oturum → hesap bağı | 400 gün |
 | `usage/{gün}`, `usage/{gün}/devices/{hesap}` | günlük frenler | 8 gün |
+| `storyRequests/{hesap+istek-hash}` | masal isteğinin durumu: hangi hak, teslim edildi mi, hangi sayfanın resmi çizildi, 1. resmin parmak izi (masal metni ve resim yok) | 2 gün |
 
 Bu süreler gizlilik politikasında ve Hakkında ekranında yazıyor; değişirse testler hatırlatır.

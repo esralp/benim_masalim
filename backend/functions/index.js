@@ -6,15 +6,17 @@ const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { Anthropic } = require("@anthropic-ai/sdk");
-const { validateStoryInput } = require("./validation");
+const crypto = require("node:crypto");
+const { validateStoryInput, validateRequestId, validateReportImages } = require("./validation");
 const { dayKey } = require("./time");
-const { appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
+const { IMAGES_ENABLED, appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
 const { shapeOf } = require("./logsafe");
-const { fetchWithRetry } = require("./retry");
+const { IMAGE_DATA_URI, MAX_IMAGE_CHARS, drawPageImage } = require("./images");
+const { sealTicket, openTicket } = require("./tickets");
 const { PRODUCTS } = require("./credits");
 const { validateDeviceId, accountIdFor, purchaseDocId } = require("./identity");
 const { createPlayClient, evaluatePurchase, PlayApiError } = require("./play");
-const { createLedger } = require("./ledger");
+const { createLedger, REQUEST_RETENTION_DAYS } = require("./ledger");
 const { PAGE_COUNT, SYSTEM_PROMPT, buildUserPrompt, balancePages, pageWordCounts } = require("./story");
 
 initializeApp();
@@ -78,7 +80,6 @@ const REPORT_TTL_DAYS = 30;
 const REQUEST_DEADLINE_MS = (FUNCTION_TIMEOUT_SECONDS - 30) * 1000;
 // Masallar uzadı (sayfa başına ~60-160 kelime, yaşa göre): metin üretimi eskisinden biraz uzun sürer.
 const CLAUDE_TIMEOUT_MS = 150_000;
-const FAL_TIMEOUT_MS = 60_000;
 
 /** Giriş yapmamış (Firebase Auth kimliği olmayan) istekleri reddeder. */
 function requireUser(request) {
@@ -111,20 +112,46 @@ function resolveAccount(request) {
 }
 
 /**
- * Masal için hak ayırır. Üretim başarısız olursa hakkı geri vermek için bir fonksiyon döner
- * (en fazla bir kez çalışır).
+ * Masal için hak ayırır. Masal teslim edilince `complete`, üretilemezse `refund` çağrılır.
+ * [requestId] aynı masalın tekrar istenmesini tanır (bkz. ledger.js).
  */
-async function reserveStory(accountId, uid) {
-  const reservation = await ledger.reserveStoryCredit(accountId, uid);
-  let refunded = false;
+async function reserveStory(accountId, uid, requestId) {
+  const reservation = await ledger.reserveStoryCredit(accountId, uid, requestId);
+  const { claim, requestKey, delivery, redelivery } = reservation;
+  let settled = false;
   return {
     credits: reservation.credits,
-    claimKind: reservation.claim.kind,
-    async refund() {
-      if (refunded) return null; // Aynı hak iki kez iade edilmesin.
-      refunded = true;
+    claimKind: claim.kind,
+    redelivery: redelivery !== null,
+    requestKey,
+    delivery,
+    /** Teslim kaydı yazılamasa bile masal gönderilir. */
+    async complete() {
+      if (settled || !requestKey) return;
+      settled = true;
       try {
-        return await ledger.refundStoryCredit(accountId, reservation.claim);
+        await ledger.completeStoryRequest(requestKey);
+      } catch (e) {
+        logger.error("Masal teslimi kaydedilemedi", { message: e.message });
+      }
+    },
+    /**
+     * Hakkı geri verir (en fazla bir kez). Hak gerçekten geri verildiyse güncel hakları döner, yoksa
+     * null. Daha önce teslim edilmiş bir masalın yeniden tesliminde hak geri verilmez.
+     */
+    async refund({ keepUsage = false } = {}) {
+      if (settled) return null; // Aynı hak iki kez iade edilmesin.
+      settled = true;
+      try {
+        if (redelivery?.previousStatus === "delivered") {
+          await ledger.releaseRedelivery(accountId, claim, {
+            requestKey,
+            previousRedeliveries: redelivery.previousRedeliveries,
+            keepUsage,
+          });
+          return null;
+        }
+        return await ledger.refundStoryCredit(accountId, claim, { keepUsage, requestKey });
       } catch (e) {
         logger.error("Hak iadesi başarısız", { message: e.message });
         return null;
@@ -175,7 +202,8 @@ const STORY_SCHEMA = {
   additionalProperties: false,
 };
 
-async function callClaude(input, apiKey, signal) {
+/** [usage.billed]: Claude ücreti oluştu mu (oluştuysa başarısız istek de günlük sınıra sayılır). */
+async function callClaude(input, apiKey, signal, usage) {
   // SDK'nın varsayılanı 10 dk zaman aşımı ve 2 yeniden deneme: bu, fonksiyonun
   // 300 sn'lik sınırını aşıp kota iadesini engellerdi. Kısa tutuyoruz.
   const client = new Anthropic({ apiKey, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 });
@@ -200,6 +228,9 @@ async function callClaude(input, apiKey, signal) {
       { signal }
     );
   } catch (error) {
+    // Hata koduyla dönen API hataları ücretlendirilmez. Süre aşımı ya da kopan bağlantıda Claude
+    // masalı yazmış olabilir: ücretlendirilmiş sayılır.
+    usage.billed = !(error instanceof Anthropic.APIError && error.status);
     if (signal?.aborted) {
       logger.error("Claude çağrısı süre sınırında iptal edildi");
       throw new HttpsError("deadline-exceeded", "Masal çok uzun sürdü. Lütfen tekrar dene.");
@@ -211,6 +242,8 @@ async function callClaude(input, apiKey, signal) {
     }
     throw new HttpsError("unavailable", "Masal metni şu an üretilemedi. Lütfen biraz sonra tekrar dene.");
   }
+
+  usage.billed = true;
 
   if (response.stop_reason === "refusal") {
     logger.warn("Claude isteği reddetti", { stop_details: response.stop_details });
@@ -256,73 +289,6 @@ async function callClaude(input, apiKey, signal) {
   return story;
 }
 
-// ─── FAL.AI GÖRSEL ÜRETİMİ ───
-
-const STYLE_SUFFIX =
-  "Flat vector illustration, children's storybook style, soft rounded " +
-  "shapes, thick clean outlines, warm inviting color palette, no text, no watermark.";
-
-async function callFal(url, body, apiKey, signal) {
-  let res;
-  try {
-    // fal.ai ara sıra "downstream_service_unavailable" gibi geçici hatalar
-    // dönebiliyor; yeniden deneme kuralları retry.js içinde.
-    res = await fetchWithRetry(
-      url,
-      {
-        method: "POST",
-        headers: { Authorization: `Key ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify(body),
-      },
-      { signal, timeoutMs: FAL_TIMEOUT_MS }
-    );
-  } catch (e) {
-    if (signal?.aborted) {
-      throw new HttpsError("deadline-exceeded", "Masal resimleri çok uzun sürdü. Lütfen tekrar dene.");
-    }
-    logger.error("fal.ai hatası", { url, message: e.message });
-    throw new HttpsError("unavailable", "Masal resimleri şu an çizilemedi. Lütfen biraz sonra tekrar dene.");
-  }
-
-  const data = await res.json();
-  const imageUrl = data.images?.[0]?.url;
-  if (!imageUrl) {
-    logger.error("fal.ai görsel URL'si dönmedi", { response: shapeOf(data) });
-    throw new HttpsError("internal", "Masal resimleri çizilemedi. Lütfen tekrar dene.");
-  }
-  return imageUrl;
-}
-
-/**
- * 1. sayfa için: karakterin "referans" görselini sıfırdan üretir.
- * Bu görsel, sonraki sayfalar için tutarlılık referansı olacak.
- */
-function generateReferenceImage(characterDescription, scenePrompt, apiKey, signal) {
-  return callFal(
-    "https://fal.run/fal-ai/flux-pro/kontext/text-to-image",
-    { prompt: `${characterDescription}. ${scenePrompt}. ${STYLE_SUFFIX}` },
-    apiKey,
-    signal
-  );
-}
-
-/**
- * 2, 3, 4. sayfalar için: referans görseldeki karakteri koruyarak
- * sadece sahneyi/pozu değiştirir (karakter tutarlılığı buradan geliyor).
- */
-function editSceneKeepingCharacter(referenceImageUrl, scenePrompt, apiKey, signal) {
-  const editPrompt =
-    `Keep the exact same character - same face, same colors, same outfit, ` +
-    `same art style - as shown in the reference image. Only change the scene, ` +
-    `pose and background to: ${scenePrompt}. ${STYLE_SUFFIX}`;
-  return callFal(
-    "https://fal.run/fal-ai/flux-pro/kontext",
-    { prompt: editPrompt, image_url: referenceImageUrl },
-    apiKey,
-    signal
-  );
-}
-
 // ─── FONKSİYONLAR ───
 
 exports.generateStory = onCall(
@@ -340,66 +306,142 @@ exports.generateStory = onCall(
   },
   async (request) => {
     const input = validateStoryInput(request.data); // Geçersiz istek için hak harcanmaz.
+    const requestId = validateRequestId(request.data?.requestId);
     const { uid, accountId } = resolveAccount(request);
+    // Resim üretilip üretilmeyeceğine YALNIZCA sunucu karar verir; uygulama sadece resmi veri olarak
+    // alabildiğini bildirir. Resimler istek numarasına bağlı olduğundan numarasız (eski) istek resimsizdir.
+    const wantsImages = IMAGES_ENABLED && input.inlineImages && requestId !== null;
 
-    const reservation = await reserveStory(accountId, uid);
-    const refund = reservation.refund;
-    logger.info("Masal üretimi başladı", { uid, credit: reservation.claimKind, skipImages: input.skipImages });
+    const reservation = await reserveStory(accountId, uid, requestId);
+    logger.info("Masal üretimi başladı", {
+      uid,
+      credit: reservation.claimKind,
+      redelivery: reservation.redelivery,
+      images: wantsImages,
+    });
 
-    // Tüm dış çağrılar (Claude, fal.ai) bu sinyali paylaşır. Süre dolunca ya
-    // da bir çağrı hata verince iptal edilir; böylece hâlâ süren çağrılar
-    // için ücret ödemeyiz ve kota iadesi her durumda çalışabilir.
+    // Süre dolunca Claude çağrısı iptal edilir; böylece hak iadesi her durumda çalışabilir.
     const abort = new AbortController();
     const deadline = setTimeout(() => abort.abort(new Error("deadline")), REQUEST_DEADLINE_MS);
+    const usage = { billed: false };
 
     try {
-      // 1. Claude'dan masal metnini al
-      const story = await callClaude(input, claudeApiKey.value(), abort.signal);
+      const story = await callClaude(input, claudeApiKey.value(), abort.signal, usage);
+      const pages = story.pages.map((p) => ({ page: p.page, text: p.text, imageUrl: null, imageData: null }));
 
-      // Görsel üretimi kapalıysa (fal.ai kredisi yokken) sadece metni döndür.
-      if (input.skipImages) {
-        logger.info("Görseller atlandı", { uid });
-        return {
-          pages: story.pages.map((p) => ({ page: p.page, text: p.text, imageUrl: null })),
-          credits: reservation.credits,
-        };
-      }
+      // Metin HEMEN gönderilir. Resimler ayrı ayrı drawStoryPage ile istenir; sahne tarifleri
+      // sunucuda saklanmaz, mühürlü bir biletle telefona verilir (tickets.js).
+      const images = wantsImages
+        ? {
+            ticket: sealTicket(
+              {
+                v: 1,
+                a: accountId,
+                k: reservation.requestKey,
+                d: reservation.delivery,
+                c: story.character_description,
+                s: story.pages.map((p) => p.scene_prompt),
+                e: reservation.delivery + REQUEST_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+              },
+              accountIdSalt.value()
+            ),
+          }
+        : null;
 
-      const fk = falApiKey.value();
-
-      // 2. Önce 1. sayfanın "referans" görselini üret (karakterin ilk hali)
-      const [firstPage, ...restPages] = story.pages;
-      const referenceImageUrl = await generateReferenceImage(
-        story.character_description,
-        firstPage.scene_prompt,
-        fk,
-        abort.signal
-      );
-
-      // 3. Diğer sayfaları paralel üret. Hepsi AYNI referansa bakıyor
-      // (birbirine değil), bu da karakterin zamanla değişmesini engelliyor.
-      const restImageUrls = await Promise.all(
-        restPages.map((page) => editSceneKeepingCharacter(referenceImageUrl, page.scene_prompt, fk, abort.signal))
-      );
-
-      logger.info("Masal üretimi tamamlandı", { uid });
-      return {
-        pages: [
-          { page: firstPage.page, text: firstPage.text, imageUrl: referenceImageUrl },
-          ...restPages.map((page, i) => ({ page: page.page, text: page.text, imageUrl: restImageUrls[i] })),
-        ],
-        credits: reservation.credits,
-      };
+      await reservation.complete();
+      return { pages, credits: reservation.credits, images };
     } catch (error) {
-      // Hâlâ süren kardeş istekleri durdur, sonra kullanıcının hakkını geri ver.
       abort.abort();
-      await refund();
+      await reservation.refund({ keepUsage: usage.billed });
       if (error instanceof HttpsError) throw error;
       logger.error("Beklenmeyen hata", error);
       throw new HttpsError("internal", "Masal oluşturulurken bir sorun oldu. Lütfen tekrar dene.");
     } finally {
       clearTimeout(deadline);
     }
+  }
+);
+
+/** Resmin BAYTLARININ parmak izi (base64 yazımı farklı olsa da aynı resim aynı sonucu verir). */
+function imageHash(dataUri) {
+  const bytes = Buffer.from(dataUri.slice(dataUri.indexOf(",") + 1), "base64");
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * Masalın TEK bir sayfasının resmini çizer. Uygulama masalı yazdırırken aldığı bileti, sayfa numarasını
+ * ve 2-4. sayfalar için 1. sayfanın resmini gönderir.
+ *
+ * Cevap: `imageData` (veri adresi) ya da `reason` (timeout | unavailable | filtered). Bir sayfa kesin
+ * olarak çizilemezse masal hakkı bir kez geri verilir (`creditRefunded`).
+ */
+exports.drawStoryPage = onCall(
+  {
+    secrets: [falApiKey, accountIdSalt],
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    consumeAppCheckToken: ENFORCE_APP_CHECK, // Her çizim ücretlidir: jeton tek kullanımlık.
+  },
+  async (request) => {
+    if (!IMAGES_ENABLED) {
+      throw new HttpsError("failed-precondition", "Resimli masal şu an kapalı.", { reason: "images-disabled" });
+    }
+    const { uid, accountId } = resolveAccount(request);
+    const { page, reference, ticket: token } = request.data || {};
+    if (!Number.isInteger(page) || page < 1 || page > PAGE_COUNT) {
+      throw new HttpsError("invalid-argument", "Geçersiz sayfa.");
+    }
+    let ticket;
+    try {
+      ticket = openTicket(token, accountIdSalt.value());
+    } catch (e) {
+      if (e.kind === "expired") {
+        throw new HttpsError("failed-precondition", "Bu masalın resim süresi doldu.", { reason: "expired" });
+      }
+      throw new HttpsError("invalid-argument", "Geçersiz istek.");
+    }
+    if (ticket.a !== accountId) {
+      throw new HttpsError("permission-denied", "Cihaz doğrulanamadı.", { reason: "wrong-account" });
+    }
+    if (page > 1 && !(typeof reference === "string" && reference.length <= MAX_IMAGE_CHARS && IMAGE_DATA_URI.test(reference))) {
+      throw new HttpsError("invalid-argument", "İlk resim eksik.");
+    }
+    const referenceImage = page > 1 ? reference : null;
+    const draw = { accountId, requestKey: ticket.k, delivery: ticket.d, page };
+
+    const begin = await ledger.beginPageDraw({ ...draw, referenceHash: referenceImage ? imageHash(referenceImage) : null });
+    if (begin.action !== "draw") {
+      const reason = begin.action === "failed" ? begin.reason : "unavailable";
+      return { page, imageData: null, reason, creditRefunded: begin.creditRefunded, credits: null };
+    }
+
+    const result = await drawPageImage({
+      characterDescription: ticket.c,
+      scene: ticket.s[page - 1],
+      reference: referenceImage,
+      apiKey: falApiKey.value(),
+    });
+
+    const record = () =>
+      ledger.finishPageDraw({
+        ...draw,
+        reason: result.reason ?? null,
+        imageHash: result.image && page === 1 ? imageHash(result.image) : null,
+      });
+    let outcome = { creditRefunded: false, credits: null };
+    try {
+      // 1. sayfanın parmak izi yazılamazsa diğer sayfalar çizilemez: bir kez daha denenir.
+      outcome = await record().catch(record);
+    } catch (e) {
+      logger.error("Resim sonucu kaydedilemedi", { page, message: e.message });
+    }
+    logger.info("Resim isteği bitti", { uid, page, reason: result.reason ?? null, creditRefunded: outcome.creditRefunded });
+    return {
+      page,
+      imageData: result.image ?? null,
+      reason: result.reason ?? null,
+      creditRefunded: outcome.creditRefunded,
+      credits: outcome.credits,
+    };
   }
 );
 
@@ -536,19 +578,35 @@ exports.reportStory = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (requ
     throw new HttpsError("invalid-argument", "Bildirilecek masal bulunamadı.");
   }
 
+  const images = validateReportImages(data.images);
+
   await reserveReportQuota(uid);
 
-  await db.collection("reports").add({
+  const report = await db.collection("reports").add({
     uid,
     title: asString(data.title, 120),
     reason: asString(data.reason, 500),
     pages,
+    imagePages: images.map((i) => i.page),
     createdAt: FieldValue.serverTimestamp(),
     // Firestore TTL ilkesi bu alana bakarak kaydı otomatik siler (firestore.indexes.json).
     expireAt: expireAtTimestamp(REPORT_TTL_DAYS),
   });
 
+  // Her resim ayrı belgede (belge sınırı 1 MB), bildirimle aynı gün silinir. Console'da
+  // reports/{kimlik}/images/{sayfa} → "data" değeri tarayıcının adres çubuğuna yapıştırılarak görülür.
+  for (const image of images) {
+    try {
+      await db.doc(`reports/${report.id}/images/${image.page}`).set({
+        data: image.data,
+        expireAt: expireAtTimestamp(REPORT_TTL_DAYS),
+      });
+    } catch (e) {
+      logger.error("Bildirim resmi kaydedilemedi", { page: image.page, message: e.message });
+    }
+  }
+
   // Başlık çocuğun adını içerebilir: günlüğe yazılmaz.
-  logger.warn("Masal bildirildi", { uid });
+  logger.warn("Masal bildirildi", { uid, imageCount: images.length });
   return { ok: true };
 });

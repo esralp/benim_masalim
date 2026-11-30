@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -10,6 +11,7 @@ import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
 import '../widgets/routes.dart';
 import 'saved_stories.dart';
+import 'story_draft_store.dart';
 import '../../services/achievement_service.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -667,6 +669,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // resimlerini sil.
               await GlobalState.saveProfiles();
               await SavedStoriesStore.deleteForChild(removedId);
+              unawaited(StoryDraftStore.clearForChild(removedId));
               // Aktif çocuk değişmiş olabilir: "Toplam masal" kartı
               // silinen çocuğun sayısını göstermeye devam etmesin.
               if (mounted) _loadTotalStories();

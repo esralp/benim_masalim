@@ -250,3 +250,92 @@ test("satın alma, hiç açılmamış bir cihaz hesabında da çalışır (hesap
   assert.equal(r.credits.total, 4);
   assert.equal(s.account().welcomeLeft, 3);
 });
+
+// ─── YENİDEN TESLİM (telefona ulaşmayan masal) ───
+
+const ID = "f".repeat(32);
+
+test("aynı istek numarası: ikinci kez hak DÜŞMEZ; günlük sayaç yine artar", async () => {
+  const s = setup();
+  const first = await s.ledger.reserveStoryCredit(A, "u", ID);
+  assert.equal(first.redelivery, null);
+  await s.ledger.completeStoryRequest(first.requestKey);
+  const again = await s.ledger.reserveStoryCredit(A, "u", ID);
+  assert.equal(again.redelivery.previousStatus, "delivered");
+  assert.equal(again.credits.total, 2);
+  assert.equal(s.account().welcomeLeft, 2);
+  assert.equal(s.db.store.get(`usage/2026-11-22/devices/${A}`).count, 2);
+  assert.deepEqual(s.ledgerTypes(), ["consume", "redeliver", "welcome"]);
+});
+
+test("son hakkı harcayan masal ulaşmadıysa, hak kalmasa da yeniden teslim edilir", async () => {
+  const s = setup();
+  await s.ledger.reserveStoryCredit(A, "u");
+  await s.ledger.reserveStoryCredit(A, "u");
+  const last = await s.ledger.reserveStoryCredit(A, "u", ID);
+  await s.ledger.completeStoryRequest(last.requestKey);
+  const again = await s.ledger.reserveStoryCredit(A, "u", ID);
+  assert.equal(again.credits.total, 0);
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u", "e".repeat(32)), (e) => reasonOf(e) === "no-credits");
+});
+
+test("en fazla 2 ücretsiz yeniden teslim; üçüncüsünde yeni hak düşer", async () => {
+  const s = setup();
+  for (let i = 0; i < 3; i++) await s.ledger.completeStoryRequest((await s.ledger.reserveStoryCredit(A, "u", ID)).requestKey);
+  assert.equal(s.account().welcomeLeft, 2);
+  const fourth = await s.ledger.reserveStoryCredit(A, "u", ID);
+  assert.equal(fourth.redelivery, null);
+  assert.equal(s.account().welcomeLeft, 1);
+});
+
+test("hazırlanırken aynı istek tekrar gelirse 'in-progress'; yarıda kalmış (eski) istek devralınır", async () => {
+  const s = setup();
+  await s.ledger.reserveStoryCredit(A, "u", ID);
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u", ID), (e) => e.code === "aborted" && reasonOf(e) === "in-progress");
+  s.setNow("2026-11-22T10:07:00Z");
+  const taken = await s.ledger.reserveStoryCredit(A, "u", ID);
+  assert.equal(taken.redelivery.previousStatus, "running");
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("hakkı iade edilen isteğin numarası yeniden gelirse normal hak düşer", async () => {
+  const s = setup();
+  const first = await s.ledger.reserveStoryCredit(A, "u", ID);
+  await s.ledger.refundStoryCredit(A, first.claim, { requestKey: first.requestKey });
+  assert.equal(s.account().welcomeLeft, 3);
+  const again = await s.ledger.reserveStoryCredit(A, "u", ID);
+  assert.equal(again.redelivery, null);
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("2 günden eski istek numarası ücretsiz yeniden teslim vermez", async () => {
+  const s = setup();
+  await s.ledger.completeStoryRequest((await s.ledger.reserveStoryCredit(A, "u", ID)).requestKey);
+  s.setNow("2026-11-24T10:00:00Z");
+  assert.equal((await s.ledger.reserveStoryCredit(A, "u", ID)).redelivery, null);
+});
+
+test("başka cihaz aynı istek numarasıyla bedava masal alamaz", async () => {
+  const s = setup();
+  await s.ledger.completeStoryRequest((await s.ledger.reserveStoryCredit(A, "u1", ID)).requestKey);
+  const other = await s.ledger.reserveStoryCredit(B, "u2", ID);
+  assert.equal(other.redelivery, null);
+  assert.equal(s.account(B).welcomeLeft, 2);
+});
+
+test("istek kaydında masal metni yok; 2 gün sonra silinir", async () => {
+  const s = setup();
+  const r = await s.ledger.reserveStoryCredit(A, "u", ID);
+  const doc = s.db.store.get(`storyRequests/${r.requestKey}`);
+  assert.deepEqual(Object.keys(doc).sort(), ["accountId", "claim", "expireAt", "redeliveries", "startedAtMs", "status"]);
+  assert.equal(doc.expireAt.ms, T("2026-11-24T10:00:00Z"));
+});
+
+test("iadede keepUsage: hak döner, günlük sayaçlar düşmez", async () => {
+  const s = setup();
+  const r = await s.ledger.reserveStoryCredit(A, "u");
+  await s.ledger.refundStoryCredit(A, r.claim, { keepUsage: true });
+  assert.equal(s.account().welcomeLeft, 3);
+  assert.equal(s.db.store.get(`usage/2026-11-22/devices/${A}`).count, 1);
+  assert.equal(s.db.store.get("usage/2026-11-22").freeCount, 1);
+});

@@ -55,7 +55,7 @@ function loadIndex() {
 
 test("index.js yüklenir ve bütün fonksiyonlar dışa aktarılır", () => {
   const { index } = loadIndex();
-  for (const name of ["generateStory", "reportStory", "getCredits", "redeemPurchase", "syncVoidedPurchases"]) {
+  for (const name of ["generateStory", "drawStoryPage", "reportStory", "getCredits", "redeemPurchase", "syncVoidedPurchases"]) {
     assert.equal(typeof index[name], "function", name);
   }
 });

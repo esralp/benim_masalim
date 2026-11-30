@@ -20,11 +20,11 @@ const _request = StoryRequest(childId: 'ela', name: 'Ela', age: 6, gender: 'kız
 class _FakeService extends StoryService {
   _FakeService(this.behavior);
 
-  final Future<List<GeneratedStoryPage>> Function(int call) behavior;
+  final Future<GeneratedStory> Function(int call) behavior;
   int calls = 0;
 
   @override
-  Future<List<GeneratedStoryPage>> generateStory(StoryRequest request) => behavior(++calls);
+  Future<GeneratedStory> generateStory(StoryRequest request) => behavior(++calls);
 }
 
 final _noCredits = StoryGenerationException(
@@ -39,9 +39,9 @@ final _noCredits = StoryGenerationException(
   ),
 );
 
-List<GeneratedStoryPage> _pages() => [
+GeneratedStory _pages() => GeneratedStory(pages: [
       for (var i = 1; i <= 4; i++) GeneratedStoryPage(page: i, text: 'Sayfa $i', imagePath: ''),
-    ];
+    ]);
 
 /// Üretim ekranındaki noktalar sonsuz animasyon oynattığı için pumpAndSettle bitmez.
 Future<void> _flush(WidgetTester t) async {
@@ -139,12 +139,13 @@ void main() {
   });
 
   testWidgets('çıkış uyarısı artık "günlük hak" değil, masal hakkından söz eder', (tester) async {
-    final never = Completer<List<GeneratedStoryPage>>();
+    final never = Completer<GeneratedStory>();
     final service = _FakeService((_) => never.future);
     await _open(tester, service, FakeBilling());
     await tester.tap(find.byTooltip('Geri'));
     await _flush(tester);
-    expect(find.textContaining('kullanılan masal hakkı geri gelmeyecek'), findsOneWidget);
+    expect(find.textContaining('masal hazırlanmaya devam eder'), findsOneWidget);
+    expect(find.textContaining('kaybolacak'), findsNothing, reason: 'masal artık kaybolmuyor');
     expect(find.textContaining('günlük'), findsNothing);
     await tester.tap(find.text('Beklerim'));
     await _flush(tester);

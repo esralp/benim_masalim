@@ -127,8 +127,9 @@ class AboutScreen extends StatelessWidget {
                       const _Section(
                         icon: Icons.auto_awesome_rounded,
                         title: 'Masallar yapay zekâ ile yazılır',
-                        body: 'Benim Masalım, masalları bir yapay zekâ ile yazar. Yapay zekâ bazen beklenmedik '
-                            'ya da yanlış şeyler yazabilir. Çocuğunuzla birlikte okumanızı öneririz.',
+                        body: 'Benim Masalım, masalları bir yapay zekâ ile yazar; resimli masallarda resimleri de yapay '
+                            'zekâ çizer. Yapay zekâ bazen beklenmedik ya da yanlış şeyler üretebilir. Çocuğunuzla birlikte '
+                            'okumanızı öneririz.',
                       ),
                       // Uzun metin: özet her zaman görünür, ayrıntı "Devamını oku" ile açılır.
                       // Metnin kendisi değişmedi; yalnızca özet öne alındı.
@@ -140,8 +141,14 @@ class AboutScreen extends StatelessWidget {
                             'Çocuğun adı bize ve yapay zekâ hizmetine hiç gönderilmez. Bir masal yazılırken masalı yazan '
                             'yapay zekâ hizmetine '
                             '(Anthropic) yalnızca çocuğun yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '
-                            'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.',
-                        details: 'Telefonunuzda Google yedeklemesi açıksa Android profilleri, başarımları ve masalları sizin '
+                            'masala telefonda eklenir. Bu hizmet verileri Türkiye dışındaki sunucularda işler.\n\n'
+                            'Masal resimli hazırlanırken resimleri çizen yapay zekâ hizmetine (fal.ai) kahramanın uydurulan '
+                            'görünüşünün ve sahnelerin tarifi gönderilir; resimler telefona bizim sunucumuz üzerinden '
+                            'gelir. Bu hizmet de verileri Türkiye dışında işler.',
+                        details: 'Telefonunuz resim hizmetine bağlanmaz; herkese açık bir resim bağlantısı oluşturulmaz '
+                            've sunucumuz resimleri saklamaz. Resim hizmeti gönderilen istekleri varsayılan olarak 90 güne '
+                            'kadar saklayabilir; saklamamasını her istekte ayrıca bildiririz.\n\n'
+                            'Telefonunuzda Google yedeklemesi açıksa Android profilleri, başarımları ve masalları sizin '
                             'Google hesabınızdaki telefon yedeğine de ekler; uygulamayı silip yeniden yüklediğinizde ya da '
                             'yeni telefona geçtiğinizde geri gelirler. Bu yedeğe biz erişemeyiz. Yedek genellikle günde '
                             'bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.\n\n'
@@ -155,8 +162,11 @@ class AboutScreen extends StatelessWidget {
                             '• Kötüye kullanımı önlemek için günlük masal sayacı. Yaklaşık 8 gün sonra otomatik silinir. '
                             'Telefona verilen rastgele oturum numarasının hesap numarasıyla eşleşmesi ise 400 gün sonra '
                             'otomatik silinir.\n'
-                            '• Bir masalı bildirirseniz: masalın metni ve başlığı (çocuğun adı çıkarılarak), yazdığınız '
-                            'neden ve bu numara. '
+                            '• Bağlantı koparsa hak ikinci kez düşmesin diye masal isteğinin numarasının özeti ve durumu; '
+                            'resimli masalda hangi sayfanın resminin çizildiği ve ilk resmin parmak izi '
+                            '(masal metni ve resim içermez). 2 gün sonra otomatik silinir.\n'
+                            '• Bir masalı bildirirseniz: masalın metni ve başlığı (çocuğun adı çıkarılarak), varsa resimleri, '
+                            'yazdığınız neden ve bu numara. '
                             '30 gün sonra otomatik silinir.\n\n'
                             'Teknik hata kayıtlarına masal metni ve başlığı yazılmaz. Ad ya da e-posta istenmez.',
                       ),
@@ -167,7 +177,8 @@ class AboutScreen extends StatelessWidget {
                             'kullandığınız günden 1 ay sonra başlayarak her ay 1 ücretsiz masal daha kazanılır. Daha fazlası '
                             'için Google Play üzerinden masal hakkı satın alınabilir. Çocuğunuzun kendi başına satın '
                             'almaması için Play Store ayarlarından her satın almada kimlik doğrulama isteyebilirsiniz. '
-                            'Kalan haklar ana menüdeki masal hakkı rozetinde görünür.',
+                            'Kalan haklar ana menüdeki masal hakkı rozetinde görünür. Resimli masalda resimlerden biri bile '
+                            'çizilemezse masal metniyle verilir ve hakkınız geri verilir.',
                       ),
                       const _Section(
                         icon: Icons.shield_outlined,

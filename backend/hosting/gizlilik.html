@@ -85,7 +85,7 @@
     <span class="app">Benim Masalım</span>
     <h1>Gizlilik Politikası</h1>
     <ul class="meta">
-      <li><strong>Yürürlük tarihi:</strong> 24 Kasım 2026</li>
+      <li><strong>Yürürlük tarihi:</strong> 30 Kasım 2026</li>
       <li><strong>Veri sorumlusu:</strong> Albatix Software</li>
       <li><strong>İletişim:</strong> developer@albatixsoft.com</li>
     </ul>
@@ -96,6 +96,7 @@
     <ul>
       <li>Çocuk profilleri ve kaydedilen masallar <strong>telefonunuzda</strong> saklanır, bize gönderilmez. Telefonunuzda Google yedeklemesi açıksa Android bunları <strong>sizin Google hesabınızdaki</strong> telefon yedeğine de ekler; uygulamayı yeniden yüklediğinizde geri gelirler.</li>
       <li>Çocuğun <strong>adı bize ve yapay zekâ hizmetine hiç gönderilmez</strong>. Masal yazılırken yapay zekâ hizmetine (Anthropic) yalnızca çocuğun yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir.</li>
+      <li><strong>Resimli masallarda</strong> resimleri bir yapay zekâ hizmeti (fal.ai) çizer. Bu hizmete kahramanın uydurulan görünüşünün ve sahnelerin tarifi gönderilir; resimler telefonunuza bizim sunucumuz üzerinden gelir.</li>
       <li>Uygulamada <strong>reklam yoktur</strong>; kullanım istatistiği (analitik) toplanmaz; ad soyad, e-posta ya da telefon numarası istenmez.</li>
       <li>İlk 3 masal ve her ay 1 masal ücretsizdir; daha fazlası <strong>Google Play</strong> üzerinden satın alınır. Masal hakları, telefonun kimliğinden <strong>geri döndürülemez biçimde türetilen</strong> bir numarayla bu cihaza bağlanır.</li>
       <li>Sunucumuzda masal hakları, satın alma kayıtları, günlük masal sayacı (8 gün) ve bildirdiğiniz masallar (30 gün) tutulur; süre dolunca otomatik silinir.</li>
@@ -126,7 +127,7 @@
   </section>
 
   <section>
-    <h2><span class="no">3.</span>Masal yazılırken gönderilen bilgiler</h2>
+    <h2><span class="no">3.</span>Masal yazılırken ve resimlenirken gönderilen bilgiler</h2>
     <p>Bir masal oluşturduğunuzda şu bilgiler şifreli bağlantıyla (HTTPS) sunucumuza, oradan da masalı yazan yapay zekâ hizmetine gönderilir:</p>
     <ul>
       <li>Çocuğun yaşı ve cinsiyeti,</li>
@@ -140,6 +141,21 @@
     <p><strong>Yapay zekâ hizmeti:</strong> Anthropic PBC (Claude). Bu hizmet verileri <strong>Türkiye dışındaki</strong> sunucularda işler.
       Anthropic'in yayımladığı ticari koşullara göre gönderilen veriler yapay zekâ modellerini eğitmek için kullanılmaz ve en geç 30 gün içinde silinir;
       güvenlik incelemesine takılan içerikler daha uzun süre saklanabilir.</p>
+    <p><strong>Resimli masallar:</strong> Bir masal resimli hazırlanırken, masalı yazan yapay zekâ kahramanın görünüşünü (saç, ten, kıyafet,
+      yaş görünümü) ve her sayfanın sahnesini İngilizce olarak tarif eder; sunucumuz bu tarifleri resmi çizen yapay zekâ hizmetine gönderir.
+      Tarifler yaştan, cinsiyetten ve masal seçimlerinden (kendi yazdığınız seçenek dahil) üretilir. Kahramanın görünüşünü yapay zekâ uydurur;
+      çocuğunuzun fotoğrafı ya da gerçek görünüşü istenmez. Çocuğun adı gönderilmez. İlk sayfanın resmi, kahraman diğer sayfalarda da aynı
+      görünsün diye aynı hizmete yeniden verilir.</p>
+    <p><strong>Resim hizmeti:</strong> fal.ai (Features &amp; Labels Inc., ABD). fal.ai'nin yayımladığı bilgilere göre veriler
+      <strong>ABD'deki ve başka ülkelerdeki</strong> sunucularda işlenir. fal.ai gönderilen istekleri varsayılan olarak 90 güne kadar saklayabilir;
+      saklamamasını her istekte ayrıca bildiririz. Resmi çizen modeli başka bir şirket sağlıyorsa fal.ai bu bilgileri o şirkete de aktarabilir.
+      Ayrıntılar <a href="https://fal.ai/legal/privacy-policy" target="_blank" rel="noopener">fal.ai Gizlilik Politikası</a>'nda.</p>
+    <p><strong>Resimlerin size ulaşması:</strong> Önce masal metni gelir, resimler ardından sayfa sayfa çizilir. Bunun için sunucumuz sahne
+      tariflerini değiştirilemeyecek şekilde mühürlenmiş bir paketle telefonunuza verir; telefonunuz her resmi isterken bu paketi, 2-4. sayfalar
+      için de kahraman aynı kalsın diye yapay zekânın çizdiği ilk resmi sunucumuza geri gönderir. Resimleri ve sahne tariflerini sunucumuz
+      saklamaz. Resimler fal.ai'den sunucumuza doğrudan cevabın içinde döner; herkese açık bir resim bağlantısı oluşturulmaz (fal.ai'nin
+      belgelerine göre bu yöntemde çizilen resim istek geçmişinde tutulmaz). <strong>Telefonunuz resim hizmetine bağlanmaz.</strong> Resimler
+      yalnızca telefonunuzda saklanır.</p>
   </section>
 
   <section>
@@ -160,7 +176,10 @@
           <tr><td>Telefona verilen rastgele oturum numarası (anonim oturum) ve cihaz hesap numarasıyla eşleşmesi; günlük masal sayacı</td>
               <td>Kötüye kullanımı önlemek</td>
               <td>Sayaç 8 gün sonra otomatik silinir; eşleşme 400 gün sonra otomatik silinir</td></tr>
-          <tr><td>Bildirdiğiniz masal: başlığı ve metni (çocuğun adı çıkarılarak), yazdığınız neden ve anonim numara</td>
+          <tr><td>Masal isteği kaydı: rastgele bir istek numarasının özeti, hangi masal hakkının kullanıldığı ve durumu; resimli masalda hangi sayfanın resminin çizildiği ve ilk resmin parmak izi (masal metni ve resim içermez)</td>
+              <td>Bağlantı koptuğu için size ulaşmayan masalda ikinci kez hak düşülmemesi, resim isteklerinin sınırlanması ve eksik resimde hakkın bir kez geri verilmesi</td>
+              <td>2 gün sonra otomatik silinir</td></tr>
+          <tr><td>Bildirdiğiniz masal: başlığı ve metni (çocuğun adı çıkarılarak), varsa resimleri, yazdığınız neden ve anonim numara</td>
               <td>Uygunsuz içeriği incelemek ve önlem almak</td>
               <td>30 gün sonra otomatik silinir</td></tr>
           <tr><td>Teknik hata kayıtları (hata türü, anonim numara; masal metni ve başlığı yazılmaz)</td>
@@ -174,8 +193,9 @@
   <section>
     <h2><span class="no">5.</span>İşleme amaçları ve hukuki sebepler</h2>
     <ul>
-      <li><strong>Masalın yazılması:</strong> yaş, cinsiyet ve masal seçimleri (çocuğun adı yalnızca telefonda kullanılır); uygulamayı kullanan ebeveynle
-        kurulan sözleşmenin ifası için gerekli olmasına dayanır (KVKK m.5/2-c).</li>
+      <li><strong>Masalın yazılması ve resimlenmesi:</strong> yaş, cinsiyet ve masal seçimleri (çocuğun adı yalnızca telefonda kullanılır) ve resimli
+        masalda bunlardan üretilen tarifler; uygulamayı kullanan ebeveynle kurulan sözleşmenin ifası için gerekli olmasına dayanır
+        (KVKK m.5/2-c).</li>
       <li><strong>Masal haklarının yönetilmesi ve satın almaların doğrulanması:</strong> cihaz hesap numarası, hak ve satın alma kayıtları; sözleşmenin
         kurulması ve ifası için gerekli olmasına dayanır (KVKK m.5/2-c).</li>
       <li><strong>Kötüye kullanımın önlenmesi:</strong> cihaz hesap numarası, anonim oturum numarası ve günlük sayaç; ücretsiz masalların tekrar tekrar
@@ -194,6 +214,8 @@
         işler. Veriler aktarım sırasında ve saklanırken şifrelenir.</li>
       <li><strong>Anthropic PBC (ABD):</strong> masalı yazmak için yalnızca yaş, cinsiyet ve masal seçimleri gönderilir. Bu bilgiler çocuğun adı,
         cihaz ya da oturum numarası gibi sizi veya çocuğunuzu tanımlayan herhangi bir bilgiyle birlikte gönderilmez.</li>
+      <li><strong>fal.ai, Features &amp; Labels Inc. (ABD):</strong> yalnızca resimli masalda, resimleri çizmek için kahraman ve sahne tarifleri
+        sunucumuzdan gönderilir; bu tariflerle birlikte çocuğun adı, cihaz ya da oturum numarası gönderilmez.</li>
       <li><strong>Google Play:</strong> satın almalarda ödemeyi Google alır ve kendi gizlilik politikasına göre işler.</li>
     </ul>
     <p>Bilgiler bunların dışında kimseye aktarılmaz, satılmaz ve reklam amacıyla kullanılmaz.</p>
@@ -202,7 +224,8 @@
   <section>
     <h2><span class="no">7.</span>Masal hakları ve satın almalar</h2>
     <p>Uygulamayı bir cihaza ilk kez yükleyen herkese 3 ücretsiz masal verilir; uygulamanın ilk kullanıldığı günden 1 ay sonra başlayarak her ay
-      1 ücretsiz masal daha kazanılır (kullanılmayan aylık masal sonraki aya geçmez). Daha fazla masal için Google Play üzerinden masal hakkı
+      1 ücretsiz masal daha kazanılır (kullanılmayan aylık masal sonraki aya geçmez). Resimli masalda resimlerden biri bile çizilemezse masal
+      metniyle verilir ve kullanılan hak geri verilir. Daha fazla masal için Google Play üzerinden masal hakkı
       satın alınabilir. Fiyat satın almadan önce Google Play'de gösterilir ve ödeme Google Play'in kendi ekranında onaylanır. Çocuğunuzun
       kendi başına satın almaması için Play Store ayarlarından her satın almada parola ya da parmak izi istenmesini açabilirsiniz.</p>
     <p>Ödemeyi <strong>Google</strong> kendi koşullarına ve gizlilik politikasına göre işler; ödeme ve kart bilgileriniz bize gelmez. Sunucumuz
@@ -232,7 +255,8 @@
     <p>Benim Masalım çocuklar içindir ve bir ebeveynin gözetiminde kullanılmak üzere tasarlanmıştır. Uygulamayı kullanan ve sözleşmenin tarafı olan
       ebeveyndir. İlk masaldan önce ebeveyne bu bilgiler özetlenir.</p>
     <ul>
-      <li>Masalların yapay zekâ ile yazıldığı ebeveyn bilgilendirmesinde, Hakkında ekranında ve her masalın sonunda belirtilir.</li>
+      <li>Masalların yapay zekâ ile yazıldığı (resimli masallarda resimlerin de yapay zekâ ile çizildiği) ebeveyn bilgilendirmesinde,
+        Hakkında ekranında ve her masalın sonunda belirtilir.</li>
       <li>Masallar çocuğa uygun yazdırılır: uygunsuz kelime ve isteklere karşı filtreler kullanılır, uygunsuz seçimler reddedilir.</li>
       <li>Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bize bildirebilirsiniz; bildirimler incelenir.</li>
     </ul>
@@ -255,7 +279,7 @@
 
   <section>
     <h2><span class="no">12.</span>Güvenlik</h2>
-    <p>Bilgiler şifreli bağlantıyla (HTTPS) aktarılır. Sunucu veritabanına uygulamadan doğrudan erişilemez; yapay zekâ hizmetinin erişim anahtarları
+    <p>Bilgiler şifreli bağlantıyla (HTTPS) aktarılır. Sunucu veritabanına uygulamadan doğrudan erişilemez; yapay zekâ hizmetlerinin erişim anahtarları
       ve cihaz hesap numarasını üreten gizli anahtar güvenli bir anahtar kasasında tutulur.</p>
   </section>
 
@@ -276,7 +300,7 @@
     </div>
   </section>
 
-  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 24 Kasım 2026 ·
+  <footer>Albatix Software · Benim Masalım · Yürürlük tarihi: 30 Kasım 2026 ·
     <a href="https://benimmasalim.web.app/kullanim-kosullari" target="_blank" rel="noopener">Kullanım Koşulları</a></footer>
 </div>
 

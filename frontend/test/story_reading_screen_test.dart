@@ -213,6 +213,24 @@ void main() {
       expect(find.byIcon(arrow), findsOneWidget, reason: 'yukarı dönünce devamı yine aşağıda');
     });
 
+    testWidgets('resimli masalda yapay zekâ notu resimleri de söyler', (tester) async {
+      phoneSize(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: StoryReadingScreen(
+          request: _request,
+          // Dosya yoksa resim yerine süs çizilir; not, masalın resimli üretildiğine bakar.
+          pages: [
+            {'page': 1, 'text': 'Son sayfa.', 'imagePath': 'story_1_page1.jpg'},
+          ],
+          isSavedStory: true,
+          savedTitle: 'Resimli Masal',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bu masal ve resimleri yapay zekâ ile hazırlandı'), findsOneWidget);
+      expect(find.textContaining('yapay zekâ ile yazıldı'), findsNothing);
+    });
+
     testWidgets('okuma ekranında uzun sayfa da aynı biçimde gösterilir; yapay zekâ notu son sayfada', (tester) async {
       phoneSize(tester);
       await tester.pumpWidget(MaterialApp(

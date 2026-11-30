@@ -118,6 +118,12 @@ gerektiği yerde **Dolandırıcılığı önleme, güvenlik**):
 "Paylaşılmıyor" neden doğru: Play'in tanımına göre veriyi **sizin adınıza işleyen hizmet
 sağlayıcılara** (bizde Google Firebase ve Anthropic) aktarmak "paylaşım" sayılmaz.
 
+**Resimli masal açılmadan önce:** resim hizmeti (fal.ai) için `docs/hukuki-inceleme-notlari.md` → "Resimli
+masallar" bölümündeki yaş sınırı engeli çözülmeli. Açılınca bu form yeniden gözden geçirilmeli: sağlayıcının
+hizmet sağlayıcı sayılıp sayılmadığı kontrol edilmeli (telefon sağlayıcıya bağlanmaz; resimler sunucumuz üzerinden
+gelir). Bildirimde masalın resimleri de gönderiliyor: "Diğer kullanıcı içeriği" satırı buna göre değerlendirilmeli.
+Mağaza açıklamasına "resimli" ifadesi yalnızca resimler gerçekten açıldığında eklenmeli.
+
 Firebase SDK'larının (Authentication, App Check, Cloud Functions, Installations) kendi topladığı
 verileri Google'ın "Firebase – Google Play veri açıklaması" sayfasıyla karşılaştırıp formu ona göre
 tamamla.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/flutter_story_service.dart';
+import '../../services/story_illustrator.dart';
 import 'global_state.dart';
 import 'loading_animation_screen.dart';
 import 'saved_stories.dart';
@@ -61,12 +62,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
     });
   }
 
-  void _openStory(SavedStory story) {
+  Future<void> _openStory(SavedStory story) async {
     final owner = GlobalState.profileFor(story.childId);
-    Navigator.push(
+    // Resimleri henüz tamamlanmamışsa gelmeye devam eder; okurken sayfada belirir.
+    final job = story.imageJob;
+    final illustration = job == null
+        ? null
+        : IllustrationService.obtain(job: job, pageImages: story.pageImages, notice: story.imageNotice);
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => StoryReadingScreen(
+          imageNotice: story.imageNotice,
+          illustration: illustration,
           isSavedStory: true,
           savedTitle: story.title,
           request: StoryRequest(
@@ -81,6 +89,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       ),
     );
+    // Okurken gelen resimler kapakta da görünsün.
+    if (mounted) _reload();
   }
 
   /// Masal kaydedildikten sonra kütüphaneye "pushAndRemoveUntil" ile
