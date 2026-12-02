@@ -93,22 +93,33 @@ test("filtre: masallarda meşru geçen sözcükler engellenmez (tam eşleşme)",
   }
 });
 
-test("filtre: genişletilmiş liste (cinsellik, madde, kumar, terör, küfür) büyük/küçük harf ve Türkçe harf farkıyla da yakalanır", () => {
-  for (const bad of [
-    "Cinsel Oyun", "Taciz", "Sigara İçen Dev", "Bira Fabrikası", "ŞARAP", "Sarap", "Rakı Masası",
-    "Kumar Adası", "Bahis", "Terörist Ejderha", "Siktir Git", "Piç Kral", "Göt", "PEZEVENK",
-  ]) {
+// Ortak örnekler: uygulamadaki filtre (frontend/test/content_filter_test.dart) de aynı dosyayı okur.
+const filterCases = require("./blocked_words_cases.json");
+
+test("filtre: küfür ve uygunsuz sözcükler; ekli, bitişik, harfleri ayrık, uzatılmış ve büyük harfli hâlleriyle yakalanır", () => {
+  for (const bad of filterCases.blocked) {
     assert.equal(isBlocked(bad), true, bad);
   }
 });
 
-test("filtre: genişletilmiş liste masum sözcükleri ve adları engellemez", () => {
-  for (const ok of [
-    "Biraz Sabır", "Kurşun Kalem", "Kaan", "Piçağ", "Sigaraların Olmadığı Şehir", "Gotik Şato", "Kumarbaz Kedi",
-    "Alkolsüz Limonata", "Rakip Takım", "Terörden Uzak Barış Köyü",
-  ]) {
+test("filtre: masum sözcükler, ifadeler ve adlar engellenmez (sıkıcı, tamamına, götürmek, seksen, Amine...)", () => {
+  for (const ok of filterCases.allowed) {
     assert.equal(isBlocked(ok), false, ok);
   }
+});
+
+test("filtre: listedeki her sözcük kendi başına engellenir (liste ve sadeleştirme birbirine uyar)", () => {
+  const list = require("../blocked_words.json");
+  for (const word of [...list.words, ...list.prefixes, ...list.joined]) {
+    assert.equal(isBlocked(word), true, word);
+    assert.equal(isBlocked(word.toLocaleUpperCase("tr")), true, word.toLocaleUpperCase("tr"));
+  }
+});
+
+test("filtre: ad ve 'Kendi ... Yarat' alanlarında uygunsuz sözcük reddedilir", () => {
+  assert.equal(code(() => validateStoryInput({ ...validBody, tema: "Piçler Kralı" })), "invalid-argument");
+  assert.equal(code(() => validateStoryInput({ ...validBody, dostKarakter: "Gerizekalı Tilki" })), "invalid-argument");
+  assert.equal(validateStoryInput({ ...validBody, tema: "Sıkıcı Ders" }).tema, "Sıkıcı Ders");
 });
 
 test("sistem komutu çocuk güvenliği kurallarını içerir (cinsel içerik, taklit edilebilecek tehlike, kişisel bilgi, marka/propaganda)", () => {

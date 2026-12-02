@@ -121,7 +121,7 @@ void main() async {
       final credited = await PlayBilling.instance.restore();
       if (credited > 0) {
         final messenger = rootMessengerKey.currentState;
-        if (messenger != null) showMagicSnack(messenger, 'Ödemen onaylandı: masal hakkın eklendi ✨');
+        if (messenger != null) showMagicSnack(messenger, 'Ödemeniz onaylandı: masal hakkınız eklendi ✨');
       }
     }));
   }

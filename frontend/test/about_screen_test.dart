@@ -148,6 +148,15 @@ void main() {
       expect(kProviderInfo, contains('Esenyurt/İstanbul'));
     });
 
+    testWidgets('sesler: CC BY lisanslı metal sesin sahibi, kaynağı ve lisansı yazıyor (lisans şartı)', (tester) async {
+      await _pumpAbout(tester);
+      final credit = find.textContaining('"Metal Click", mobeyee');
+      await _scrollTo(tester, credit);
+      expect(credit, findsOneWidget);
+      expect(find.textContaining('freesound.org/people/mobeyee/sounds/394500'), findsOneWidget);
+      expect(find.textContaining('Creative Commons Attribution 3.0'), findsOneWidget);
+    });
+
     testWidgets('iletişim bölümü hizmet sağlayıcının unvanını ve adresini gösterir', (tester) async {
       await _pumpAbout(tester, email: 'destek@example.com');
       await _scrollTo(tester, find.text('İletişim'));

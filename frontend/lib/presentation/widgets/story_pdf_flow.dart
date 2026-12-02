@@ -46,7 +46,7 @@ abstract final class StoryPdfFlow {
       error = e.message;
     } catch (e) {
       debugPrint('PDF indirilemedi: $e');
-      error = 'PDF hazırlanamadı. Lütfen tekrar dene.';
+      error = 'PDF hazırlanamadı. Lütfen tekrar deneyin.';
     }
     onBusy(false);
     if (!context.mounted) return;
@@ -67,9 +67,9 @@ abstract final class StoryPdfFlow {
         title: 'Resimler hâlâ çiziliyor',
         message: waitingForNetwork
             ? 'Bazı resimler internet bağlantısı bekliyor. Bağlantı gelince çizilmeye devam eder; '
-                'resimler bitince masalı PDF olarak indirebilirsin.'
+                'resimler bitince masalı PDF olarak indirebilirsiniz.'
             : 'Resimlerin hepsi PDF\'e girsin diye bitmelerini bekliyoruz. '
-                'Bitince masalı PDF olarak indirebilirsin.',
+                'Bitince masalı PDF olarak indirebilirsiniz.',
         actions: [
           if (waitingForNetwork)
             MagicDialogAction('Tekrar dene', () {
@@ -89,8 +89,8 @@ abstract final class StoryPdfFlow {
         icon: Icons.check_circle_rounded,
         title: 'PDF kaydedildi',
         message: hint == null
-            ? 'Masalın PDF dosyası seçtiğin yere kaydedildi.'
-            : 'Masalın PDF dosyası seçtiğin yere kaydedildi.\n\n$hint',
+            ? 'Masalın PDF dosyası seçtiğiniz yere kaydedildi.'
+            : 'Masalın PDF dosyası seçtiğiniz yere kaydedildi.\n\n$hint',
         actions: [
           MagicDialogAction('Tamam', () => Navigator.of(ctx).pop(), kind: MagicActionKind.primary),
         ],

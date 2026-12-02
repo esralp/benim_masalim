@@ -14,6 +14,24 @@ void main() {
     GlobalState.activeProfileIndex = 0;
   });
 
+  test('eski sürümde küçük harfle kaydedilmiş ad açılışta düzgün yazıma çevrilir (kimlik ve sayaçlar aynı kalır)', () async {
+    SharedPreferences.setMockInitialValues({
+      'child_profiles': [
+        _profileJson({'id': '1700000000000_alperen', 'name': 'alperen', 'age': 5, 'gender': 'erkek', 'readCount': 2}),
+        _profileJson({'id': 'ela', 'name': 'Ela', 'age': 6, 'gender': 'kız'}),
+      ],
+    });
+    await GlobalState.loadProfiles();
+    expect(GlobalState.profiles.map((p) => p.name), ['Alperen', 'Ela']);
+    expect(GlobalState.profiles.first.id, '1700000000000_alperen');
+    expect(GlobalState.profiles.first.readCount, 2);
+
+    // Kalıcı olarak kaydedildi: yeniden açılışta da düzgün.
+    GlobalState.profiles.clear();
+    await GlobalState.loadProfiles();
+    expect(GlobalState.profiles.first.name, 'Alperen');
+  });
+
   group('başarımlar profil bazlı', () {
     test('bir çocuğun kazandığı başarım diğerinde görünmez', () async {
       SharedPreferences.setMockInitialValues({});

@@ -1,4 +1,4 @@
-"""Benim Masalım: Play Store simgesi (512x512) ve tanıtım görseli (1024x500), mor gece ve hilal teması.
+"""Benim Masalım: Play Store simgesi (512x512) ve tanıtım görseli (1024x500), gece mavisi ve hilal teması.
 
 Uygulamanın kendi çizimleri kullanılır (ayıcık, masal kitabı, logo). Netlik için:
   - zemin (gök, hilal, yıldızlar, ışık) 2 kat büyük çizilip küçültülür (pürüzsüz kenarlar),
@@ -17,8 +17,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 FRONT, OUT = sys.argv[1], sys.argv[2]
 
-PURPLE_IN = "#6A4BB3"   # merkez
-PURPLE_OUT = "#1E1245"  # kenar
+SKY_IN = "#4B6DB2"   # merkez (gece mavisi; eskisi mor #6A4BB3)
+SKY_OUT = "#112145"  # kenar (eskisi mor #1E1245)
 GOLD = (255, 214, 120)
 RAY = (255, 200, 100)
 CREAM = (255, 236, 196)
@@ -158,14 +158,14 @@ def place(base, im, cx, top, shadow=True, blur=None, offset=None, opacity=110):
 # ─── SİMGE ───
 
 def icon(N):
-    """Mor gece göğü, hilal ay; ayıcık sihirli masal kitabının arkasında, kitaptan altın ışık yükselir."""
+    """Gece mavisi gök, hilal ay; ayıcık sihirli masal kitabının arkasında, kitaptan altın ışık yükselir."""
     book_w = int(N * 0.80)
     book = sharp_scaled(BOOK, width=book_w)
     book_top = N * 0.905 - book.height
     src_y = book_top + book.height * 0.30
 
     W = N * SS
-    bg = radial_bg(W, W, W * 0.5, W * 0.45, W * 0.82, PURPLE_IN, PURPLE_OUT)
+    bg = radial_bg(W, W, W * 0.5, W * 0.45, W * 0.82, SKY_IN, SKY_OUT)
     bg.alpha_composite(crescent(W, W, W * 0.80, W * 0.19, W * 0.10))
     bg.alpha_composite(rays(W, W, W * 0.5, src_y * SS, reach=W * 0.75))
     bg.alpha_composite(glow(W, W, W * 0.5, book_top * SS, W * 0.34, strength=0.7))
@@ -182,7 +182,7 @@ def icon(N):
 # ─── TANITIM GÖRSELİ ───
 
 def feature(Wd=1024, Hd=500):
-    """Solda logo (arkasında sıcak ışık), sağda kitabın arkasındaki ayıcık; mor gece, hilal ve yıldızlar."""
+    """Solda logo (arkasında sıcak ışık), sağda kitabın arkasındaki ayıcık; gece mavisi gök, hilal ve yıldızlar."""
     cx = Wd * 0.75
     book = sharp_scaled(BOOK, width=int(Wd * 0.38))
     book_top = Hd * 0.95 - book.height
@@ -195,7 +195,7 @@ def feature(Wd=1024, Hd=500):
     moon = (0.915, 0.19, 0.085)  # x, y (oran), yarıçap (yüksekliğe oran)
 
     W, H = Wd * SS, Hd * SS
-    bg = radial_bg(W, H, W * 0.68, H * 0.45, W * 0.78, PURPLE_IN, PURPLE_OUT)
+    bg = radial_bg(W, H, W * 0.68, H * 0.45, W * 0.78, SKY_IN, SKY_OUT)
     bg.alpha_composite(glow(W, H, W * 0.29, H * 0.50, W * 0.36, color=CREAM, strength=0.95))
     bg.alpha_composite(crescent(W, H, W * moon[0], H * moon[1], H * moon[2]))
     bg.alpha_composite(rays(W, H, cx * SS, (book_top + book.height * 0.3) * SS, reach=W * 0.40, strength=0.5))
@@ -229,7 +229,7 @@ def launcher_layers(N=1024):
     moon = (0.685, 0.315, 0.042)
 
     W = N * SS
-    bg = radial_bg(W, W, W * 0.5, W * 0.47, W * 0.60, PURPLE_IN, PURPLE_OUT)
+    bg = radial_bg(W, W, W * 0.5, W * 0.47, W * 0.60, SKY_IN, SKY_OUT)
     bg.alpha_composite(crescent(W, W, W * moon[0], W * moon[1], W * moon[2]))
     bg.alpha_composite(rays(W, W, W * 0.5, (book_top + book.height * 0.30) * SS, reach=W * 0.48))
     bg.alpha_composite(glow(W, W, W * 0.5, book_top * SS, W * 0.22, strength=0.7))

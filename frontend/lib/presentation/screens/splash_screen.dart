@@ -2,6 +2,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../services/content_filter.dart';
+import '../../services/name_privacy.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
@@ -100,9 +102,16 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final name = _isimController.text.trim();
+    // Ad nasıl yazılırsa yazılsın baş harfi büyük kaydedilir ("alperen" → "Alperen"); masala da öyle girer.
+    final name = NamePrivacy.properName(_isimController.text);
     if (name.isEmpty) {
       showMagicSnack(ScaffoldMessenger.of(context), 'Lütfen tüm bilgileri doldurun');
+      return;
+    }
+    // Ad sunucuya gitmez (masala telefonda eklenir); küfür ve uygunsuz sözcükler yalnızca burada
+    // engellenebilir. Hem yeni kahraman hem düzenleme bu yoldan geçer.
+    if (ContentFilter.isBlocked(name)) {
+      showMagicSnack(ScaffoldMessenger.of(context), 'Bu isim kullanılamaz. Lütfen başka bir isim yazın.');
       return;
     }
 
@@ -136,7 +145,7 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
       GlobalState.activeProfileIndex = previousIndex;
       _submitting = false;
       if (mounted) {
-        showMagicSnack(ScaffoldMessenger.of(context), 'Kahraman kaydedilemedi. Lütfen tekrar dene.');
+        showMagicSnack(ScaffoldMessenger.of(context), 'Kahraman kaydedilemedi. Lütfen tekrar deneyin.');
       }
       return;
     }
@@ -182,7 +191,7 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
       GlobalState.profiles[index] = current;
       _submitting = false;
       if (mounted) {
-        showMagicSnack(ScaffoldMessenger.of(context), 'Değişiklikler kaydedilemedi. Lütfen tekrar dene.');
+        showMagicSnack(ScaffoldMessenger.of(context), 'Değişiklikler kaydedilemedi. Lütfen tekrar deneyin.');
       }
       return;
     }
@@ -423,6 +432,7 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
                               // KAHRAMAN EKLE BUTONU (GERİ GETİRİLDİ VE ORTALANDI)
                               BouncingButton(
                                 onTap: _submit,
+                                sound: ButtonSound.wood, // tahta buton (buton_kendi_tema.webp)
                                 child: Transform.translate(
                                   offset: const Offset(8, 0), // Kullanıcının isteği: TÜM BUTONU sağa çek (göz yanılmasına karşı)
                                   child: Transform.scale(

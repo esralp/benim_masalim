@@ -10,6 +10,8 @@ import 'package:benim_masalim/presentation/screens/story_request.dart';
 import 'package:benim_masalim/presentation/screens/story_save_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_selection_screen.dart';
 import 'package:benim_masalim/presentation/screens/story_steps.dart';
+import 'package:benim_masalim/presentation/widgets/magic_icon_button.dart';
+import 'package:benim_masalim/presentation/widgets/plank_button.dart';
 import 'package:benim_masalim/presentation/widgets/shrunk_hit_area.dart';
 import 'package:benim_masalim/presentation/widgets/sign_button.dart';
 import 'package:benim_masalim/services/flutter_story_service.dart';
@@ -303,6 +305,34 @@ void main() {
       expect(find.text(storySteps[1].title), findsOneWidget);
       semantics.dispose();
     });
+
+    testWidgets('her adımda başlık parşömenin rulolarına, "Kendi ... Yarat" yazısı tahtanın kenarlarına taşmaz',
+        timeout: const Timeout(Duration(seconds: 90)), (tester) async {
+      await _precache(tester, ['tema_kutusu.webp', 'arkaplan.jpg', 'arkaplan_tema.webp', 'buton_kendi_tema.webp']);
+      for (final size in const [Size(360, 780), Size(390, 844)]) {
+        phone(tester, size.width, size.height);
+        final cx = size.width / 2;
+        // Parşömen: ekranın %75'i; kâğıt, görselin ortadaki %74'ü (rulolar iki yanda %13).
+        final pw = size.width * 0.75;
+        final paper = (left: cx - pw / 2 + pw * 0.13, right: cx + pw / 2 - pw * 0.13);
+        // Tahta: 400 px'lik görselin x 141–632 / 801 arası; köşe süsleri için 12 px pay.
+        final plank = (left: cx - 200 + 400 * 141 / 801 + 12, right: cx - 200 + 400 * 633 / 801 - 12);
+        for (var i = 0; i < storySteps.length; i++) {
+          final step = storySteps[i];
+          await tester.pumpWidget(MaterialApp(
+              home: StorySelectionScreen(key: ValueKey('$size$i'), request: _req, stepIndex: i, creditsLookup: () async => null)));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.takeException(), isNull, reason: '$size ${step.title}');
+
+          final title = tester.getRect(find.text(step.title));
+          expect(title.left >= paper.left && title.right <= paper.right, isTrue,
+              reason: '$size: "${step.title}" parşömenden taşıyor ($title, kâğıt $paper)');
+          final custom = tester.getRect(find.text(step.customButtonText));
+          expect(custom.left >= plank.left && custom.right <= plank.right, isTrue,
+              reason: '$size: "${step.customButtonText}" tahtadan taşıyor ($custom, tahta $plank)');
+        }
+      }
+    });
   });
 
   group('okuma ekranı', () {
@@ -399,12 +429,12 @@ void main() {
       phone(tester, 390, 844);
       await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
       await _settleIo(tester);
-      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun basın.'), findsOneWidget);
 
       GlobalState.profiles.add(ChildProfile(id: 'can', name: 'Can', age: 7, gender: 'erkek'));
       await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
       await _settleIo(tester);
-      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun basın.'), findsOneWidget);
     });
 
     testWidgets('profil: başarım kartları küçük ekranda ve büyük yazıda taşmaz', timeout: const Timeout(Duration(seconds: 90)),
@@ -509,7 +539,25 @@ void main() {
           )));
       await tester.pumpWidget(const MaterialApp(home: LibraryScreen(key: ValueKey('yeni'))));
       await _pumpUntil(tester, () => find.text('Büyük Şato Macerası').evaluate().isNotEmpty);
-      expect(find.text('PDF olarak indirmek ya da silmek için masalın üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('PDF olarak indirmek ya da silmek için masalın üzerine uzun basın.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('kütüphane: başlık Profiller gibi; plaka resmi yok, "Kütüphanem" geri butonunun hemen yanında', (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg']);
+      phone(tester, 390, 844);
+      await tester.pumpWidget(const MaterialApp(home: LibraryScreen()));
+      await _pumpUntil(tester, () => find.textContaining('Henüz kaydedilmiş').evaluate().isNotEmpty);
+
+      final plaque = find.byWidgetPredicate((w) =>
+          w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.contains('masal_resim_1'));
+      expect(plaque, findsNothing);
+
+      final back = tester.getRect(find.byType(MagicIconButton));
+      final title = tester.getRect(find.text('Kütüphanem'));
+      expect(title.left - back.right, closeTo(12, 1)); // Profiller'daki gibi 12 piksel boşluk
+      expect(title.center.dy, closeTo(back.center.dy, 2)); // aynı satırda
+      expect(tester.widget<Text>(find.text('Kütüphanem')).style!.fontSize, 28);
       expect(tester.takeException(), isNull);
     });
   });
@@ -582,23 +630,33 @@ void main() {
       }
     });
 
-    testWidgets('butonlar tabela: ekranın yüzde 84 genişliğinde, üç buton alt alta ve ekrana sığar', (tester) async {
-      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_ahsap_yeni.webp', 'buton_gumus_yeni.webp', 'buton_koyu_yeni.webp']);
+    testWidgets('butonlar açık tahta (buton_kendi_tema): büyük değil; aralarındaki boşluk ana menüdekiyle aynı, ekrana sığar',
+        (tester) async {
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_kendi_tema.webp']);
       for (final size in const [Size(390, 844), Size(412, 915), Size(360, 780)]) {
         phone(tester, size.width, size.height);
         await tester.pumpWidget(MaterialApp(home: StorySaveScreen(request: _req, pages: pagesArg)));
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull, reason: '$size');
 
-        final buttons = find.byType(SignButton);
+        expect(find.byType(SignButton), findsNothing, reason: '$size: eski büyük tabelalar kalmamalı');
+        final buttons = find.byType(PlankButton);
         expect(buttons, findsNWidgets(3), reason: '$size: Masalı Kaydet + PDF Olarak İndir + Kaydetme');
+        final assets = tester
+            .widgetList<Image>(find.descendant(of: buttons.first, matching: find.byType(Image)))
+            .map((i) => (i.image as AssetImage).assetName)
+            .toSet();
+        expect(assets, {'assets/images/buton_kendi_tema.webp'}, reason: '$size');
+
         final save = tester.getRect(buttons.at(0));
         final pdf = tester.getRect(buttons.at(1));
         final discard = tester.getRect(buttons.at(2));
-        expect(save.width, closeTo(size.width * 0.84, 1), reason: '$size: buton eskisinden küçük kalmamalı');
-        expect(save.height, greaterThan(95), reason: '$size: buton yüksekliği');
-        expect(pdf.top, greaterThan(save.bottom - 1), reason: '$size: butonlar alt alta olmalı, binmemeli');
-        expect(discard.top, greaterThan(pdf.bottom - 1), reason: '$size: butonlar alt alta olmalı, binmemeli');
+        // Tahta, seçim ekranındaki "Kendi seçeneğini oluştur" tahtası boyunda (~ekranın %63'ü, ~55 px).
+        expect(save.width, closeTo(size.width * 0.63, 1), reason: '$size: buton genişliği');
+        expect(save.height, lessThan(65), reason: '$size: buton fazla büyük olmamalı');
+        // Ana menüde tabelalar arası boşluk ekran yüksekliğinin %1,3'ü (buttonGap); burada da aynı.
+        expect(pdf.top - save.bottom, closeTo(size.height * 0.013, 0.5), reason: '$size: üst boşluk');
+        expect(discard.top - pdf.bottom, closeTo(size.height * 0.013, 0.5), reason: '$size: alt boşluk');
         // Kaydırmadan, hepsi ekranda.
         expect(Rect.fromLTWH(0, 0, size.width, size.height).contains(discard.bottomRight), isTrue, reason: '$size: alttaki buton ekran dışında ($discard)');
         expect(find.text('Masalı Kaydet'), findsOneWidget);
@@ -608,7 +666,7 @@ void main() {
     });
 
     testWidgets('kayıt başarısız olursa çocuğa TEKNİK hata metni gösterilmez; anlaşılır mesaj çıkar, tekrar denenebilir', (tester) async {
-      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_ahsap_yeni.webp', 'buton_koyu_yeni.webp']);
+      await _precache(tester, ['arkaplan_iki_bulut.jpg', 'buton_kendi_tema.webp']);
       // Klasör yerine bir DOSYA veriyoruz: kayıt yazılamaz (disk hatası benzetimi).
       final notADir = File('${_root.path}/klasor_degil')..writeAsStringSync('x');
       SavedStoriesStore.useDirectory(Directory(notADir.path));

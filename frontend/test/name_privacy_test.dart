@@ -24,6 +24,34 @@ String _locative(String name) {
 }
 
 void main() {
+  group('özel ad yazımı (baş harf büyük)', () {
+    test('Türkçe kurallarıyla her kelimenin ilk harfi büyük, kalanı küçük', () {
+      const cases = {
+        'alperen': 'Alperen',
+        'ALPEREN': 'Alperen',
+        'ilgaz': 'İlgaz',
+        'ılgaz': 'Ilgaz',
+        'IŞIL': 'Işıl',
+        'İPEK': 'İpek',
+        'ayşe nur': 'Ayşe Nur',
+        '  mehmet   ali  ': 'Mehmet Ali',
+        'ayşe-nur': 'Ayşe-Nur',
+        'öykü': 'Öykü',
+        'çınar': 'Çınar',
+        'Ela': 'Ela',
+        '': '',
+      };
+      cases.forEach((input, expected) => expect(NamePrivacy.properName(input), expected, reason: input));
+    });
+
+    test('masala küçük harfle yazılmış ad da düzgün yazımla girer (cümle başında da)', () {
+      expect(
+        NamePrivacy.restore('Nisa kamp yerindeydi. Sonra Nisa güldü.', 'Nisa', 'alperen'),
+        'Alperen kamp yerindeydi. Sonra Alperen güldü.',
+      );
+    });
+  });
+
   group('yer tutucu ad tablosu', () {
     test('tablodaki her yer tutucu ad, durduğu ses sınıfına gerçekten uyar', () {
       for (final s in NamePrivacy.allStandIns) {
@@ -55,8 +83,10 @@ void main() {
     test('yer tutucuya gelen ekler gerçek ada da birebir uyar (tamlayan ve bulunma ekleri)', () {
       for (final (name, gender) in _names) {
         final standIn = NamePrivacy.standInFor(name, gender);
-        expect(NamePrivacy.restore(turkishGenitive(standIn), standIn, name), turkishGenitive(name), reason: name);
-        expect(NamePrivacy.restore(_locative(standIn), standIn, name), _locative(name), reason: name);
+        // Ad masala düzgün yazımla girer ("ELA" → "Ela").
+        final proper = NamePrivacy.properName(name);
+        expect(NamePrivacy.restore(turkishGenitive(standIn), standIn, name), turkishGenitive(proper), reason: name);
+        expect(NamePrivacy.restore(_locative(standIn), standIn, name), _locative(proper), reason: name);
       }
     });
 

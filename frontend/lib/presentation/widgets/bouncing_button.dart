@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/sound_helper.dart';
+
+export '../../utils/sound_helper.dart' show ButtonSound;
+
 class BouncingButton extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
@@ -10,12 +14,17 @@ class BouncingButton extends StatefulWidget {
   /// (geri, ileri, +, − gibi) verilmeli.
   final String? semanticLabel;
 
+  /// Basınca çalan ses: tahta görselli butonlarda [ButtonSound.wood], gümüş tabelada
+  /// [ButtonSound.metal]; diğer butonlar sessizdir.
+  final ButtonSound sound;
+
   const BouncingButton({
     super.key,
     required this.child,
     required this.onTap,
     this.onLongPress,
     this.semanticLabel,
+    this.sound = ButtonSound.none,
   });
 
   @override
@@ -53,6 +62,7 @@ class _BouncingButtonState extends State<BouncingButton>
 
   void _onTapUp(TapUpDetails details) {
     _controller.reverse(); // Bırakınca orijinal boyuta dön
+    SoundHelper.playButton(widget.sound);
     widget.onTap(); // Gerçek tıklama işlemini tetikle
   }
 

@@ -70,6 +70,21 @@ class NamePrivacy {
   /// Türkçe küçük harf: I → ı, İ → i (Dart'ın toLowerCase'i bunu yapmaz).
   static String turkishLower(String s) => s.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
 
+  /// Türkçe büyük harf: i → İ, ı → I (Dart'ın toUpperCase'i bunu yapmaz).
+  static String turkishUpper(String s) => s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+
+  /// Özel ad yazımı: her kelimenin ilk harfi büyük, kalanı küçük (Türkçe kurallarıyla).
+  /// "alperen" → "Alperen", "ayşe nur" → "Ayşe Nur", "ALİ" → "Ali", "ılgaz" → "Ilgaz",
+  /// "ayşe-nur" → "Ayşe-Nur". Fazla boşluklar teke iner. Ad masala da bu yazımla girer.
+  static String properName(String name) {
+    final single = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return single.replaceAllMapped(RegExp(r'\p{L}+', unicode: true), (m) {
+      final word = m.group(0)!;
+      final first = String.fromCharCode(word.runes.first);
+      return turkishUpper(first) + turkishLower(word.substring(first.length));
+    });
+  }
+
   /// Adın ses sınıfı (ekleri belirleyen son kelimesine göre).
   static NameSound soundOf(String name) {
     final words = name.trim().split(RegExp(r'\s+'));
@@ -226,7 +241,8 @@ class NamePrivacy {
   /// Gelen masal metnindeki yer tutucu adı gerçek adla değiştirir (ekler aynen kalır). [echoes],
   /// [echoedSuffixes] sonucudur.
   static String restore(String text, String standIn, String realName, {Iterable<String> echoes = const []}) {
-    final name = realName.trim();
+    // Eski bir taslaktan gelen küçük harfli ad da masala düzgün yazımla girer.
+    final name = properName(realName);
     if (name.isEmpty || text.isEmpty || standIn == name) return text;
     final allowed = [
       _storyDiminutive,

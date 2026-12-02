@@ -159,7 +159,7 @@ void main() {
           box.left + cloud.right * box.width,
           box.top + cloud.bottom * box.height,
         );
-        final bubbleText = tester.getRect(find.textContaining('Sana özel masal').first);
+        final bubbleText = tester.getRect(find.textContaining('Size özel masal').first);
         final title = tester.getRect(find.textContaining('oluşturuluyor').first);
         final safe = Rect.fromLTRB(0, top, w, h - bottom);
 
@@ -270,7 +270,7 @@ void main() {
           kind: GenerationFailure.changeChoices));
       await _open(tester, service);
 
-      expect(find.text('Seçimlerini değiştirelim 🌈'), findsOneWidget);
+      expect(find.text('Seçimlerinizi değiştirelim 🌈'), findsOneWidget);
       expect(find.text('Tekrar Dene'), findsNothing);
 
       await tester.tap(find.text('Seçimlere dön'));

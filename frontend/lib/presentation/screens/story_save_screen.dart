@@ -9,8 +9,8 @@ import '../../services/story_illustrator.dart';
 import '../../services/story_pdf_export.dart';
 import '../widgets/bouncing_button.dart';
 import '../widgets/magic_snack.dart';
+import '../widgets/plank_button.dart';
 import '../widgets/routes.dart';
-import '../widgets/sign_button.dart';
 import '../widgets/story_cover.dart';
 import '../widgets/story_pdf_flow.dart';
 import 'library_screen.dart';
@@ -115,7 +115,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
       setState(() => _saving = false);
       showMagicSnack(
         ScaffoldMessenger.of(context),
-        'Masal kaydedilemedi. Telefonda boş yer olduğundan emin olup tekrar dene.',
+        'Masal kaydedilemedi. Telefonda boş yer olduğundan emin olup tekrar deneyin.',
       );
       return;
     }
@@ -167,7 +167,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
       onBusy: (busy) {
         if (mounted) setState(() => _exporting = busy);
       },
-      savedHint: 'Masalı uygulamada da saklamak istersen "Masalı Kaydet"e bas.',
+      savedHint: 'Masalı uygulamada da saklamak isterseniz "Masalı Kaydet"e basın.',
     );
   }
 
@@ -178,8 +178,11 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
     // Kapak, kısa ekranlarda küçülür (eskiden her ekranda ekran genişliğinin %70'iydi
     // ve 320x568 gibi ekranlarda içerik taşıyordu).
     final coverSide = math.min(w * 0.70, math.max(140.0, h * 0.30));
-    // Buton genişliği: telefonda ekranın %84'ü; tablette içerik 9:16 genişliğini aşmaz (ana menüdeki gibi).
-    final buttonWidth = math.min(w, h * 0.5625) * 0.84;
+    // Tahta buton genişliği: telefonda ekranın %63'ü (seçim ekranındaki "Kendi seçeneğini oluştur"
+    // tahtasıyla aynı boyda); tablette içerik 9:16 genişliğini aşmaz (ana menüdeki gibi).
+    final buttonWidth = math.min(w, h * 0.5625) * 0.63;
+    // Butonlar arası: ana menüdeki tabelaların arasıyla aynı (loading_animation_screen.dart, buttonGap).
+    final buttonGap = h * 0.013;
     // Resimsiz masalda (imagePath boş) kapak alanında kitap simgeli yer tutucu görünür.
     final cover = widget.pages.isNotEmpty
         ? StoryImages.provider(widget.pages.first['imagePath'] as String)
@@ -238,7 +241,7 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Bu harika macerayı kaydetmek ister misin?",
+                    "Bu harika macerayı kaydetmek ister misiniz?",
                     style: GoogleFonts.ebGaramond(
                       fontSize: 18,
                       color: const Color(0xFF5C3A16),
@@ -269,43 +272,31 @@ class _StorySaveScreenState extends State<StorySaveScreen> {
 
                   SizedBox(height: math.min(28.0, h * 0.035)),
 
-                  // Ahşap tabela butonlar (ana menüdekilerle aynı). Eskiden saydam kenar boşluğu çok
-                  // olan küçük bir görsel kullanılıyordu; tahta, kutusunun yarısından azını kaplıyordu.
+                  // Açık renk tahta butonlar (buton_kendi_tema.webp). Eskiden ana menüdeki büyük
+                  // tabelalar kullanılıyordu; bu ekranda fazla büyük duruyorlardı.
                   SizedBox(
                     width: buttonWidth,
                     child: Column(
                       children: [
-                        SignButton(
-                          asset: 'assets/images/buton_ahsap_yeni.webp',
+                        PlankButton(
                           label: _saving ? 'Kaydediliyor...' : 'Masalı Kaydet',
-                          textColor: const Color(0xFFFFF0D0),
-                          shadowColor: const Color(0xCC3A2208),
-                          textLeftFraction: 0.22,
                           onTap: _busy ? () {} : _saveAndGoToLibrary,
                         ),
-                        SizedBox(height: math.min(18.0, h * 0.022)),
+                        SizedBox(height: buttonGap),
                         // PDF yalnızca burada, masalın sonunda indirilir (paylaşma yok, yalnızca kaydetme).
                         if (StoryPdfExporter.isSupported) ...[
                           Opacity(
                             // Resimler beklenirken ya da PDF hazırlanırken soluk: basınca nedenini söyler.
                             opacity: _exporting || _imagesPending ? 0.65 : 1,
-                            child: SignButton(
-                              asset: 'assets/images/buton_gumus_yeni.webp',
+                            child: PlankButton(
                               label: _pdfLabel,
-                              textColor: const Color(0xFF3E4A55),
-                              shadowColor: const Color(0x88FFFFFF),
-                              textLeftFraction: 0.22,
                               onTap: _busy ? () {} : _downloadPdf,
                             ),
                           ),
-                          SizedBox(height: math.min(18.0, h * 0.022)),
+                          SizedBox(height: buttonGap),
                         ],
-                        SignButton(
-                          asset: 'assets/images/buton_koyu_yeni.webp',
+                        PlankButton(
                           label: 'Kaydetme',
-                          textColor: const Color(0xFFF5D9A8),
-                          shadowColor: const Color(0xCC241202),
-                          textLeftFraction: 0.22,
                           onTap: _busy ? () {} : _discardAndGoHome,
                         ),
                       ],

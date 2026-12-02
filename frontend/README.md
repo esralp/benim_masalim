@@ -40,10 +40,11 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
   resmi cevabın içinde alabilen sürüm (1.0.6'dan sonrası) olmalı; eski sürümler resimsiz masal alır. Resim hizmeti
   (fal.ai) ebeveyn bilgilendirmesinde, Hakkında ekranında, gizlilik politikasında ve kullanım koşullarında
   anlatılıyor. `IMAGES_ENABLED = true` yapmadan ÖNCE:
-  1. **fal.ai koşulları netleşmeli:** son kullanıcılar için 18 yaş şartı var
-     (`../docs/hukuki-inceleme-notlari.md`, "Resimli masallar"). Yazılı onay alınamazsa başka sağlayıcı;
-     sağlayıcı değişirse `backend/functions/images.js`, bütün metinler ve testler güncellenmeli.
-  2. fal.ai kredisi yüklenmeli.
+  1. **fal.ai yaş şartı:** son kullanıcılar için 18 yaş şartı var. Karar (2 Aralık 2026): kullanıcı ebeveyn
+     sayıldığı için yazılı onay istenmeyecek; kalan risk kabul edildi (`../docs/hukuki-inceleme-notlari.md`,
+     "Resimli masallar"). fal.ai itiraz ederse başka sağlayıcı; sağlayıcı değişirse `backend/functions/images.js`,
+     bütün metinler ve testler güncellenmeli.
+  2. fal.ai kredisi yüklenmeli (hesap kapanma riskine karşı küçük miktarlarla).
   3. **Gerçek bir masalla denenmeli** (hiç canlıda denenmedi): resimlerin `sync_mode` ile veri olarak
      döndüğü, her resmin ne kadar sürdüğü (ilk iki resim beklenirken kullanıcı ne kadar bekliyor),
      `safety_tolerance: "1"` filtresinin sonuçları ve kahramanın sayfalar arasında aynı kalması. Beklenen veri
@@ -93,8 +94,11 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
   böylece Türkçe ekler doğru kalır. Bildirimlerden ad "[ad]" olarak çıkarılır. `test/name_privacy_test.dart`.
   Ebeveynin yazdığı seçimlerde iki isimli çocuğun tek adı, birleşik ekler, Türkçe büyük/küçük harf ve (3 harf ve
   üzeri adlarda) Türkçe karaktersiz yazım da yakalanır. Takma adlar ve yanlış yazımlar YAKALANAMAZ; kutudaki
-  "Kişisel bilgi yazma" uyarısı bu yüzden kalmalı. Gizleme bilerek geniş, hikâyeye geri koyma sıkıdır ("Durum",
+  "Kişisel bilgi yazmayın" uyarısı bu yüzden kalmalı. Gizleme bilerek geniş, hikâyeye geri koyma sıkıdır ("Durum",
   "Mertçe" gibi kelimeler bozulmasın). Hazır seçenekler değiştirilmez.
+  Ad nasıl yazılırsa yazılsın baş harfi büyük kaydedilir ve masala öyle girer (`NamePrivacy.properName`:
+  "alperen" → "Alperen", "ilgaz" → "İlgaz"); eski profiller açılışta bir kez düzeltilir. Önceden kaydedilmiş
+  masalların metni değiştirilmez.
 - **Yetişkin kapısı YOK:** kullanıcı kararıyla (23 Kasım 2026) uygulamanın hiçbir yerinde çarpma sorusu
   yok (ebeveyn bilgilendirmesi, satın alma, dış bağlantılar). Satın almayı Google Play'in ekranı onaylatır;
   metinler ebeveynlere Play Store'da satın alma kimlik doğrulamasını açmayı önerir.
@@ -107,6 +111,13 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
   çerçeve). Düz siyah ok kullanılmaz; `test/magic_dialog_test.dart` denetler.
 - **Hata mesajları:** kullanıcıya ham hata metni (`$e`) gösterilmez; teknik ayrıntı `debugPrint` ile
   konsola yazılır. `test/magic_dialog_test.dart` denetler.
+- **Hitap "siz":** uygulamayı ebeveyn kullandığı için bütün cümleler, mesajlar, başlıklar ve başarım
+  açıklamaları "siz" ile yazılır ("Lütfen tekrar deneyin", "Temanızı Seçin!", "Masalınız hazır"). Sunucudan
+  gelen mesajlar da öyle (`backend/functions`). Kısa düğme etiketleri Türkçe arayüz alışkanlığıyla yalın kalır
+  ("Kaydet", "Vazgeç", "Tekrar dene", "Okudum, devam et"). Kullanıcı kararı, 3 Aralık 2026.
+- **Sayı ekleri:** "3'ten 2 kaldı" gibi sayıya gelen ekler için `withAblative` (`lib/utils/turkish_number.dart`).
+- **Okuma sayısı:** profildeki sayı ve okuma başarımları, kaç masalın değil, masalların toplam kaç kez sonuna
+  kadar okunduğunu sayar ("Okuma sayısı").
 - **Popup ve bildirimler:** uyarı pencereleri için `MagicDialog` (`widgets/magic_dialog.dart`),
   kısa bildirimler için `showMagicSnack` (`widgets/magic_snack.dart`), köşe düğmeleri için
   `MagicIconButton` kullanılır. Varsayılan `AlertDialog` ve `SnackBar` KULLANILMAZ; bunu
@@ -138,3 +149,17 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
   telefonlarda); akıcılığı `flutter run --profile` ile değerlendir. Profile modunda App Check yine
   debug sağlayıcısını kullanır (`kReleaseMode` false), yani masal üretimi de çalışır. `--release`
   derlemesi Play Integrity ister; Play Store dışından kurulunca masal üretimi "doğrulanamadı" der.
+- **Sesler (`assets/sounds/`):** `SoundHelper` (`lib/utils/sound_helper.dart`). Telefonda çalan
+  başka bir sesi (ör. ninni) durdurmadan onunla birlikte çalar.
+  - Buton sesleri yalnızca görseli tahta ya da gümüş olan butonlarda çalar (pencere butonları
+    sessiz); düşük gecikmeli oynatıcıyla. Hangi butonun hangi sesi çaldığını `test/button_sound_test.dart`
+    denetler. Yeni buton: `BouncingButton(sound: ButtonSound.wood)` ya da `SignButton`/`PlankButton`.
+  - `clickwood.wav`: açık ve koyu ahşap tabelalar ve açık renk tahta butonlar; %50 seste.
+    Kaynak: https://freesound.org/people/Christopherderp/sounds/342200/ ("Videogame Menu BUTTON
+    CLICK", Christopherderp), lisans **CC0**: ticari kullanım serbest, isim yazmak gerekmez.
+  - `clickmetal.wav`: gümüş tabela (ana menüde "Kütüphane"); %20 seste (tahta sesten ~8-10 dB güçlü).
+    Kaynak: https://freesound.org/people/mobeyee/sounds/394500/ ("Metal Click", mobeyee; 0,283 sn,
+    49 KB, dosyayla aynı). Lisans **CC BY 3.0**: ses sahibinin adı yazılmalı. Uygulamada "Hakkında ve
+    gizlilik" → "Sesler" bölümünde yazıyor (`test/about_screen_test.dart` denetler); bu satır silinirse
+    ses de çıkarılmalı.
+  - `page_flip.mp3`: okuma ekranında sayfa çevirme sesi. Kaynağı ve lisansı kayıtlı değil.

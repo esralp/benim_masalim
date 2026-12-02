@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/billing_service.dart';
+import '../../services/content_filter.dart';
 import '../../services/credits_service.dart';
 import '../../services/pending_story_request.dart';
 import '../widgets/bouncing_button.dart';
@@ -502,6 +503,7 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                     offset: const Offset(0, -60),
                     child: BouncingButton(
                       onTap: _showCustomOptionPopup,
+                      sound: ButtonSound.wood, // tahta buton (buton_kendi_tema.webp)
                       child: Center(
                       child: SizedBox(
                         width: 400,
@@ -533,13 +535,22 @@ class _StorySelectionScreenState extends State<StorySelectionScreen> {
                               child: Center(
                                 child: Transform.translate(
                                   offset: const Offset(-6, 6), // Optik denge: K harfinin kuyruğu ve düğmenin gölgesi nedeniyle görsel merkez kullanıldı.
-                                  child: Text(
-                                    _step.customButtonText,
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.berkshireSwash(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF4A2B0F),
+                                  // Tahtanın yazı alanı ~220 px (köşe süsleri hariç); uzun yazı ("Kendi Kahramanınızı Yaratın")
+                                  // taşmasın diye tek satırda hafifçe küçültülür, kısalar 18 punto kalır.
+                                  child: SizedBox(
+                                    width: 212,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        _step.customButtonText,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        style: GoogleFonts.berkshireSwash(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF4A2B0F),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -615,15 +626,37 @@ class _CustomOptionDialog extends StatefulWidget {
 class _CustomOptionDialogState extends State<_CustomOptionDialog> {
   final _controller = TextEditingController();
 
+  /// Yazılan sözcük çocuğa uygun değildi: kutu temizlenir ve içinde uyarı görünür
+  /// (pencere açık kalır). Yeniden yazmaya başlayınca uyarı kalkar.
+  bool _rejected = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_clearRejection);
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_clearRejection);
     _controller.dispose();
     super.dispose();
   }
 
+  void _clearRejection() {
+    if (_rejected && _controller.text.isNotEmpty) setState(() => _rejected = false);
+  }
+
   void _submit() {
     final value = _controller.text.trim();
-    if (value.isNotEmpty) Navigator.of(context).pop(value);
+    if (value.isEmpty) return;
+    // Küfür ve uygunsuz sözcükler masala gitmez (sunucu da aynı listeyle ikinci kez denetler).
+    if (ContentFilter.isBlocked(value)) {
+      _controller.clear();
+      setState(() => _rejected = true);
+      return;
+    }
+    Navigator.of(context).pop(value);
   }
 
   @override
@@ -688,9 +721,9 @@ class _CustomOptionDialogState extends State<_CustomOptionDialog> {
                                 counterText: '',
                                 // Yazılan seçenek yapay zekâya gider: soyad, adres, okul gibi kişisel bilgi
                                 // yazılmasın (gizlilik politikası ve kullanım koşullarında da yazıyor).
-                                hintText: 'Kişisel bilgi yazma',
+                                hintText: _rejected ? 'Bu kelime olmaz' : 'Kişisel bilgi yazmayın',
                                 hintStyle: GoogleFonts.fredoka(
-                                  color: const Color(0x995D3A1A),
+                                  color: _rejected ? const Color(0xFFB3261E) : const Color(0x995D3A1A),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -744,8 +777,10 @@ class _CustomOptionDialogState extends State<_CustomOptionDialog> {
                             alignment: Alignment.center,
                             child: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: _controller,
+                              // Boşken hafif soluk ("henüz eklenemez") ama okunur kalır; 0.45'te
+                              // yeşil butonun içinde kayboluyordu.
                               builder: (context, value, child) => Opacity(
-                                opacity: value.text.trim().isEmpty ? 0.45 : 1.0,
+                                opacity: value.text.trim().isEmpty ? 0.75 : 1.0,
                                 child: child,
                               ),
                               child: Text(
@@ -755,6 +790,11 @@ class _CustomOptionDialogState extends State<_CustomOptionDialog> {
                                   color: const Color(0xFFFFE492),
                                   fontSize: isFirstStep ? 16 : 15,
                                   fontWeight: isFirstStep ? FontWeight.w600 : FontWeight.bold,
+                                  // Koyu yeşil gölge: açık sarı yazı butonun parlak yeşilinden ayrılsın.
+                                  shadows: const [
+                                    Shadow(color: Color(0xFF0F3D1A), offset: Offset(0, 1.5), blurRadius: 2),
+                                    Shadow(color: Color(0x990F3D1A), blurRadius: 4),
+                                  ],
                                 ),
                               ),
                             ),

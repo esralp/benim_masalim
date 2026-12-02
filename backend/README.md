@@ -17,7 +17,10 @@ Masal hakları ve ödeme sisteminin kuralları, güvenliği ve kurulumu: **`docs
 
 Hepsi sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
 (yani Play Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder. Masal yazdırma ve satın
-alma çağrılarında App Check jetonu tek kullanımlıktır.
+alma çağrılarında App Check jetonu tek kullanımlıktır. Firebase daha önce kullanılmış bir jetonu
+kendisi reddetmez, yalnızca `request.app.alreadyConsumed` ile işaretler; reddi
+`rejectReplayedAppCheckToken` (index.js) yapar. Yeni bir korumalı fonksiyon eklenirse ilk satırına bu
+çağrı konmalı (`test/generate-story.test.js` denetler).
 
 ## Ön koşullar
 - Node.js 22
@@ -67,6 +70,10 @@ ve Anthropic harcama limiti.
 **YAYINDAN ÖNCE:** `.env` dosyasını sil (iki ayar da varsayılana döner: App Check açık, günlük fren 20),
 tekrar deploy et ve aşağıdaki
 App Check adımlarını (SHA parmak izleri, Play Integrity) tamamla.
+
+**Durum (2026-12-03):** App Check 14 günlük kapalı Play testi bitince açılacak; o zamana kadar `.env`'de
+`APP_CHECK_ENFORCEMENT=off` duruyor. Açmadan önce Play Integrity, "Firebase App Check Token Verifier" rolü ve
+emülatör/geliştirme telefonlarının debug jetonları hazır olmalı; sonra `.env` silinip deploy edilir.
 
 ## 2. API anahtarları (Secret Manager)
 Anahtarlar kodda değil, Google Cloud Secret Manager'da saklanır:
@@ -201,11 +208,17 @@ için `firebase deploy --only functions,firestore` kullan.
 
 ## Çocuğa uygun olmayan girdiler
 "Kendi ... Yarat" kutuları serbest metin alır. `functions/validation.js` içinde
-talimat benzeri ifadeler ve açıkça uygunsuz sözcükler (tam eşleşmeyle) reddedilir.
-Liste bilerek kısa: "kan", "savaş", "silah" gibi masallarda meşru geçebilen
-sözcükleri system prompt yönetir. Listeyi büyütmek istersen `BLOCKED_WORDS` ve
-`BLOCKED_PHRASES`'ı düzenle ve `npm test` ile "meşru sözcükler engellenmiyor"
-testinin geçtiğinden emin ol.
+talimat benzeri ifadeler (`BLOCKED_PHRASES`) ve `functions/blocked_words.json`
+listesindeki uygunsuz sözcükler reddedilir. Madde ve şiddet sözcükleri tam
+eşleşir ("Kumarbaz Kedi" geçer); küfürler kelime başından eşleşir, böylece ekli,
+bitişik, harfleri ayrık ya da uzatılmış hâlleri de yakalanır. "kan", "savaş",
+"silah" gibi masallarda meşru geçebilen sözcükleri system prompt yönetir.
+
+Uygulama aynı listeyi `frontend/lib/services/content_filter.dart` içinde taşır ve
+"Ekle"ye basıldığı anda denetler; çocuğun adı sunucuya gitmediği için ad yalnızca
+orada denetlenir. Listeyi değiştirirken ikisini birlikte değiştir, örnekleri
+`functions/test/blocked_words_cases.json`'a ekle; `npm test` ve `flutter test`
+iki listenin aynı olduğunu ve masum sözcüklerin engellenmediğini denetler.
 
 ## Resimleri açmak
 `functions/config.js` içinde `IMAGES_ENABLED = true` yapıp deploy edilir. Önce `../frontend/README.md`

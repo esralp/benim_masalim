@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -123,7 +122,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       builder: (ctx) => MagicDialog(
         icon: Icons.menu_book_rounded,
         title: story.title,
-        message: 'Bu masalla ne yapmak istersin?',
+        message: 'Bu masalla ne yapmak istersiniz?',
         actions: [
           MagicDialogAction(
             'PDF Olarak İndir',
@@ -198,7 +197,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final cover = StoryImages.provider(story.coverImagePath);
     return Semantics(
       button: true,
-      label: '${story.title}, ${_formatDate(story.createdAt)}. $_longPressAction için uzun bas.',
+      label: '${story.title}, ${_formatDate(story.createdAt)}. $_longPressAction için uzun basın.',
       child: GestureDetector(
         onTap: () => _openStory(story),
         onLongPress: () => _showStoryOptions(story), // Uzun basınca: PDF / Sil
@@ -249,47 +248,34 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _buildBanner(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // ─── GÖLGE KATMANI ───
-        Transform.translate(
-          offset: const Offset(0, 9),
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 11.0, sigmaY: 11.0),
-            child: Image.asset(
-              'assets/images/masal_resim_1.webp',
-              width: w * 0.78,
-              fit: BoxFit.contain,
-              color: const Color(0x8C5C3A14),
-              colorBlendMode: BlendMode.srcIn,
+  /// Üst bar: geri butonu ve hemen yanında "Kütüphanem" (Profiller ekranıyla aynı düzen).
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+      child: Row(
+        children: [
+          MagicIconButton.back(onTap: _goBack),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              'Kütüphanem',
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.berkshireSwash(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF4A2B0F),
+                shadows: [
+                  const Shadow(
+                    color: Colors.black26,
+                    blurRadius: 2.0,
+                    offset: Offset(0, 1),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        // ─── GERÇEK PLAKA RESMİ ───
-        Image.asset(
-          'assets/images/masal_resim_1.webp',
-          width: w * 0.78,
-          fit: BoxFit.contain,
-        ),
-        Text(
-          'Kütüphanem',
-          style: GoogleFonts.berkshireSwash(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF4A2B0F),
-            shadows: [
-              const Shadow(
-                color: Colors.black26,
-                blurRadius: 3.0,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -305,8 +291,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
           child: Text(
             StoryPdfExporter.isSupported
-                ? 'PDF olarak indirmek ya da silmek için masalın üzerine uzun bas.'
-                : 'Bir masalı silmek için üzerine uzun bas.',
+                ? 'PDF olarak indirmek ya da silmek için masalın üzerine uzun basın.'
+                : 'Bir masalı silmek için üzerine uzun basın.',
             textAlign: TextAlign.center,
             style: GoogleFonts.berkshireSwash(
               fontSize: 12,
@@ -373,8 +359,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             SafeArea(
               child: Column(
                 children: [
-                  const SizedBox(height: 10),
-                  _buildBanner(context),
+                  _buildHeader(),
                   Expanded(
                     child: FutureBuilder<List<SavedStory>>(
                       future: _storiesFuture,
@@ -393,7 +378,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         final stories = snapshot.data ?? [];
                         if (stories.isEmpty) {
                           return _buildMessage(
-                            'Henüz kaydedilmiş bir masalın yok.\nBir macera yarat, burada saklayalım!',
+                            'Henüz kaydedilmiş bir masalınız yok.\nBir macera yaratın, burada saklayalım!',
                           );
                         }
                         return _withHint(GridView.builder(
@@ -414,15 +399,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                   ),
                 ],
-              ),
-            ),
-
-            // ─── GERİ BUTONU ───
-            Positioned(
-              top: 12,
-              left: 0, // "Kütüphanem" plakasına değmesin diye sola yaslı
-              child: SafeArea(
-                child: MagicIconButton.back(onTap: _goBack),
               ),
             ),
 

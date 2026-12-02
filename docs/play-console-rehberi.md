@@ -41,6 +41,7 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
    kullanıcıları.
 8. **Backend'i yayın moduna al:** `backend/functions/.env` dosyasını sil →
    `firebase deploy --only functions,firestore` → `node test_backend.js` (✅ GÜVENLİ görmelisin).
+   (2026-12-03 kararı: App Check 14 günlük kapalı test bitince açılır; o zamana kadar `.env` duruyor.)
    Bu adımdan sonra App Check zorunlu, masal üretimi ve satın alma tek kullanımlık jeton ister,
    günlük cihaz freni 20'dir.
 9. **Dahili testten kur ve dene:** masal üret (3 hediye masal), oku, kaydet, kütüphaneden aç, bildir;
@@ -79,11 +80,28 @@ uygulama içinde kendiliğinden açılır). İncelemeci için not: ilk masaldan 
 Yalnızca **Türkiye** (gizlilik politikası buna göre yazıldı; başka ülke eklenirse COPPA/GDPR için politika ve uygulama yeniden ele alınmalı).
 
 ### Hedef kitle ve içerik
-- Uygulama çocuklar için (profillerde 1–12 yaş). Çocukların gerçekten kullanacağı yaş gruplarını seç
-  (ör. **5 yaş ve altı, 6–8, 9–12**). 13 yaş altı herhangi bir grup seçilince uygulama **Aileler
-  politikasına** tabi olur; bu beklenen durumdur.
-- "Çocuklara yönelik değil" seçmek bu kuralları atlatmaz: görseller ve içerik çocuklara hitap ettiği
-  için uygulama reddedilebilir.
+Karar (2026-12-02): hedef yaş grupları **5 yaş ve altı, 6–8, 9–12** (uygulamadaki profiller 1–12 yaş).
+13+, 16–17, 18+ ve karma kitle (çocuk + yetişkin) **seçilmez**.
+
+- Uygulamayı **ebeveyn kullanır**: masalı o oluşturur, okur, satın alır. Masalı dinleyen çocuktur. Google'ın
+  "5 yaş ve altı" ölçütü zaten "ebeveynlere açık bir rol ya da ebeveynlere açık bilgi" istiyor; yani bu durum
+  çocuk kategorisine uygun. Mağaza metni ve uygulama içi metinler ebeveyne "siz" diye hitap eder ("Çocuğunuza özel masal",
+  "Masalınız hazır" gibi; 2026-12-03 kararı).
+- "Çocuklara yönelik değil" ya da yalnızca 18+ seçmek kuralları atlatmaz: Google beyana değil görsel ve içeriğe
+  de bakar (oyuncak ayı, masal görselleri). Uygulama reddedilebilir; yanlış beyan kaldırma ya da askıya almaya yol açar.
+- 13 yaş altı grup seçildiği için uygulama **Aileler politikasına** tabidir. 2026-12-02 itibarıyla karşılananlar:
+  - Reklam yok; paylaşma ya da sosyal özellik yok.
+  - Reklam kimliği (AD_ID) ve konum izni yok (release APK'nın izinleri kontrol edildi).
+  - Android ID'den türetilen cihaz numarası gizlilik politikasında yazıyor.
+  - "Korkunç" tonu masal talimatında "asla gerçekten korkutma" diye yumuşatılıyor.
+  - Yetişkin kontrolü (ebeveyn kapısı) yalnızca çocukların kişisel bilgi paylaşabildiği sosyal özelliklerde
+    gerekli; uygulamada böyle bir özellik ve ebeveyn kapısı yok.
+- Reklam, paylaşma, analitik ya da reklam SDK'sı, konum gibi bir şey eklenirse bu bölüm yeniden ele alınmalı.
+- fal.ai'ın "son kullanıcı 18+" şartı: kullanıcı ebeveyn sayıldığı için yazılı onay istenmeyecek (2026-12-02 kararı,
+  ayrıntı `docs/hukuki-inceleme-notlari.md` "Resimli masallar").
+
+Kaynak: [Hedef kitle ayarları](https://support.google.com/googleplay/android-developer/answer/9867159),
+[Aileler politikası](https://support.google.com/googleplay/android-developer/answer/9893335).
 
 ### İçerik derecelendirmesi (IARC anketi)
 Dürüst ve temkinli cevap ver:
@@ -147,7 +165,7 @@ Benim Masalım, çocuğunuzu masalın kahramanı yapan bir masal uygulamasıdır
 Çocuğunuz temayı, mekânı, görevi, masaldan çıkacak dersi, masalın tonunu, mevsimi ve yol arkadaşını seçer; yapay zekâ bu seçimlere ve çocuğunuzun yaşına göre ona özel, sayfa sayfa okunan bir masal yazar. Çocuğunuzun adı bize ve yapay zekâ hizmetine gönderilmez; masala telefonunuzda eklenir.
 
 • Sihirli kazana fırlat: Seçimler ayıcığın kazanına sürüklenerek ya da dokunarak yapılır.
-• Kendi seçeneğini yaz: Hazır seçenekler yetmezse çocuğunuz kendi fikrini ekleyebilir.
+• Kendi seçeneğinizi yazın: Hazır seçenekler yetmezse çocuğunuzla birlikte kendi fikrinizi ekleyebilirsiniz.
 • Kütüphane: Beğendiğiniz masalları kaydedin, istediğiniz zaman yeniden okuyun.
 • Birden çok kahraman: Kardeşler için ayrı profiller oluşturun.
 • Başarılar: Okudukça ve yeni temalar denedikçe rozetler kazanın.

@@ -131,7 +131,7 @@ void main() {
     });
   });
 
-  group('"Okunan masal" sayacı', () {
+  group('"Okuma sayısı" sayacı', () {
     testWidgets('sadece açmak sayılmaz; son sayfaya ulaşınca bir kez artar', (tester) async {
       phoneSize(tester);
       await _openReading(tester, isSavedStory: true, pageCount: 3);

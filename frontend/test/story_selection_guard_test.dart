@@ -154,8 +154,8 @@ void main() {
 
     expect(find.text('Yetişkin Kapısı'), findsNothing);
     expect(billing.bought, [kStoryProductId]);
-    expect(find.text('Temanı Seç!'), findsOneWidget, reason: 'sihirbazda kalınmalı');
-    expect(find.text('Masal hakkın eklendi ✨'), findsOneWidget);
+    expect(find.text('Temanızı Seçin!'), findsOneWidget, reason: 'sihirbazda kalınmalı');
+    expect(find.text('Masal hakkınız eklendi ✨'), findsOneWidget);
   });
 
   testWidgets('hakkı olan kullanıcıya pencere gösterilmez', (tester) async {
@@ -168,7 +168,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Yeni bir masal için'), findsNothing);
-    expect(find.text('Temanı Seç!'), findsOneWidget);
+    expect(find.text('Temanızı Seçin!'), findsOneWidget);
   });
 
   testWidgets('hak durumu alınamazsa (null) sessizce devam edilir', (tester) async {
@@ -178,7 +178,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Yeni bir masal için'), findsNothing);
-    expect(find.text('Temanı Seç!'), findsOneWidget);
+    expect(find.text('Temanızı Seçin!'), findsOneWidget);
   });
 
   testWidgets('özel seçenek penceresi: boşken "Ekle" soluk, yazınca belirgin; Vazgeç kapatır', (tester) async {
@@ -191,7 +191,10 @@ void main() {
     expect(find.text('Masal Dünyam'), findsOneWidget);
 
     double addOpacity() => tester.widget<Opacity>(find.ancestor(of: find.text('Ekle'), matching: find.byType(Opacity))).opacity;
-    expect(addOpacity(), lessThan(1));
+    // Soluk ama okunur: 0.45'te yeşil butonun içinde kayboluyordu.
+    expect(addOpacity(), allOf(lessThan(1), greaterThanOrEqualTo(0.7)));
+    expect(tester.widget<Text>(find.text('Ekle')).style?.shadows, isNotEmpty,
+        reason: 'açık sarı yazı yeşil butondan koyu gölgeyle ayrılmalı');
 
     await tester.enterText(find.byType(TextField), 'Sihirli Bahçe');
     await tester.pump();
@@ -200,6 +203,39 @@ void main() {
     await tester.tap(find.text('Vazgeç'), warnIfMissed: false);
     await tester.pumpAndSettle(); // Kapanış animasyonu bitince controller dispose edilir; hata vermemeli.
     expect(find.text('Masal Dünyam'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('özel seçenek penceresi: küfür eklenmez (kutu temizlenir, "Bu kelime olmaz"); masum seçimle devam edilir',
+      (tester) async {
+    phoneSize(tester);
+    await tester.pumpWidget(const MaterialApp(home: StorySelectionScreen(request: _baseRequest)));
+    await precacheShelf(tester);
+
+    await tester.tap(find.text(storySteps[0].customButtonText));
+    await tester.pumpAndSettle();
+    String? hint() => tester.widget<TextField>(find.byType(TextField)).decoration?.hintText;
+    expect(hint(), 'Kişisel bilgi yazmayın');
+
+    await tester.enterText(find.byType(TextField), 'Piçler Kralı');
+    await tester.tap(find.text('Ekle'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Masal Dünyam'), findsOneWidget, reason: 'pencere açık kalmalı');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(hint(), 'Bu kelime olmaz');
+    expect(find.text(storySteps[1].title), findsNothing, reason: 'sonraki adıma geçilmemeli');
+
+    // Yeniden yazmaya başlayınca uyarı kalkar; masum ama küfre benzeyen bir seçim kabul edilir.
+    await tester.enterText(find.byType(TextField), 'Sıkıcı Ders');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(hint(), 'Kişisel bilgi yazmayın');
+    await tester.enterText(find.byType(TextField), 'Sıkıcı Ders');
+    await tester.tap(find.text('Ekle'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Masal Dünyam'), findsNothing);
+    expect(find.text(storySteps[1].title), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -32,9 +32,13 @@ Performans testi: kullanıcı akıcılığı debug modunda yargılıyordu (çok 
 `flutter run --profile` kullandır; profile'da App Check debug sağlayıcısı olduğu için masal da çalışır
 (`--release` Play Integrity ister, Play dışından kurulunca "doğrulanamadı" der).
 
+GÜNCEL (2026-12-03): App Check 14 günlük kapalı test BİTİNCE açılacak (kullanıcı kararı; yayın öncesi diğer
+maddelerle birlikte hatırlat). `.env`'de `APP_CHECK_ENFORCEMENT=off` geri kondu (bir ara silinmişti), yani deploy'lar
+App Check'i kapalı tutar. Açarken: Play Integrity (uygulama imzalama SHA-256) + Token Verifier rolü + debug
+jetonları → `.env` sil → functions deploy. Tekrar oynatma koruması kodda hazır, yalnızca App Check açıkken çalışır.
 App Check geliştirme sırasında KAPATILDI (kullanıcının isteğiyle, uygulama yayında değil):
 `backend/functions/.env` içinde `APP_CHECK_ENFORCEMENT=off` ve `DAILY_STORY_LIMIT_PER_USER=1000`
-(git'e girmez; varsayılanlar: App Check AÇIK, günlük hak 5, bkz. `config.js`). Genel günlük sınır 300 hep geçerli. **Yayından önce** bu dosyayı silip `firebase deploy --only functions` yapmak ve
+(git'e girmez; varsayılanlar: App Check AÇIK, günlük cihaz freni 20, bkz. `config.js`). Genel günlük sınır 300 hep geçerli. **Yayından önce** bu dosyayı silip `firebase deploy --only functions` yapmak ve
 App Check'i (SHA parmak izleri, Play Integrity, Enforce) tamamlamak ŞART; kullanıcıya hatırlat.
 
 Yayın hazırlığı (2026-11-19, Play uyumluluk raporu sonrası): KODDA yapılanlar: reports 30 gün TTL
@@ -52,7 +56,7 @@ Ek hazırlananlar: gizlilik politikası TASLAĞI `backend/hosting/gizlilik.html`
 `firebase deploy --only hosting` → https://masal-app-35811.web.app/gizlilik; köşeli parantezli alanlar
 ve hukuki inceleme bekliyor), Play Console rehberi + mağaza metinleri `docs/play-console-rehberi.md`.
 Anthropic'in "Guidelines for organizations serving minors" rehberi var; yapay zekâ notu bu yüzden kalmalı.
-İçerik eksiği: 63 sihirbaz seçeneğinin 60'ında kendi görseli yok (orman yer tutucusu).
+İçerik eksiği (2026-11-19) GİDERİLDİ: 2026-12-03 kontrolünde 63 sihirbaz seçeneğinin hepsinin kendi görseli var.
 
 Gizlilik politikası (2026-11-20): Claude Artifact olarak yayında ve HERKESE AÇIK:
 https://claude.ai/artifact/TSLFLGZ1CG91gMbEvqhqyx (veri sorumlusu Albatix Software, developer@albatixsoft.com,
@@ -112,3 +116,29 @@ yapacak: `firebase hosting:sites:create benimmasalim` + `firebase deploy --only 
 değiştirmek. Claude artifact'leri yalnızca eski dahili sürümler için açık, artık güncellenmiyor. AAB 1.0.5 (+6).
 benimmasalim.web.app 2026-11-25 YAYINDA (3 sayfa 200, içerik doğrulandı).
 2026-11-25: benimmasalim.web.app/veri-silme sayfası + ana sayfa bağlantısı + uygulamada 'Silmek için' düğmesi (kDataDeletionUrl). AAB 1.0.6 (+7), commit 3ef364c pushlandı. Kapalı test 7 (1.0.6) 2026-11-25 incelemeye gönderildi (Alpha, Türkiye, benimmasalim listesi ~6 kişi → 12 gerekli). Play Veri güvenliği formu dolduruluyor (tüm veri türleri tamamlandı; finans/sağlık/tacir/mağaza ayarları da yapıldı), sırada mağaza girişi ve kapalı test.
+PLAY HEDEF KİTLE KARARI (2026-12-02, kullanıcı onayladı): yaş grupları 5 yaş ve altı, 6–8, 9–12; 18+ ve karma kitle seçilmez.
+Uygulamayı ebeveyn kullanır (oluşturur, okur, satın alır), masalı çocuk dinler; metinler ebeveyne hitap eder. Aileler politikası
+geçerli; reklam/paylaşma/AD_ID/konum yok, ebeveyn kapısı gerekmiyor (yalnızca sosyal özellikte şart). Ayrıntı:
+docs/play-console-rehberi.md "Hedef kitle ve içerik". fal.ai 18+ şartı: kullanıcı ebeveyn sayılır, yazılı onay istenmeyecek (2026-12-02 kararı, risk kabul). PDF indirme (2026-11-30, 5b6d9b1)
+yalnızca Android kaydetme penceresiyle telefona yazar, paylaşma değildir.
+SİMGE/MAĞAZA RENGİ MAVİ (2026-12-02, kullanıcı seçti): mor gece yerine gece mavisi (make_store_graphics.py SKY_IN #4B6DB2, SKY_OUT #112145;
+eski mor #6A4BB3/#1E1245). play_store görselleri + launcher katmanları yeniden üretildi, dart run flutter_launcher_icons çalıştı
+(Android+iOS simgeleri). Kullanıcı yapacak: Play Console'da simge-512 + tanitim-1024x500 yükle; telefondaki simge için yeni AAB.
+KÜFÜR FİLTRESİ (2026-12-02, kullanıcı istedi): ortak liste backend/functions/blocked_words.json + uygulamada lib/services/content_filter.dart
+(aynı liste; testler eşitliği ve ortak örnekleri test/blocked_words_cases.json denetler). Uygulama 'Kendi ... Yarat' penceresinde
+(kutu temizlenir, 'Bu kelime olmaz') ve Kahraman Ekle/Düzenle adında (snack) Ekle'ye basınca engeller; ad sunucuya gitmediği için yalnızca
+orada. Küfürler kelime başından/bitişik eşleşir, madde/şiddet tam eşleşir; ı korunur (sıkıcı≠sik). Kullanıcı yapacak: firebase deploy
+--only functions + yeni AAB. Commit edilmedi.
+İNCELEME DÜZELTMELERİ (2026-12-03, kullanıcı istedi; commit/deploy EDİLMEDİ): (1) App Check tekrar oynatma koruması:
+consumeAppCheckToken kullanılmış jetonu reddetmiyor, yalnızca request.app.alreadyConsumed işaretliyor → index.js
+rejectReplayedAppCheckToken (generateStory/drawStoryPage/redeemPurchase ilk satırı; test her korumalı fonksiyonda arar).
+(2) Çocuk adı baş harfi büyük: NamePrivacy.properName (Türkçe i/İ, ı/I), kayıtta + masala geri koymada; eski profiller
+açılışta bir kez düzeltilir, eski masal metinleri değişmez. (3) Profilde "Okuma sayısı" (toplam sonuna kadar okuma);
+okuma başarımları "Toplam N kez bir masalı bitirdiniz." (4) Hediye satırı "3'ten 2 kaldı" (lib/utils/turkish_number.dart).
+(5) HİTAP "SİZ" (kullanıcı kararı): bütün uygulama ve sunucu mesajları "siz"; kısa düğme etiketleri yalın ("Kaydet",
+"Vazgeç", "Tekrar dene"). Ebeveyn penceresi zaten "siz"di, sürümü (v6) değişmedi. Yasal sayfalar (backend/hosting) zaten
+resmî. (6) clickmetal.wav: freesound.org/people/mobeyee/sounds/394500 ("Metal Click", mobeyee), lisans CC BY 3.0 → ad
+"Hakkında ve gizlilik" → "Sesler" bölümünde yazıyor (silinmemeli). page_flip gecikmesi: kullanıcı
+"sorun yok" dedi. Kullanıcı yapacak: functions deploy (App Check kapalı kalır) → yeni AAB (sürüm 1.0.7+8); App Check testten sonra. Yeni dosyalar (plank_button.dart,
+sounds, turkish_number.dart, testler) git'te izlenmiyor; birlikte commit edilmeli. Diğer oturumun küfür filtresi de
+commit edilmedi.

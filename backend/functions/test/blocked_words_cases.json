@@ -1,0 +1,27 @@
+{
+  "_aciklama": "İçerik filtresinin ortak test örnekleri. Hem sunucu (test/validation.test.js) hem uygulama (frontend/test/content_filter_test.dart) bu dosyayı okur: iki filtre aynı sonucu vermeli.",
+  "blocked": [
+    "Çıplak Kral", "Intihar Adası", "INTIHAR", "İntihar", "ÇIPLAK", "Cıplak", "CİNAYET",
+    "Cinsel Oyun", "Taciz", "Sigara İçen Dev", "Bira Fabrikası", "ŞARAP", "Sarap", "Rakı Masası",
+    "Kumar Adası", "Bahis", "Terörist Ejderha", "Siktir Git", "Piç Kral", "Göt", "PEZEVENK",
+    "orospunun evi", "OROSPU", "Orospu Çocuğu", "o r o s p u", "Piçler Kralı", "piçlik", "siktirgit", "Hassiktir",
+    "SIKTIR", "siiiiktir", "Sikerim", "sik", "amına koyayım", "Amina koyim", "anasını sikeyim", "ananı sikerim",
+    "götü büyük", "Götveren", "götlek", "yarak", "yarrak", "Yarrrak", "Dalyarak", "ibne", "İbneler",
+    "şerefsiz", "Serefsiz", "kaltak", "fahişe", "Fahise", "kahpe", "gerizekalı", "geri zekalı", "gerizekali",
+    "GERIZEKALI", "amk", "AQ", "oç", "Oc", "puşt", "yavşak", "dangalak", "Embesil", "amcık", "Amcik",
+    "taşşak", "sapık", "SAPIK", "Kancık", "lavuk", "namussuz", "haysiyetsiz", "sürtük", "gavat", "bok",
+    "porno", "Pornografi", "seksi", "sex", "fuck", "bitch", "pussy"
+  ],
+  "allowed": [
+    "Kanat", "Seksen Yaşında Dede", "Güneş Sistemi", "Kan Kardeşler", "Savaş Meydanı", "Sihirli Silah",
+    "Biraz Sabır", "Kurşun Kalem", "Kaan", "Piçağ", "Sigaraların Olmadığı Şehir", "Gotik Şato", "Kumarbaz Kedi",
+    "Alkolsüz Limonata", "Rakip Takım", "Terörden Uzak Barış Köyü",
+    "Sıkıcı Ders", "SIKICI DERS", "Sık Orman", "Kapıda Sıkıştı", "KAPIDA SIKIŞTI", "Sıkıntılı Gün",
+    "Amcamın Çiftliği", "Tamamına Erdi", "Damına Koydu", "Adamına Koyun Verdi", "Götürülen Hazine",
+    "Esrarengiz Ada", "Sıcak Çöl", "Sıçan Kral", "Picasso", "Piknik", "Bokböceği", "Kumsal", "Taşkın Nehir",
+    "Yara Kanadı", "Şeref Madalyası", "Ihlamur", "Irmak Kenarı", "IRMAK",
+    "Ela", "Defne", "Amine", "Emine", "Işıl", "Sıla", "Sinan", "Göktuğ", "Gökçe", "Ozan", "İbrahim", "Ilgaz",
+    "Yaren", "Yarkın", "Kumru", "Kumral", "Pınar", "Taşkın", "Kahraman", "Esra", "Amir", "Ammar", "Sami",
+    "Sibel", "Mert", "Ömer", "Seçkin", "Bora", "Ece", "Asya", "Dalya", "Masal"
+  ]
+}

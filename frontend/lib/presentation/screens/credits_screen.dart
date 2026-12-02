@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/billing_service.dart';
 import '../../services/credits_service.dart';
 import '../../utils/turkish_date.dart';
+import '../../utils/turkish_number.dart';
 import '../widgets/credits_paywall.dart';
 import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
@@ -80,7 +81,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
       if (credited == 0) await (widget.loadCredits ?? CreditsService.instance.refresh)();
       showMagicSnack(
         messenger,
-        credited > 0 ? 'Yarım kalan satın alman tamamlandı ✨' : 'Tamamlanmayı bekleyen bir satın alma bulunamadı.',
+        credited > 0 ? 'Yarım kalan satın almanız tamamlandı ✨' : 'Tamamlanmayı bekleyen bir satın alma bulunamadı.',
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -126,16 +127,16 @@ class _CreditsScreenState extends State<CreditsScreen> {
                           title: 'Nasıl çalışır?',
                           child: _bodyText(
                             '• Uygulamayı ilk kez yükleyen her cihaza 3 ücretsiz masal hediye edilir.\n'
-                            '• Uygulamayı ilk kullandığın günden 1 ay sonra başlayarak her ay 1 ücretsiz masal '
-                            'kazanırsın. Kullanılmayan aylık masal bir sonraki aya geçmez.\n'
-                            '• Önce bu ayın ücretsiz masalı, sonra hediye masallar, en son satın aldığın masallar '
+                            '• Uygulamayı ilk kullandığınız günden 1 ay sonra başlayarak her ay 1 ücretsiz masal '
+                            'kazanırsınız. Kullanılmayan aylık masal bir sonraki aya geçmez.\n'
+                            '• Önce bu ayın ücretsiz masalı, sonra hediye masallar, en son satın aldığınız masallar '
                             'kullanılır.\n'
                             '• Masal yazılamazsa kullanılan hak otomatik olarak geri verilir.\n'
                             '• Çocuğunuzun kendi başına satın almaması için Play Store → Ayarlar → Kimlik doğrulama '
                             'bölümünden her satın almada parola ya da parmak izi istenmesini açabilirsiniz.\n'
-                            '• Hakların bu telefona bağlıdır; uygulamayı silip yeniden yüklesen de korunur. '
-                            'Telefonu sıfırlarsan ya da yeni telefona geçersen kullanılmamış satın alınmış '
-                            'hakların için bize yaz: ${widget.contactEmail}',
+                            '• Haklarınız bu telefona bağlıdır; uygulamayı silip yeniden yükleseniz de korunur. '
+                            'Telefonu sıfırlarsanız ya da yeni telefona geçerseniz kullanılmamış satın alınmış '
+                            'haklarınız için bize yazın: ${widget.contactEmail}',
                             selectable: true,
                           ),
                         ),
@@ -155,7 +156,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
     if (c == null) {
       return _Card(
         icon: Icons.auto_awesome_rounded,
-        title: 'Masal hakların',
+        title: 'Masal haklarınız',
         child: _loading
             ? const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
@@ -164,7 +165,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _bodyText('Masal hakların şu an yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.'),
+                  _bodyText('Masal haklarınız şu an yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'),
                   const SizedBox(height: 12),
                   MagicButton(action: MagicDialogAction('Tekrar dene', _load)),
                 ],
@@ -174,7 +175,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
     final next = c.nextMonthlyAt;
     return _Card(
       icon: Icons.auto_awesome_rounded,
-      title: 'Masal hakların',
+      title: 'Masal haklarınız',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -186,22 +187,23 @@ class _CreditsScreenState extends State<CreditsScreen> {
           ),
           Center(
             child: Text(
-              c.total > 0 ? 'masal yazabilirsin' : 'masal hakkın kalmadı',
+              c.total > 0 ? 'masal yazabilirsiniz' : 'masal hakkınız kalmadı',
               style: GoogleFonts.fredoka(fontSize: 17, fontWeight: FontWeight.w700, color: _inkSoft),
             ),
           ),
           const SizedBox(height: 14),
           _Row(
             icon: Icons.card_giftcard_rounded,
-            label: 'Hoş geldin hediyesi',
-            value: c.welcomeLeft > 0 ? '${c.welcomeLeft} / ${c.welcomeTotal}' : 'Kullanıldı',
+            label: 'Hoş geldiniz hediyesi',
+            // "1 / 3" "1 kullanıldı" diye de okunabiliyordu: kalanı açıkça yazar ("3'ten 1 kaldı").
+            value: c.welcomeLeft > 0 ? '${withAblative(c.welcomeTotal)} ${c.welcomeLeft} kaldı' : 'Kullanıldı',
           ),
           _Row(
             icon: Icons.event_available_rounded,
             label: 'Aylık ücretsiz masal',
             value: c.monthlyAvailable ? 'Hazır!' : (next == null ? '—' : formatTurkishDate(next)),
           ),
-          _Row(icon: Icons.shopping_bag_outlined, label: 'Satın aldığın', value: '${c.paidCredits}'),
+          _Row(icon: Icons.shopping_bag_outlined, label: 'Satın aldığınız', value: '${c.paidCredits}'),
           if (c.monthlyAvailable && next != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),

@@ -56,7 +56,7 @@ Future<void> openExternalLink(BuildContext context, String url, {Future<bool> Fu
     opened = false;
   }
   if (!opened) {
-    showMagicSnack(messenger, 'Bağlantı açılamadı. Adresi kopyalayıp tarayıcıya yapıştırabilirsin.');
+    showMagicSnack(messenger, 'Bağlantı açılamadı. Adresi kopyalayıp tarayıcıya yapıştırabilirsiniz.');
   }
 }
 
@@ -243,6 +243,17 @@ class AboutScreen extends StatelessWidget {
                             onPressed: () => openExternalLink(context, termsUrl, openUrl: openUrl),
                           ),
                         ),
+                      // CC BY 3.0 lisanslı ses, sahibinin adının uygulamada yazılmasını şart koşar; silinmemeli
+                      // (test/about_screen_test.dart denetler). Kaynaklar: frontend/README.md "Sesler".
+                      const _Section(
+                        icon: Icons.music_note_rounded,
+                        title: 'Sesler',
+                        body: 'Gümüş düğme sesi: "Metal Click", mobeyee (mobeyee.com). Kaynak: '
+                            'freesound.org/people/mobeyee/sounds/394500. Lisans: Creative Commons Attribution 3.0 '
+                            '(creativecommons.org/licenses/by/3.0).\n\n'
+                            'Tahta düğme sesi: "Videogame Menu BUTTON CLICK", Christopherderp (Freesound), CC0.',
+                        selectable: true,
+                      ),
                       if (hasContact)
                         _Section(
                           icon: Icons.mail_outline_rounded,

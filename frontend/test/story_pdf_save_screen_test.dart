@@ -9,7 +9,6 @@ import 'package:benim_masalim/presentation/screens/saved_stories.dart';
 import 'package:benim_masalim/presentation/screens/story_request.dart';
 import 'package:benim_masalim/presentation/screens/story_save_screen.dart';
 import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/services/image_notice.dart';
 import 'package:benim_masalim/services/story_illustrator.dart';
 import 'package:benim_masalim/services/story_pdf.dart';
 import 'package:benim_masalim/services/story_pdf_export.dart';
@@ -255,11 +254,11 @@ void main() {
       final jpeg = File('assets/images/arkaplan.jpg').readAsBytesSync();
       File('${images.path}/k1.jpg').writeAsBytesSync(jpeg);
       await openLibrary(tester, story(image: 'k1.jpg'));
-      expect(find.text('PDF olarak indirmek ya da silmek için masalın üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('PDF olarak indirmek ya da silmek için masalın üzerine uzun basın.'), findsOneWidget);
 
       await tester.longPress(find.text('Büyük Şato Macerası'));
       await tester.pumpAndSettle();
-      expect(find.text('Bu masalla ne yapmak istersin?'), findsOneWidget);
+      expect(find.text('Bu masalla ne yapmak istersiniz?'), findsOneWidget);
       expect(find.text('Sil'), findsOneWidget);
       expect(find.text('Vazgeç'), findsOneWidget);
 
@@ -312,7 +311,7 @@ void main() {
     testWidgets('Android dışında uzun basınca doğrudan silme sorulur', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await openLibrary(tester, story());
-      expect(find.text('Bir masalı silmek için üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('Bir masalı silmek için üzerine uzun basın.'), findsOneWidget);
       await tester.longPress(find.text('Büyük Şato Macerası'));
       await tester.pumpAndSettle();
       expect(find.text('Masalı sil'), findsOneWidget);

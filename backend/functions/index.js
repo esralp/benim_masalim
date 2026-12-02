@@ -84,7 +84,7 @@ const CLAUDE_TIMEOUT_MS = 150_000;
 /** Giriş yapmamış (Firebase Auth kimliği olmayan) istekleri reddeder. */
 function requireUser(request) {
   if (!request.auth?.uid) {
-    throw new HttpsError("unauthenticated", "Lütfen uygulamayı yeniden başlat.");
+    throw new HttpsError("unauthenticated", "Lütfen uygulamayı yeniden başlatın.");
   }
   return request.auth.uid;
 }
@@ -103,6 +103,20 @@ const ledger = createLedger({
 });
 
 const play = createPlayClient();
+
+/**
+ * Tek kullanımlık App Check jetonu daha önce kullanılmışsa (yakalanıp yeniden gönderilmişse) isteği
+ * reddeder. Firebase kullanılmış jetonu kendisi REDDETMEZ; yalnızca `request.app.alreadyConsumed`
+ * ile işaretler. Bakılmazsa yakalanan tek bir jetonla, sahte cihaz kimlikleri gönderilerek hoş geldin
+ * hediyesi tekrar tekrar alınabilirdi. Jetonu tüketen (consumeAppCheckToken) her fonksiyon çağırmalı.
+ * Uygulama her çağrıda yeni jeton aldığı için gerçek kullanıcı bu hatayı görmez.
+ */
+function rejectReplayedAppCheckToken(request) {
+  if (ENFORCE_APP_CHECK && request.app?.alreadyConsumed === true) {
+    logger.warn("Daha önce kullanılmış App Check jetonu reddedildi", { uid: request.auth?.uid ?? null });
+    throw new HttpsError("unauthenticated", "Uygulama doğrulanamadı. Lütfen tekrar deneyin.", { reason: "replayed-token" });
+  }
+}
 
 /** İsteği yapan oturumu ve cihaz hesabını belirler (bkz. identity.js). */
 function resolveAccount(request) {
@@ -167,7 +181,7 @@ async function reserveReportQuota(uid) {
     const snap = await tx.get(ref);
     const count = snap.exists ? snap.get("count") || 0 : 0;
     if (count >= DAILY_REPORT_LIMIT_PER_USER) {
-      throw new HttpsError("resource-exhausted", "Bugün çok fazla bildirim gönderdin. Yarın tekrar deneyebilirsin.");
+      throw new HttpsError("resource-exhausted", "Bugün çok fazla bildirim gönderdiniz. Yarın tekrar deneyebilirsiniz.");
     }
     tx.set(ref, { count: count + 1, expireAt: expireAtTimestamp() }, { merge: true });
   });
@@ -233,25 +247,25 @@ async function callClaude(input, apiKey, signal, usage) {
     usage.billed = !(error instanceof Anthropic.APIError && error.status);
     if (signal?.aborted) {
       logger.error("Claude çağrısı süre sınırında iptal edildi");
-      throw new HttpsError("deadline-exceeded", "Masal çok uzun sürdü. Lütfen tekrar dene.");
+      throw new HttpsError("deadline-exceeded", "Masal çok uzun sürdü. Lütfen tekrar deneyin.");
     }
     if (error instanceof Anthropic.APIError) {
       logger.error("Claude API hatası", { status: error.status, message: error.message });
     } else {
       logger.error("Claude çağrısı başarısız", error);
     }
-    throw new HttpsError("unavailable", "Masal metni şu an üretilemedi. Lütfen biraz sonra tekrar dene.");
+    throw new HttpsError("unavailable", "Masal metni şu an üretilemedi. Lütfen biraz sonra tekrar deneyin.");
   }
 
   usage.billed = true;
 
   if (response.stop_reason === "refusal") {
     logger.warn("Claude isteği reddetti", { stop_details: response.stop_details });
-    throw new HttpsError("failed-precondition", "Bu seçimlerle masal yazılamadı. Lütfen farklı seçimler dene.");
+    throw new HttpsError("failed-precondition", "Bu seçimlerle masal yazılamadı. Lütfen farklı seçimler deneyin.");
   }
   if (response.stop_reason === "max_tokens") {
     logger.error("Claude yanıtı max_tokens sınırında kesildi");
-    throw new HttpsError("internal", "Masal yarıda kesildi. Lütfen tekrar dene.");
+    throw new HttpsError("internal", "Masal yarıda kesildi. Lütfen tekrar deneyin.");
   }
 
   const rawText = response.content.find((block) => block.type === "text")?.text ?? "";
@@ -265,7 +279,7 @@ async function callClaude(input, apiKey, signal, usage) {
     // Ham metin (çocuğun adı geçer) ne kullanıcıya gönderilir ne de loglara yazılır;
     // yalnızca şekli (uzunluk) kaydedilir.
     logger.error("JSON ayrıştırma hatası", { response: shapeOf(rawText) });
-    throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar dene.");
+    throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar deneyin.");
   }
 
   const pagesOk =
@@ -274,7 +288,7 @@ async function callClaude(input, apiKey, signal, usage) {
     story.pages.every((p) => typeof p.text === "string" && p.text.trim() && typeof p.scene_prompt === "string");
   if (!story.character_description || !pagesOk) {
     logger.error("Masal formatı beklenmedik", { story: shapeOf(story), pageCount: Array.isArray(story?.pages) ? story.pages.length : null });
-    throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar dene.");
+    throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar deneyin.");
   }
 
   // Paragraflar tek tipe getirilir; sayfalar belirgin biçimde dengesizse sınırdaki cümleler komşu
@@ -305,6 +319,7 @@ exports.generateStory = onCall(
     consumeAppCheckToken: ENFORCE_APP_CHECK,
   },
   async (request) => {
+    rejectReplayedAppCheckToken(request);
     const input = validateStoryInput(request.data); // Geçersiz istek için hak harcanmaz.
     const requestId = validateRequestId(request.data?.requestId);
     const { uid, accountId } = resolveAccount(request);
@@ -355,7 +370,7 @@ exports.generateStory = onCall(
       await reservation.refund({ keepUsage: usage.billed });
       if (error instanceof HttpsError) throw error;
       logger.error("Beklenmeyen hata", error);
-      throw new HttpsError("internal", "Masal oluşturulurken bir sorun oldu. Lütfen tekrar dene.");
+      throw new HttpsError("internal", "Masal oluşturulurken bir sorun oldu. Lütfen tekrar deneyin.");
     } finally {
       clearTimeout(deadline);
     }
@@ -382,6 +397,7 @@ exports.drawStoryPage = onCall(
     consumeAppCheckToken: ENFORCE_APP_CHECK, // Her çizim ücretlidir: jeton tek kullanımlık.
   },
   async (request) => {
+    rejectReplayedAppCheckToken(request);
     if (!IMAGES_ENABLED) {
       throw new HttpsError("failed-precondition", "Resimli masal şu an kapalı.", { reason: "images-disabled" });
     }
@@ -470,6 +486,7 @@ const PURCHASE_TOKEN = /^[A-Za-z0-9._:\-]{10,1000}$/;
 exports.redeemPurchase = onCall(
   { enforceAppCheck: ENFORCE_APP_CHECK, consumeAppCheckToken: ENFORCE_APP_CHECK, secrets: [accountIdSalt] },
   async (request) => {
+    rejectReplayedAppCheckToken(request);
     const { uid, accountId } = resolveAccount(request);
     const productId = request.data?.productId;
     const purchaseToken = request.data?.purchaseToken;
@@ -490,7 +507,7 @@ exports.redeemPurchase = onCall(
       // Kurulum eksikse (servis hesabı Play Console'a davet edilmemiş) ya da Google'a ulaşılamıyorsa:
       // ödeme Google'da duruyor; uygulama daha sonra tekrar dener, hak kaybolmaz.
       logger.error("Satın alma doğrulanamadı", { kind: e.kind, status: e.status, message: e.message });
-      throw new HttpsError("unavailable", "Ödemen şu an doğrulanamadı. Hakkın birazdan otomatik eklenecek.", {
+      throw new HttpsError("unavailable", "Ödemeniz şu an doğrulanamadı. Hakkınız birazdan otomatik eklenecek.", {
         reason: "verify-unavailable",
       });
     }

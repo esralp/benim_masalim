@@ -432,3 +432,37 @@ test("bildirim resimleri ayrı belgelere silinme tarihiyle yazılır; bozuk olan
   assert.equal(images[0][1].data, IMAGE);
   assert.ok(images[0][1].expireAt.ms > Date.now());
 });
+
+test("daha önce kullanılmış (yeniden gönderilen) App Check jetonu reddedilir: hak düşmez, Claude çağrılmaz", async () => {
+  const s = load();
+  const replay = (req) => ({ ...req, app: { appId: "app", alreadyConsumed: true } });
+  await assert.rejects(
+    () => s.index.generateStory(replay(s.request())),
+    (e) => e.code === "unauthenticated" && e.details?.reason === "replayed-token"
+  );
+  assert.equal(s.claudeCalls(), 0);
+  assert.equal(s.account(), undefined, "hesap açılmamalı, hediye düşmemeli");
+
+  for (const name of ["drawStoryPage", "redeemPurchase"]) {
+    await assert.rejects(
+      () => s.index[name](replay(s.request({ page: 1, productId: "masal_1", purchaseToken: "a".repeat(40) }))),
+      (e) => e.code === "unauthenticated" && e.details?.reason === "replayed-token",
+      name
+    );
+  }
+
+  // İlk kez kullanılan jeton geçer.
+  const ok = await s.index.generateStory({ ...s.request(), app: { appId: "app", alreadyConsumed: false } });
+  assert.equal(ok.pages.length, 4);
+});
+
+test("jetonu tüketen (consumeAppCheckToken) HER fonksiyon kullanılmış jetonu reddeder", () => {
+  const source = require("node:fs").readFileSync(require.resolve("../index.js"), "utf8");
+  const blocks = source.split(/(?=^exports\.)/m).filter((b) => b.startsWith("exports."));
+  const consuming = blocks.filter((b) => /consumeAppCheckToken:\s*ENFORCE_APP_CHECK/.test(b));
+  assert.ok(consuming.length >= 3, "generateStory, drawStoryPage, redeemPurchase");
+  for (const block of consuming) {
+    const name = block.match(/^exports\.(\w+)/)[1];
+    assert.match(block, /rejectReplayedAppCheckToken\(request\)/, `${name} kullanılmış jetonu reddetmeli`);
+  }
+});

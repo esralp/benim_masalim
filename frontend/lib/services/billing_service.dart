@@ -127,7 +127,7 @@ class PlayBilling implements BillingGateway {
       return const PurchaseResult(PurchaseOutcome.failed, 'Satın alma şu an kullanılamıyor.');
     }
     if (_waiting != null) {
-      return const PurchaseResult(PurchaseOutcome.failed, 'Önceki satın alma hâlâ sürüyor. Biraz bekleyip tekrar dene.');
+      return const PurchaseResult(PurchaseOutcome.failed, 'Önceki satın alma hâlâ sürüyor. Biraz bekleyip tekrar deneyin.');
     }
     var tag = CreditsService.instance.accountTag;
     if (tag == null) {
@@ -137,7 +137,7 @@ class PlayBilling implements BillingGateway {
     if (tag == null) {
       return const PurchaseResult(
         PurchaseOutcome.failed,
-        'Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.',
+        'Sihirli kitaba bağlanamadık. İnternet bağlantınızı kontrol edip tekrar deneyin.',
       );
     }
 
@@ -160,15 +160,15 @@ class PlayBilling implements BillingGateway {
           completer,
           restored > 0
               ? const PurchaseResult(PurchaseOutcome.credited)
-              : const PurchaseResult(PurchaseOutcome.failed, 'Satın alma başlatılamadı. Lütfen biraz sonra tekrar dene.'),
+              : const PurchaseResult(PurchaseOutcome.failed, 'Satın alma başlatılamadı. Lütfen biraz sonra tekrar deneyin.'),
         );
       }
     } on PlatformException catch (e) {
       debugPrint('Satın alma başlatılamadı: ${e.code} ${e.message}');
-      _complete(completer, const PurchaseResult(PurchaseOutcome.failed, 'Google Play\'e şu an ulaşılamıyor. Lütfen tekrar dene.'));
+      _complete(completer, const PurchaseResult(PurchaseOutcome.failed, 'Google Play\'e şu an ulaşılamıyor. Lütfen tekrar deneyin.'));
     } catch (e) {
       debugPrint('Satın alma başlatılamadı: $e');
-      _complete(completer, const PurchaseResult(PurchaseOutcome.failed, 'Satın alma başlatılamadı. Lütfen tekrar dene.'));
+      _complete(completer, const PurchaseResult(PurchaseOutcome.failed, 'Satın alma başlatılamadı. Lütfen tekrar deneyin.'));
     }
 
     return completer.future.timeout(
@@ -177,7 +177,7 @@ class PlayBilling implements BillingGateway {
         _clearWaiting(completer);
         return const PurchaseResult(
           PurchaseOutcome.pending,
-          'Ödemenin sonucu henüz gelmedi. Ödeme tamamlandıysa hakkın otomatik eklenecek.',
+          'Ödemenin sonucu henüz gelmedi. Ödeme tamamlandıysa hakkınız otomatik eklenecek.',
         );
       },
     );
@@ -222,7 +222,7 @@ class PlayBilling implements BillingGateway {
           if (waiting != null) {
             _complete(waiting, result);
           } else if (result.outcome == PurchaseOutcome.credited) {
-            onBackgroundMessage?.call('Ödemen onaylandı: masal hakkın eklendi ✨');
+            onBackgroundMessage?.call('Ödemeniz onaylandı: masal hakkınız eklendi ✨');
           }
       }
     }
@@ -247,7 +247,7 @@ class PlayBilling implements BillingGateway {
           _scheduleRetry();
           return const PurchaseResult(
             PurchaseOutcome.pending,
-            'Ödemen alındı. Masal hakkın birazdan otomatik eklenecek; eklenmezse uygulamayı yeniden aç.',
+            'Ödemeniz alındı. Masal hakkınız birazdan otomatik eklenecek; eklenmezse uygulamayı yeniden açın.',
           );
         case RedeemStatus.rejected:
           return PurchaseResult(PurchaseOutcome.failed, r.message);
@@ -272,7 +272,7 @@ class PlayBilling implements BillingGateway {
     if (_retryTimer?.isActive ?? false) return;
     _retryTimer = Timer(const Duration(seconds: 30), () async {
       final credited = await restore();
-      if (credited > 0) onBackgroundMessage?.call('Ödemen onaylandı: masal hakkın eklendi ✨');
+      if (credited > 0) onBackgroundMessage?.call('Ödemeniz onaylandı: masal hakkınız eklendi ✨');
     });
   }
 
@@ -282,20 +282,20 @@ class PlayBilling implements BillingGateway {
     if (code.contains('itemAlreadyOwned')) {
       // Yarım kalmış satın almayı hemen tamamlamayı dene.
       unawaited(restore().then((credited) {
-        if (credited > 0) onBackgroundMessage?.call('Ödemen onaylandı: masal hakkın eklendi ✨');
+        if (credited > 0) onBackgroundMessage?.call('Ödemeniz onaylandı: masal hakkınız eklendi ✨');
       }));
       return const PurchaseResult(
         PurchaseOutcome.pending,
-        'Önceki bir satın alman tamamlanmayı bekliyor. Birazdan otomatik eklenecek.',
+        'Önceki bir satın almanız tamamlanmayı bekliyor. Birazdan otomatik eklenecek.',
       );
     }
     if (code.contains('billingUnavailable') || code.contains('serviceUnavailable') || code.contains('serviceDisconnected')) {
       return const PurchaseResult(
         PurchaseOutcome.failed,
-        'Google Play\'e şu an ulaşılamıyor. İnternet bağlantını ve Play Store\'u kontrol edip tekrar dene.',
+        'Google Play\'e şu an ulaşılamıyor. İnternet bağlantınızı ve Play Store\'u kontrol edip tekrar deneyin.',
       );
     }
-    return const PurchaseResult(PurchaseOutcome.failed, 'Satın alma tamamlanamadı. Ücret alınmadı; lütfen tekrar dene.');
+    return const PurchaseResult(PurchaseOutcome.failed, 'Satın alma tamamlanamadı. Ücret alınmadı; lütfen tekrar deneyin.');
   }
 
   void _complete(Completer<PurchaseResult> completer, PurchaseResult result) {

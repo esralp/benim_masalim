@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/name_privacy.dart';
+
 class ChildProfile {
   final String id;
   final String name;
@@ -152,6 +154,23 @@ class GlobalState {
     activeProfileIndex = (profiles.isNotEmpty && savedIndex >= 0 && savedIndex < profiles.length) ? savedIndex : 0;
 
     await _migrateLegacyAchievements(prefs);
+    await _migrateNameCase();
+  }
+
+  /// Eski sürümde ad yazıldığı gibi kaydediliyordu ("alperen"); masalda da küçük harfle çıkıyordu.
+  /// Adlar bir kez düzgün yazıma çevrilir ("Alperen"). Kimlik, masallar ve başarımlar aynı kalır.
+  /// (Önceden kaydedilmiş masalların metnine dokunulmaz: "Can", "Deniz" gibi adlar aynı zamanda
+  /// sıradan kelime olduğundan metinde güvenle ayırt edilemez.)
+  static Future<void> _migrateNameCase() async {
+    var changed = false;
+    for (var i = 0; i < profiles.length; i++) {
+      final proper = NamePrivacy.properName(profiles[i].name);
+      if (proper.isNotEmpty && proper != profiles[i].name) {
+        profiles[i] = profiles[i].copyWith(name: proper);
+        changed = true;
+      }
+    }
+    if (changed) await saveProfiles();
   }
 
   /// Eski sürümdeki ortak başarım listesini çocukların kendi listesine taşır.
@@ -205,7 +224,7 @@ class GlobalState {
     const Achievement(
       id: 'first_story',
       title: 'İlk İlham',
-      description: 'İlk masalını başarıyla yarattın.',
+      description: 'İlk masalınızı başarıyla yarattınız.',
       icon: Icons.auto_awesome_rounded,
       color: Color(0xFFFF8A65),
       category: AchievementCategory.writing,
@@ -213,7 +232,7 @@ class GlobalState {
     const Achievement(
       id: 'serial_writer',
       title: 'Seri Yazar',
-      description: 'Kısa sürede arka arkaya 3 masal yarattın.',
+      description: 'Kısa sürede art arda 3 masal yarattınız.',
       icon: Icons.menu_book_rounded,
       color: Color(0xFFFFD54F),
       category: AchievementCategory.habit,
@@ -221,7 +240,7 @@ class GlobalState {
     const Achievement(
       id: 'concept_master',
       title: 'Konsept Ustası',
-      description: '5 farklı temada masal oluşturdun.',
+      description: '5 farklı temada masal oluşturdunuz.',
       icon: Icons.color_lens_rounded,
       color: Color(0xFFBA68C8),
       category: AchievementCategory.discovery,
@@ -229,7 +248,7 @@ class GlobalState {
     const Achievement(
       id: 'night_owl',
       title: 'Gece Kuşu',
-      description: 'Gece saatinde masal yarattın.',
+      description: 'Gece saatinde masal yarattınız.',
       icon: Icons.nights_stay_rounded,
       color: Color(0xFF5C6BC0),
       category: AchievementCategory.habit,
@@ -237,7 +256,7 @@ class GlobalState {
     const Achievement(
       id: 'detail_hunter',
       title: 'Detay Avcısı',
-      description: 'Bir seçimde kendi fikrini yazdın.',
+      description: 'Bir seçimde kendi fikrinizi yazdınız.',
       icon: Icons.saved_search_rounded,
       color: Color(0xFFE57373),
       category: AchievementCategory.discovery,
@@ -245,7 +264,7 @@ class GlobalState {
     const Achievement(
       id: 'sweet_dreams',
       title: 'Tatlı Rüyalar',
-      description: 'Sakin tonda bir masal yarattın.',
+      description: 'Sakin tonda bir masal yarattınız.',
       icon: Icons.bedtime_rounded,
       color: Color(0xFF9575CD),
       category: AchievementCategory.habit,
@@ -253,7 +272,7 @@ class GlobalState {
     const Achievement(
       id: 'hero_growing',
       title: 'Kahraman Büyüyor',
-      description: 'Kendi isminle 5 masalda başrol oldun.',
+      description: 'Kendi isminizle 5 masalda başrol oldunuz.',
       icon: Icons.emoji_people_rounded,
       color: Color(0xFFA1887F),
       category: AchievementCategory.writing,
@@ -261,7 +280,7 @@ class GlobalState {
     const Achievement(
       id: 'story_time',
       title: 'Masal Saati',
-      description: 'Aynı gün içinde 2 farklı masal yarattın.',
+      description: 'Aynı gün içinde 2 farklı masal yarattınız.',
       icon: Icons.hourglass_bottom_rounded,
       color: Color(0xFF7986CB),
       category: AchievementCategory.habit,
@@ -269,7 +288,7 @@ class GlobalState {
     const Achievement(
       id: 'collector',
       title: 'Koleksiyoncu',
-      description: 'Kitaplığında 7 masal biriktirdin.',
+      description: 'Kitaplığınızda 7 masal biriktirdiniz.',
       icon: Icons.library_books_rounded,
       color: Color(0xFF4DD0E1),
       category: AchievementCategory.writing,
@@ -278,7 +297,7 @@ class GlobalState {
     const Achievement(
       id: 'story_explorer',
       title: 'Masal Kâşifi',
-      description: 'Kitaplığında 10 masal biriktirdin.',
+      description: 'Kitaplığınızda 10 masal biriktirdiniz.',
       icon: Icons.explore_rounded,
       color: Color(0xFF4DB6AC),
       category: AchievementCategory.writing,
@@ -286,7 +305,7 @@ class GlobalState {
     const Achievement(
       id: 'story_treasure',
       title: 'Masal Hazinesi',
-      description: 'Kitaplığında 20 masal biriktirdin.',
+      description: 'Kitaplığınızda 20 masal biriktirdiniz.',
       icon: Icons.diamond_rounded,
       color: Color(0xFF26A69A),
       category: AchievementCategory.writing,
@@ -294,7 +313,7 @@ class GlobalState {
     const Achievement(
       id: 'legend_teller',
       title: 'Efsane Masalcı',
-      description: 'Kitaplığında 40 masal biriktirdin.',
+      description: 'Kitaplığınızda 40 masal biriktirdiniz.',
       icon: Icons.emoji_events_rounded,
       color: Color(0xFFFFB300),
       category: AchievementCategory.writing,
@@ -302,7 +321,7 @@ class GlobalState {
     const Achievement(
       id: 'story_wizard',
       title: 'Masal Sihirbazı',
-      description: 'Kitaplığında 60 masal biriktirdin.',
+      description: 'Kitaplığınızda 60 masal biriktirdiniz.',
       icon: Icons.auto_fix_high_rounded,
       color: Color(0xFF8E24AA),
       category: AchievementCategory.writing,
@@ -310,16 +329,16 @@ class GlobalState {
     const Achievement(
       id: 'hundred_stories',
       title: 'Yüzüncü Masal',
-      description: 'Kitaplığında 100 masal biriktirdin.',
+      description: 'Kitaplığınızda 100 masal biriktirdiniz.',
       icon: Icons.stars_rounded,
       color: Color(0xFFFF6F00),
       category: AchievementCategory.writing,
     ),
-    // ─── Okudukça (masalın sonuna kadar) ───
+    // ─── Okudukça (masalın sonuna kadar; aynı masalı yeniden okumak da sayılır) ───
     const Achievement(
       id: 'first_read',
       title: 'İlk Okuma',
-      description: 'İlk masalını sonuna kadar okudun.',
+      description: 'İlk masalınızı sonuna kadar okudunuz.',
       icon: Icons.import_contacts_rounded,
       color: Color(0xFFAED581),
       category: AchievementCategory.reading,
@@ -327,7 +346,7 @@ class GlobalState {
     const Achievement(
       id: 'bookworm',
       title: 'Kitap Kurdu',
-      description: '5 masalı sonuna kadar okudun.',
+      description: 'Toplam 5 kez bir masalı bitirdiniz.',
       icon: Icons.chrome_reader_mode_rounded,
       color: Color(0xFF81C784),
       category: AchievementCategory.reading,
@@ -335,7 +354,7 @@ class GlobalState {
     const Achievement(
       id: 'reading_champion',
       title: 'Okuma Şampiyonu',
-      description: '15 masalı sonuna kadar okudun.',
+      description: 'Toplam 15 kez bir masalı bitirdiniz.',
       icon: Icons.military_tech_rounded,
       color: Color(0xFF43A047),
       category: AchievementCategory.reading,
@@ -343,7 +362,7 @@ class GlobalState {
     const Achievement(
       id: 'reading_master',
       title: 'Okuma Ustası',
-      description: '30 masalı sonuna kadar okudun.',
+      description: 'Toplam 30 kez bir masalı bitirdiniz.',
       icon: Icons.local_library_rounded,
       color: Color(0xFF2E7D32),
       category: AchievementCategory.reading,
@@ -351,7 +370,7 @@ class GlobalState {
     const Achievement(
       id: 'reading_legend',
       title: 'Okuma Efsanesi',
-      description: '50 masalı sonuna kadar okudun.',
+      description: 'Toplam 50 kez bir masalı bitirdiniz.',
       icon: Icons.workspace_premium_rounded,
       color: Color(0xFF1B5E20),
       category: AchievementCategory.reading,
@@ -360,7 +379,7 @@ class GlobalState {
     const Achievement(
       id: 'world_traveler',
       title: 'Dünya Gezgini',
-      description: '5 farklı mekânda masal yarattın.',
+      description: '5 farklı mekânda masal yarattınız.',
       icon: Icons.travel_explore_rounded,
       color: Color(0xFF64B5F6),
       category: AchievementCategory.discovery,
@@ -368,7 +387,7 @@ class GlobalState {
     const Achievement(
       id: 'weather_wizard',
       title: 'Her Havada',
-      description: '4 farklı havada masal yarattın.',
+      description: '4 farklı havada masal yarattınız.',
       icon: Icons.wb_sunny_rounded,
       color: Color(0xFFFFCA28),
       category: AchievementCategory.discovery,
@@ -376,7 +395,7 @@ class GlobalState {
     const Achievement(
       id: 'emotion_explorer',
       title: 'Duygu Gezgini',
-      description: '4 farklı tonda masal yarattın.',
+      description: '4 farklı tonda masal yarattınız.',
       icon: Icons.theater_comedy_rounded,
       color: Color(0xFFF06292),
       category: AchievementCategory.discovery,
@@ -384,7 +403,7 @@ class GlobalState {
     const Achievement(
       id: 'friend_collector',
       title: 'Dost Canlısı',
-      description: '5 farklı yoldaşla maceraya çıktın.',
+      description: '5 farklı yoldaşla maceraya çıktınız.',
       icon: Icons.pets_rounded,
       color: Color(0xFFFFA726),
       category: AchievementCategory.discovery,
@@ -392,7 +411,7 @@ class GlobalState {
     const Achievement(
       id: 'wise_heart',
       title: 'Bilge Kalp',
-      description: '5 farklı dersle masal yarattın.',
+      description: '5 farklı dersle masal yarattınız.',
       icon: Icons.favorite_rounded,
       color: Color(0xFFEF5350),
       category: AchievementCategory.discovery,
@@ -400,7 +419,7 @@ class GlobalState {
     const Achievement(
       id: 'all_themes',
       title: 'Tema Ustası',
-      description: '9 farklı temada masal yarattın.',
+      description: '9 farklı temada masal yarattınız.',
       icon: Icons.style_rounded,
       color: Color(0xFF7B1FA2),
       category: AchievementCategory.discovery,
@@ -408,7 +427,7 @@ class GlobalState {
     const Achievement(
       id: 'all_places',
       title: 'Dünya Turu',
-      description: '9 farklı mekânda masal yarattın.',
+      description: '9 farklı mekânda masal yarattınız.',
       icon: Icons.public_rounded,
       color: Color(0xFF1E88E5),
       category: AchievementCategory.discovery,
@@ -416,7 +435,7 @@ class GlobalState {
     const Achievement(
       id: 'all_tones',
       title: 'Duygu Ustası',
-      description: '9 farklı tonda masal yarattın.',
+      description: '9 farklı tonda masal yarattınız.',
       icon: Icons.emoji_emotions_rounded,
       color: Color(0xFFD81B60),
       category: AchievementCategory.discovery,
@@ -424,7 +443,7 @@ class GlobalState {
     const Achievement(
       id: 'all_seasons',
       title: 'Hava Ustası',
-      description: '9 farklı havada masal yarattın.',
+      description: '9 farklı havada masal yarattınız.',
       icon: Icons.thunderstorm_rounded,
       color: Color(0xFF3949AB),
       category: AchievementCategory.discovery,
@@ -432,7 +451,7 @@ class GlobalState {
     const Achievement(
       id: 'all_friends',
       title: 'Kalabalık Ekip',
-      description: '9 farklı yoldaşla maceraya çıktın.',
+      description: '9 farklı yoldaşla maceraya çıktınız.',
       icon: Icons.groups_rounded,
       color: Color(0xFFEF6C00),
       category: AchievementCategory.discovery,
@@ -440,7 +459,7 @@ class GlobalState {
     const Achievement(
       id: 'all_lessons',
       title: 'Bilgelik Ağacı',
-      description: '9 farklı dersle masal yarattın.',
+      description: '9 farklı dersle masal yarattınız.',
       icon: Icons.park_rounded,
       color: Color(0xFF558B2F),
       category: AchievementCategory.discovery,
@@ -449,7 +468,7 @@ class GlobalState {
     const Achievement(
       id: 'early_bird',
       title: 'Erkenci Kuş',
-      description: 'Sabah erkenden masal yarattın.',
+      description: 'Sabah erkenden masal yarattınız.',
       icon: Icons.wb_twilight_rounded,
       color: Color(0xFFFF8F00),
       category: AchievementCategory.habit,
@@ -457,7 +476,7 @@ class GlobalState {
     const Achievement(
       id: 'weekend_fun',
       title: 'Tatil Keyfi',
-      description: 'Hafta sonu masal yarattın.',
+      description: 'Hafta sonu masal yarattınız.',
       icon: Icons.celebration_rounded,
       color: Color(0xFFAB47BC),
       category: AchievementCategory.habit,
@@ -465,7 +484,7 @@ class GlobalState {
     const Achievement(
       id: 'loyal_teller',
       title: 'Sadık Masalcı',
-      description: '3 farklı günde masal yarattın.',
+      description: '3 farklı günde masal yarattınız.',
       icon: Icons.event_repeat_rounded,
       color: Color(0xFF7E57C2),
       category: AchievementCategory.habit,
@@ -473,7 +492,7 @@ class GlobalState {
     const Achievement(
       id: 'story_week',
       title: 'Masal Haftası',
-      description: '7 farklı günde masal yarattın.',
+      description: '7 farklı günde masal yarattınız.',
       icon: Icons.calendar_month_rounded,
       color: Color(0xFF5E35B1),
       category: AchievementCategory.habit,
@@ -481,7 +500,7 @@ class GlobalState {
     const Achievement(
       id: 'story_fan',
       title: 'Masal Tutkunu',
-      description: '14 farklı günde masal yarattın.',
+      description: '14 farklı günde masal yarattınız.',
       icon: Icons.date_range_rounded,
       color: Color(0xFF4527A0),
       category: AchievementCategory.habit,
@@ -489,7 +508,7 @@ class GlobalState {
     const Achievement(
       id: 'story_month',
       title: 'Masal Ayı',
-      description: '30 farklı günde masal yarattın.',
+      description: '30 farklı günde masal yarattınız.',
       icon: Icons.event_available_rounded,
       color: Color(0xFF311B92),
       category: AchievementCategory.habit,
@@ -498,7 +517,7 @@ class GlobalState {
     const Achievement(
       id: 'dragon_friend',
       title: 'Ejderha Dostu',
-      description: 'Ejderhalı bir maceraya atıldın.',
+      description: 'Ejderhalı bir maceraya atıldınız.',
       icon: Icons.local_fire_department_rounded,
       color: Color(0xFFE64A19),
       category: AchievementCategory.adventure,
@@ -506,7 +525,7 @@ class GlobalState {
     const Achievement(
       id: 'space_traveler',
       title: 'Uzay Yolcusu',
-      description: 'Uzayda bir maceraya çıktın.',
+      description: 'Uzayda bir maceraya çıktınız.',
       icon: Icons.rocket_launch_rounded,
       color: Color(0xFF3949AB),
       category: AchievementCategory.adventure,
@@ -514,7 +533,7 @@ class GlobalState {
     const Achievement(
       id: 'sea_explorer',
       title: 'Deniz Kâşifi',
-      description: 'Denizlerde bir maceraya daldın.',
+      description: 'Denizlerde bir maceraya daldınız.',
       icon: Icons.scuba_diving_rounded,
       color: Color(0xFF26C6DA),
       category: AchievementCategory.adventure,
@@ -522,7 +541,7 @@ class GlobalState {
     const Achievement(
       id: 'palace_guest',
       title: 'Saray Misafiri',
-      description: 'Bir şatoda masal yarattın.',
+      description: 'Bir şatoda masal yarattınız.',
       icon: Icons.castle_rounded,
       color: Color(0xFFAB47BC),
       category: AchievementCategory.adventure,
@@ -530,7 +549,7 @@ class GlobalState {
     const Achievement(
       id: 'time_traveler',
       title: 'Zaman Yolcusu',
-      description: 'Zamanda yolculuğa çıktın.',
+      description: 'Zamanda yolculuğa çıktınız.',
       icon: Icons.history_rounded,
       color: Color(0xFF8D6E63),
       category: AchievementCategory.adventure,
@@ -538,7 +557,7 @@ class GlobalState {
     const Achievement(
       id: 'treasure_hunter',
       title: 'Hazine Avcısı',
-      description: 'Kayıp bir hazinenin peşine düştün.',
+      description: 'Kayıp bir hazinenin peşine düştünüz.',
       icon: Icons.map_rounded,
       color: Color(0xFFFFA000),
       category: AchievementCategory.adventure,
@@ -546,7 +565,7 @@ class GlobalState {
     const Achievement(
       id: 'peace_maker',
       title: 'Barış Elçisi',
-      description: 'Bir kavgayı barışla çözdün.',
+      description: 'Bir kavgayı barışla çözdünüz.',
       icon: Icons.handshake_rounded,
       color: Color(0xFF66BB6A),
       category: AchievementCategory.adventure,

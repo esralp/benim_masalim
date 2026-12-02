@@ -72,7 +72,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
         barrierDismissible: false,
         builder: (ctx) => MagicDialog(
           icon: Icons.auto_stories_rounded,
-          title: 'Bir masalın seni bekliyor ✨',
+          title: 'Bir masalınız sizi bekliyor ✨',
           message: '"${draft.request.title}" hazır ama henüz kaydedilmedi.',
           actions: [
             MagicDialogAction('Oku', () => Navigator.of(ctx).pop('read'), kind: MagicActionKind.primary),
@@ -105,7 +105,7 @@ class _LoadingAnimationScreenState extends State<LoadingAnimationScreen> with Wi
         builder: (ctx) => MagicDialog(
           icon: Icons.delete_outline_rounded,
           title: 'Masal silinsin mi?',
-          message: 'Bu masalı bir daha okuyamayacaksın.',
+          message: 'Bu masalı bir daha okuyamayacaksınız.',
           actions: [
             MagicDialogAction('Vazgeç', () => Navigator.of(ctx).pop(false)),
             MagicDialogAction('Sil', () => Navigator.of(ctx).pop(true), kind: MagicActionKind.danger),

@@ -54,7 +54,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  /// "Okunan masal" sayacı bu ekranda en fazla bir kez artar.
+  /// "Okuma sayısı" sayacı bu ekranda en fazla bir kez artar.
   bool _readCounted = false;
 
   @override
@@ -114,7 +114,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
     super.dispose();
   }
 
-  /// Masal SONUNA ulaşılınca "Okunan masal" sayısını bir artırır. (Eskiden ekran
+  /// Masal SONUNA ulaşılınca "Okuma sayısı"nı bir artırır. (Eskiden ekran
   /// açılır açılmaz artıyordu: sadece ilk sayfaya bakmak ya da kütüphaneden
   /// bir masalı açıp kapatmak da "okunmuş" sayılıyordu.)
   Future<void> _countRead() async {
@@ -185,7 +185,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
       builder: (ctx) => MagicDialog(
         icon: Icons.menu_book_rounded,
         title: 'Masaldan çıkılsın mı?',
-        message: 'Bu masalı kaydetmezsen kaybolacak ve bir daha okuyamayacaksın.',
+        message: 'Bu masalı kaydetmezseniz kaybolacak ve bir daha okuyamayacaksınız.',
         actions: [
           MagicDialogAction('Kaydet', () => Navigator.of(ctx).pop(_ExitChoice.save), kind: MagicActionKind.primary),
           MagicDialogAction('Okumaya devam', () => Navigator.of(ctx).pop(_ExitChoice.stay)),
@@ -389,7 +389,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
     } catch (e) {
       // Beklenmeyen hata: teknik metni ekrana değil, yalnızca konsola yaz.
       debugPrint('Bildirim gönderilemedi: $e');
-      _snack(messenger, 'Bildirim şu an gönderilemedi. Lütfen biraz sonra tekrar dene.');
+      _snack(messenger, 'Bildirim şu an gönderilemedi. Lütfen biraz sonra tekrar deneyin.');
     }
   }
 
@@ -743,7 +743,7 @@ class _StoryPageTextState extends State<StoryPageText> with SingleTickerProvider
                     ),
                     child: Center(
                       child: Semantics(
-                        label: 'Masalın devamı aşağıda, kaydır',
+                        label: 'Masalın devamı aşağıda, kaydırın',
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(

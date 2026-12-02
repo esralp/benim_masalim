@@ -22,11 +22,11 @@ const BOGUS_IDS = new Set(["9774d56d682e549c"]);
 /** Uygulamadan gelen cihaz kimliğini doğrular ve küçük harfe çevirir. Geçersizse hata fırlatır. */
 function validateDeviceId(raw) {
   if (typeof raw !== "string") {
-    throw new HttpsError("invalid-argument", "Cihaz doğrulanamadı. Uygulamayı güncelleyip tekrar dene.");
+    throw new HttpsError("invalid-argument", "Cihaz doğrulanamadı. Uygulamayı güncelleyip tekrar deneyin.");
   }
   const id = raw.trim().toLowerCase();
   if (!/^[0-9a-f]{8,16}$/.test(id) || /^0+$/.test(id) || BOGUS_IDS.has(id)) {
-    throw new HttpsError("invalid-argument", "Cihaz doğrulanamadı. Uygulamayı güncelleyip tekrar dene.");
+    throw new HttpsError("invalid-argument", "Cihaz doğrulanamadı. Uygulamayı güncelleyip tekrar deneyin.");
   }
   return id;
 }

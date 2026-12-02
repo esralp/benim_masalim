@@ -18,40 +18,81 @@ const MAX_AGE = 14;
 // katmanı: modele hiç ulaşmadan açıkça uygunsuz ya da talimat gibi görünen
 // girdileri reddeder.
 //
-// Bilerek KISA ve temkinli tutuldu: "kan", "savaş", "silah" gibi masallarda
-// meşru geçebilen sözcükler burada yok (onları system prompt yönetiyor).
-// Sözcükler TAM eşleşir, yani "kanat" ya da "seksen" yanlışlıkla engellenmez.
+// Sözcükler blocked_words.json'da; uygulama da aynı listeyle (content_filter.dart)
+// kullanıcı "Ekle"ye bastığı anda denetler. Buradaki denetim, uygulamayı atlayıp
+// doğrudan gelen istekler ve eski uygulama sürümleri için.
 //
-// Karşılaştırma "sadeleştirilmiş" biçimde yapılır (bkz. fold): Türkçe'de
-// büyük "I" küçükken "ı" olur, "İ" ise "i" olur. Sadeleştirmezsek "INTIHAR"
-// ya da "Intihar" yazan biri listeyi atlatırdı.
-function fold(text) {
-  return text
-    .toLocaleLowerCase("tr")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "") // ç→c, ş→s, ö→o, ü→u, ğ→g (aksanları at)
-    .replace(/ı/g, "i");
+// "kan", "savaş", "silah" gibi masallarda meşru geçebilen sözcükler listede yok
+// (onları system prompt yönetiyor). Madde, şiddet gibi sözcükler TAM eşleşir
+// ("Kumarbaz Kedi", "Terörden Uzak" engellenmez); küfürler kelime başından
+// eşleşir, böylece ekli ve bitişik hâller (piçler, siktirgit) de yakalanır.
+const BLOCKED = require("./blocked_words.json");
+
+const TURKISH_LETTERS = /[çÇşŞğĞöÖüÜıİ]/;
+const FOLD_MAP = { ç: "c", ş: "s", ğ: "g", ö: "o", ü: "u", â: "a", î: "i", û: "u" };
+
+/** Türkçe küçük harf: İ→i, I→ı (dilin varsayılan küçültmesi I'yı i yapar). */
+function lowerTr(text) {
+  return text.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
 }
 
-const BLOCKED_WORDS = new Set(
-  [
-    // Cinsellik ve istismar
-    "seks", "porno", "pornografi", "çıplak", "erotik", "cinsel", "fuhuş", "taciz", "istismar", "pedofili", "sapık",
-    // Madde, alkol, kumar
-    "uyuşturucu", "esrar", "kokain", "eroin", "sigara", "alkol", "bira", "şarap", "rakı", "kumar", "bahis",
-    // Ağır şiddet ve terör
-    "intihar", "tecavüz", "işkence", "cinayet", "katliam", "terör", "terörist",
-    // Küfür
-    "orospu", "piç", "siktir", "amk", "yarrak", "göt", "kahpe", "pezevenk",
-  ].map(fold)
-);
-// Model talimatını bozmaya çalışan ifadeler (tam eşleşme değil, içerme).
-const BLOCKED_PHRASES = ["talimat", "yok say", "ignore", "instruction", "prompt", "jailbreak", "system"].map(fold);
+/**
+ * Sadeleştirme: ç/ş/ğ/ö/ü/â/î/û → c/s/g/o/u/a/i/u, birleşik işaretler atılır, art arda üç ya da
+ * daha fazla aynı harf teke iner ("siiiktir"; doğal çift harfler korunur: "book", "Ammar" küfre
+ * dönmesin). ı KORUNUR: ı→i yapılsaydı "sıkıcı", "sıkıştı" gibi yaygın sözcükler küfre benzerdi.
+ */
+function foldWord(word) {
+  return word
+    .replace(/[çşğöüâîû]/g, (c) => FOLD_MAP[c])
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/(.)\1{2,}/g, "$1");
+}
+
+/**
+ * Metnin sadeleştirilmiş kelimeleri, iki okumayla: Türkçe kuralıyla ve "I aslında i" diye.
+ * İkincisi Türkçe klavye kullanmadan büyük harfle yazılan "INTIHAR", "SIKTIR" içindir; Türkçe
+ * harf içeren kelimede ("SIKIŞTI") I, ı olarak kalır.
+ */
+function readings(text) {
+  const raw = text.trim().split(/\s+/).filter(Boolean);
+  const tr = raw.map((w) => foldWord(lowerTr(w)));
+  const en = raw.map((w) => (w.includes("I") && !TURKISH_LETTERS.test(w) ? foldWord(w.toLowerCase()) : foldWord(lowerTr(w))));
+  return [tr, en];
+}
+
+/** Liste girdisinin sadeleştirilmiş biçimi ve ı yerine i yazılmış hâli ("gerizekali", "amcik"). */
+function entryForms(list) {
+  const out = new Set();
+  for (const entry of list) {
+    const folded = foldWord(lowerTr(entry.replace(/\s+/g, "")));
+    out.add(folded);
+    out.add(foldWord(folded.replace(/ı/g, "i")));
+  }
+  return [...out];
+}
+
+const BLOCKED_WORDS = new Set(entryForms(BLOCKED.words));
+const BLOCKED_PREFIXES = entryForms(BLOCKED.prefixes);
+const BLOCKED_JOINED = entryForms(BLOCKED.joined);
+// Model talimatını bozmaya çalışan ifadeler (yalnızca sunucuda; tam eşleşme değil, içerme).
+const BLOCKED_PHRASES = ["talimat", "yok say", "ignore", "instruction", "prompt", "jailbreak", "system"];
+
+function hasBlockedWord(words) {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (BLOCKED_WORDS.has(w) || BLOCKED_PREFIXES.some((p) => w.startsWith(p))) return true;
+    // Bu kelimeden başlayıp boşluklar atılınca: "o r o s p u", "amına koyayım".
+    const rest = foldWord(words.slice(i).join(""));
+    if (BLOCKED_JOINED.some((j) => rest.startsWith(j))) return true;
+  }
+  return false;
+}
 
 function isBlocked(text) {
-  const folded = fold(text);
-  if (BLOCKED_PHRASES.some((p) => folded.includes(p))) return true;
-  return folded.split(" ").some((w) => BLOCKED_WORDS.has(w));
+  return readings(text).some((words) => {
+    const spaced = words.join(" ");
+    return BLOCKED_PHRASES.some((p) => spaced.includes(p)) || hasBlockedWord(words);
+  });
 }
 
 function cleanText(value, field, { required = true, maxLen = 40 } = {}) {
@@ -70,7 +111,7 @@ function cleanText(value, field, { required = true, maxLen = 40 } = {}) {
     throw new HttpsError("invalid-argument", `Geçersiz alan: ${field}`);
   }
   if (text.length > 0 && isBlocked(text)) {
-    throw new HttpsError("invalid-argument", "Bu seçim masal için uygun değil. Lütfen başka bir şey dene.");
+    throw new HttpsError("invalid-argument", "Bu seçim masal için uygun değil. Lütfen başka bir şey deneyin.");
   }
   return text;
 }

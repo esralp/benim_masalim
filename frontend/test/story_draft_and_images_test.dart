@@ -246,7 +246,7 @@ void main() {
 
     testWidgets('"Oku": masal resim açıklamasıyla birlikte açılır; taslak okunurken durur', (tester) async {
       await openMenu(tester, _draft(notice: const ImageNotice(missing: {1: ImageIssue.timeout}, creditRefunded: true)));
-      expect(find.text('Bir masalın seni bekliyor ✨'), findsOneWidget);
+      expect(find.text('Bir masalınız sizi bekliyor ✨'), findsOneWidget);
       expect(find.textContaining('Kamp Macerası'), findsOneWidget);
 
       await tester.tap(find.text('Oku'));
@@ -265,10 +265,10 @@ void main() {
 
       await tester.tap(find.text('Maceramı Başlat'));
       await _flush(tester);
-      expect(find.text('Bir masalın seni bekliyor ✨'), findsOneWidget);
+      expect(find.text('Bir masalınız sizi bekliyor ✨'), findsOneWidget);
       await tester.tap(find.text('Sonra'));
       await _flush(tester);
-      expect(find.text('Temanı Seç!'), findsNothing, reason: 'taslak çözülmeden yeni masal başlamaz');
+      expect(find.text('Temanızı Seçin!'), findsNothing, reason: 'taslak çözülmeden yeni masal başlamaz');
       expect(await tester.runAsync(StoryDraftStore.load), isNotNull);
     });
 

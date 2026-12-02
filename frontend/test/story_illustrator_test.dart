@@ -412,7 +412,7 @@ void main() {
       final drawer = _Drawer();
       await open(tester, drawer);
       expect(find.byType(DrawingImagePlaceholder), findsOneWidget);
-      expect(find.text('Resmin çiziliyor…'), findsOneWidget);
+      expect(find.text('Resim çiziliyor…'), findsOneWidget);
       expect(find.text('Sayfa 1 metni'), findsOneWidget);
       final frame = tester.getSize(find.byType(DrawingImagePlaceholder));
 
@@ -423,7 +423,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Sonraki sayfa'));
       await _flush(tester);
-      expect(find.text('Resmin çiziliyor…'), findsOneWidget);
+      expect(find.text('Resim çiziliyor…'), findsOneWidget);
       expect(tester.getSize(find.byType(DrawingImagePlaceholder)).width, frame.width, reason: 'resimle aynı yer');
       drawer.finish(2, drawn(2));
       await _flush(tester);
@@ -459,7 +459,7 @@ void main() {
       await tester.tap(find.text('Tekrar dene'));
       await _flush(tester);
       expect(drawer.calls, [1, 1]);
-      expect(find.text('Resmin çiziliyor…'), findsOneWidget);
+      expect(find.text('Resim çiziliyor…'), findsOneWidget);
     });
 
     testWidgets('küçük ekranda ve büyük yazıda "çiziliyor" ve "bağlantı bekleniyor" çerçeveleri taşmaz', (tester) async {
@@ -500,7 +500,7 @@ void main() {
 
     testWidgets('masal, 1. VE 2. resim gelince açılır; 3 ve 4 arkadan gelir', (tester) async {
       final drawer = await open(tester);
-      expect(find.textContaining('Masalın yazıldı'), findsOneWidget);
+      expect(find.textContaining('Masalınız yazıldı'), findsOneWidget);
       expect(find.byType(StoryReadingScreen), findsNothing);
       await finishWith(tester, drawer, 1);
       expect(find.byType(StoryReadingScreen), findsNothing, reason: '2. resim bekleniyor');
@@ -519,7 +519,7 @@ void main() {
       await _flush(tester);
       await _flush(tester);
       expect(find.byType(StoryReadingScreen), findsOneWidget);
-      expect(find.text('Resmin çiziliyor…'), findsOneWidget);
+      expect(find.text('Resim çiziliyor…'), findsOneWidget);
       await finishWith(tester, drawer, 1);
       expect(find.byType(DrawingImagePlaceholder), findsNothing);
     });
@@ -545,7 +545,7 @@ void main() {
         await tester.pump(GeneratingStoryScreen.skipOfferDelay);
         await _flush(tester);
         final title = tester.getRect(find.textContaining('oluşturuluyor'));
-        final message = tester.getRect(find.textContaining('Masalın yazıldı'));
+        final message = tester.getRect(find.textContaining('Masalınız yazıldı'));
         final button = tester.getRect(find.text('Resimleri beklemeden oku'));
         expect(title.bottom, lessThanOrEqualTo(message.top), reason: '$size x$textScale: başlık=$title mesaj=$message');
         expect(button.bottom, lessThanOrEqualTo(size.height), reason: '$size x$textScale');

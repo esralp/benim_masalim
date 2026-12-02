@@ -163,8 +163,8 @@ class StoryService implements PageDrawer {
     if (Firebase.apps.isEmpty) {
       throw StoryGenerationException(
         forReport
-            ? 'Bildirim bu cihazda şu an gönderilemiyor. Lütfen daha sonra tekrar dene.'
-            : 'Masal üretimi bu cihazda henüz kullanılamıyor. Lütfen uygulamayı güncelle ya da başka bir cihazda dene.',
+            ? 'Bildirim bu cihazda şu an gönderilemiyor. Lütfen daha sonra tekrar deneyin.'
+            : 'Masal üretimi bu cihazda henüz kullanılamıyor. Lütfen uygulamayı güncelleyin ya da başka bir cihazda deneyin.',
       );
     }
   }
@@ -175,7 +175,7 @@ class StoryService implements PageDrawer {
       await BackendClient.ensureSignedIn();
     } on FirebaseAuthException {
       throw StoryGenerationException(
-        'Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.',
+        'Sihirli kitaba bağlanamadık. İnternet bağlantınızı kontrol edip tekrar deneyin.',
       );
     }
   }
@@ -228,26 +228,26 @@ class StoryService implements PageDrawer {
       return fail(_exceptionFor(e), outcomeUnknown: !_definitiveErrors.contains(e.code));
     } on FirebaseAuthException {
       return fail(
-        StoryGenerationException('Sihirli kitaba bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.'),
+        StoryGenerationException('Sihirli kitaba bağlanamadık. İnternet bağlantınızı kontrol edip tekrar deneyin.'),
         outcomeUnknown: false,
       );
     } on DeviceIdentityUnavailable {
       return fail(
         StoryGenerationException(
-          'Bu cihaz doğrulanamadı, bu yüzden masal yazılamıyor. Uygulamayı güncelleyip tekrar dene.',
+          'Bu cihaz doğrulanamadı, bu yüzden masal yazılamıyor. Uygulamayı güncelleyip tekrar deneyin.',
           kind: GenerationFailure.changeChoices,
         ),
         outcomeUnknown: false,
       );
     } on SocketException {
       return fail(
-        StoryGenerationException('İnternet bağlantısı yok gibi görünüyor. Bağlanıp tekrar dene.'),
+        StoryGenerationException('İnternet bağlantısı yok gibi görünüyor. Bağlanıp tekrar deneyin.'),
         outcomeUnknown: true,
       );
     } catch (e) {
       debugPrint('generateStory beklenmeyen hata: $e');
       return fail(
-        StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar dene.'),
+        StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar deneyin.'),
         outcomeUnknown: true,
       );
     }
@@ -266,7 +266,7 @@ class StoryService implements PageDrawer {
     } catch (e) {
       debugPrint('Backend cevabı beklenmedik biçimde: $e');
       return fail(
-        StoryGenerationException('Masal hazırlanırken bir sorun oluştu. Lütfen tekrar dene.'),
+        StoryGenerationException('Masal hazırlanırken bir sorun oluştu. Lütfen tekrar deneyin.'),
         outcomeUnknown: true,
       );
     }
@@ -533,40 +533,40 @@ class StoryService implements PageDrawer {
     switch (e.code) {
       case 'aborted':
         // Aynı masal için önceki istek sunucuda hâlâ sürüyor.
-        return StoryGenerationException(backendMessage ?? 'Masalın hâlâ hazırlanıyor. Biraz bekleyip tekrar dene.');
+        return StoryGenerationException(backendMessage ?? 'Masalınız hâlâ hazırlanıyor. Biraz bekleyip tekrar deneyin.');
       case 'resource-exhausted':
         if (BackendClient.reasonOf(e) == 'no-credits') {
           final details = e.details;
           final credits = details is Map && details['credits'] is Map ? CreditsState.fromMap(details['credits'] as Map) : null;
           if (credits != null) CreditsService.instance.state.value = credits;
           return StoryGenerationException(
-            'Masal hakkın kalmadı.',
+            'Masal hakkınız kalmadı.',
             kind: GenerationFailure.noCredits,
             credits: credits,
           );
         }
         // Günlük fren: backend zaten kullanıcıya uygun bir mesaj gönderiyor.
         return StoryGenerationException(
-          backendMessage ?? 'Bugün çok masal yazdık. Yarın yeni masallar seni bekliyor!',
+          backendMessage ?? 'Bugün çok masal yazdık. Yarın yeni masallar sizi bekliyor!',
           kind: GenerationFailure.quotaExhausted,
         );
       case 'invalid-argument':
       case 'failed-precondition':
         return StoryGenerationException(
-          backendMessage ?? 'Bu seçimlerle masal yazılamadı. Lütfen farklı seçimler dene.',
+          backendMessage ?? 'Bu seçimlerle masal yazılamadı. Lütfen farklı seçimler deneyin.',
           kind: GenerationFailure.changeChoices,
         );
       case 'unauthenticated':
       case 'permission-denied':
         // Genelde geçici bir oturum/doğrulama sorunudur; uygulamayı yeniden açmak çoğu zaman yeter.
         return StoryGenerationException(
-          'Uygulama doğrulanamadı. Uygulamayı kapatıp yeniden açmayı dene; sorun sürerse güncel sürümü yükle.',
+          'Uygulama doğrulanamadı. Uygulamayı kapatıp yeniden açmayı deneyin; sorun sürerse güncel sürümü yükleyin.',
         );
       case 'unavailable':
       case 'deadline-exceeded':
-        return StoryGenerationException('Masal ustamız şu an çok meşgul. Lütfen biraz sonra tekrar dene.');
+        return StoryGenerationException('Masal ustamız şu an çok meşgul. Lütfen biraz sonra tekrar deneyin.');
       default:
-        return StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar dene.');
+        return StoryGenerationException('Masal oluşturulurken bir sorun oluştu. Lütfen tekrar deneyin.');
     }
   }
 
@@ -607,7 +607,7 @@ class StoryService implements PageDrawer {
       if (e.code == 'resource-exhausted' && e.message != null) {
         throw StoryGenerationException(e.message!);
       }
-      throw StoryGenerationException('Bildirim gönderilemedi. Lütfen tekrar dene.');
+      throw StoryGenerationException('Bildirim gönderilemedi. Lütfen tekrar deneyin.');
     }
   }
 }

@@ -101,7 +101,7 @@ function createLedger({
   function checkBinding(bindingSnap, accountId, nowMs) {
     if (bindingSnap.exists) {
       if (bindingSnap.data().accountId !== accountId) {
-        throw new HttpsError("permission-denied", "Cihaz doğrulanamadı. Uygulamayı kapatıp yeniden aç.", {
+        throw new HttpsError("permission-denied", "Cihaz doğrulanamadı. Uygulamayı kapatıp yeniden açın.", {
           reason: "device-mismatch",
         });
       }
@@ -144,7 +144,7 @@ function createLedger({
     const prior = snap.data();
     if (prior.status === "refunded" || nowMs - prior.startedAtMs >= REQUEST_RETENTION_DAYS * DAY_MS) return null;
     if (prior.status === "running" && nowMs - prior.startedAtMs < REQUEST_STALE_MS) {
-      throw new HttpsError("aborted", "Masalın hâlâ hazırlanıyor. Biraz bekleyip tekrar dene.", { reason: "in-progress" });
+      throw new HttpsError("aborted", "Masalınız hâlâ hazırlanıyor. Biraz bekleyip tekrar deneyin.", { reason: "in-progress" });
     }
     return (prior.redeliveries || 0) < MAX_FREE_REDELIVERIES ? prior : null;
   }
@@ -181,7 +181,7 @@ function createLedger({
       const state = credits.creditState(account, nowMs);
       let kind = reuse ? reuse.claim.kind : credits.chooseCredit(state);
       if (kind === null) {
-        throw new HttpsError("resource-exhausted", "Masal hakkın kalmadı.", {
+        throw new HttpsError("resource-exhausted", "Masal hakkınız kalmadı.", {
           reason: "no-credits",
           credits: credits.publicCredits(state),
         });
@@ -208,13 +208,13 @@ function createLedger({
         } else {
           throw new HttpsError(
             "resource-exhausted",
-            "Masal ustamız bugün çok yoruldu. Ücretsiz masal hakkın duruyor; yarın tekrar dene.",
+            "Masal ustamız bugün çok yoruldu. Ücretsiz masal hakkınız duruyor; yarın tekrar deneyin.",
             { reason: "global-limit" }
           );
         }
       }
       if (kind === "paid" && paidCount >= globalPaidLimit) {
-        throw new HttpsError("resource-exhausted", "Masal ustamız bugün çok yoruldu, lütfen yarın tekrar dene.", {
+        throw new HttpsError("resource-exhausted", "Masal ustamız bugün çok yoruldu, lütfen yarın tekrar deneyin.", {
           reason: "global-limit",
         });
       }

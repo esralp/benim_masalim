@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:benim_masalim/presentation/screens/saved_stories.dart';
 import 'package:benim_masalim/presentation/screens/story_draft_store.dart';
+import 'package:benim_masalim/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -37,6 +38,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // klasörlerine yazamaz ya da oradan okuyamaz. Test dosyaları bunları kendi değerleriyle ezebilir.
   late Directory documents;
   setUp(() {
+    // Ses eklentisi testlerde yok; tahta butonlar her testte ses çalmayı dener.
+    SoundHelper.enabled = false;
     SharedPreferences.setMockInitialValues({});
     documents = Directory.systemTemp.createTempSync('masal_test_');
     SavedStoriesStore.useDirectory(documents);

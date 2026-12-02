@@ -136,7 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Padding(
                       padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
                       child: Text(
-                        'Düzenlemek ya da silmek için profilin üzerine uzun bas.',
+                        'Düzenlemek ya da silmek için profilin üzerine uzun basın.',
                         style: GoogleFonts.berkshireSwash(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -163,7 +163,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _buildStatCard(
                           icon: Icons.check_circle_rounded,
                           iconColor: const Color(0xFFFFB300),
-                          title: 'Okunan masal',
+                          // Aynı masalı yeniden okumak da sayılır (çocuklar sevdiği masalı tekrar ister); bu yüzden
+                          // "okunan masal" değil "okuma sayısı": toplam masal sayısını geçebilir.
+                          title: 'Okuma sayısı',
                           value: GlobalState.activeProfile.readCount.toString(),
                           valueColor: const Color(0xFFD89C00), // Tasarımdaki altın/hardal rengi
                         ),
@@ -575,7 +577,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required ({int current, int target})? progress,
   }) {
     final status = isUnlocked
-        ? 'Bu başarımı kazandın! 🎉'
+        ? 'Bu başarımı kazandınız! 🎉'
         : progress != null
         ? 'Şu ana kadar: ${progress.current} / ${progress.target}'
         : 'Henüz kazanılmadı. Masal yarattıkça açılır.';
@@ -602,8 +604,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         icon: Icons.face_rounded,
         title: profile.name,
         message: canDelete
-            ? 'Bu profille ne yapmak istersin?'
-            : 'Bu profili düzenleyebilirsin. En az bir profil kalması gerektiği için silinemez.',
+            ? 'Bu profille ne yapmak istersiniz?'
+            : 'Bu profili düzenleyebilirsiniz. En az bir profil kalması gerektiği için silinemez.',
         actions: [
           MagicDialogAction(
             'Düzenle',
@@ -649,7 +651,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         icon: Icons.delete_outline_rounded,
         iconColor: const Color(0xFFD9534F),
         title: 'Profili Sil',
-        message: '$name isimli profili ve tüm masallarını silmek istediğine emin misin? Bu işlem geri alınamaz.',
+        message: '$name isimli profili ve tüm masallarını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.',
         actions: [
           MagicDialogAction('İptal', () => Navigator.of(ctx).pop()),
           MagicDialogAction(

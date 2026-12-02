@@ -41,28 +41,28 @@ class CreditsPaywall {
       await _info(
         context,
         'Satın alma kullanılamıyor',
-        'Google Play şu an ödeme kabul edemiyor. İnternet bağlantını ve Play Store\'u kontrol edip tekrar dene.',
+        'Google Play şu an ödeme kabul edemiyor. İnternet bağlantınızı ve Play Store\'u kontrol edip tekrar deneyin.',
       );
       return false;
     }
 
-    final result = await _withProgress(context, 'Ödemen onaylanıyor', gateway.buy(product));
+    final result = await _withProgress(context, 'Ödemeniz onaylanıyor', gateway.buy(product));
     if (!context.mounted) return result.outcome == PurchaseOutcome.credited;
     switch (result.outcome) {
       case PurchaseOutcome.credited:
-        if (messenger != null) showMagicSnack(messenger, 'Masal hakkın eklendi ✨');
+        if (messenger != null) showMagicSnack(messenger, 'Masal hakkınız eklendi ✨');
         return true;
       case PurchaseOutcome.pending:
         await _info(
           context,
-          'Ödemen onay bekliyor',
-          result.message ?? 'Ödeme tamamlanınca masal hakkın otomatik eklenecek. Bu biraz sürebilir.',
+          'Ödemeniz onay bekliyor',
+          result.message ?? 'Ödeme tamamlanınca masal hakkınız otomatik eklenecek. Bu biraz sürebilir.',
         );
         return false;
       case PurchaseOutcome.canceled:
         return false;
       case PurchaseOutcome.failed:
-        await _info(context, 'Satın alma tamamlanamadı', result.message ?? 'Lütfen biraz sonra tekrar dene.');
+        await _info(context, 'Satın alma tamamlanamadı', result.message ?? 'Lütfen biraz sonra tekrar deneyin.');
         return false;
     }
   }
@@ -119,7 +119,7 @@ class _ProgressDialog extends StatelessWidget {
   }
 }
 
-/// "Masal hakkın kalmadı" penceresi. Satın almak istenirse true ile kapanır (satın almayı çağıran yapar).
+/// "Masal hakkınız kalmadı" penceresi. Satın almak istenirse true ile kapanır (satın almayı çağıran yapar).
 class PaywallDialog extends StatefulWidget {
   final CreditsState? credits;
   final BillingGateway billing;
@@ -153,18 +153,18 @@ class _PaywallDialogState extends State<PaywallDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Ücretsiz masal hakların bitti.', textAlign: TextAlign.center, style: textStyle),
+          Text('Ücretsiz masal haklarınız bitti.', textAlign: TextAlign.center, style: textStyle),
           if (next != null) ...[
             const SizedBox(height: 10),
             Text(
-              'Bir sonraki ücretsiz masalın ${formatTurkishDate(next)} tarihinde hazır olacak.',
+              'Bir sonraki ücretsiz masalınız ${formatTurkishDate(next)} tarihinde hazır olacak.',
               textAlign: TextAlign.center,
               style: textStyle,
             ),
           ],
           const SizedBox(height: 10),
           Text(
-            'Şimdi yeni bir masal istersen masal hakkı alabilirsin.',
+            'Şimdi yeni bir masal isterseniz masal hakkı alabilirsiniz.',
             textAlign: TextAlign.center,
             style: textStyle,
           ),

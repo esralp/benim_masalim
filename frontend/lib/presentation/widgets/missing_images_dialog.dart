@@ -43,10 +43,10 @@ class MissingImagesDialog extends StatelessWidget {
   }
 
   String get _footer {
-    if (notice.creditRefunded) return 'Masalın hazır! Bu masal için kullanılan masal hakkı geri verildi. 💛';
+    if (notice.creditRefunded) return 'Masalınız hazır! Bu masal için kullanılan masal hakkı geri verildi. 💛';
     // Yalnızca telefona kaydedilemeyen resimlerde sunucu hak iadesi yapmaz.
-    if (notice.missing.values.every((i) => i == ImageIssue.device)) return 'Masalın hazır, resimsiz de okuyabilirsin.';
-    return 'Masalın hazır. Masal hakkınla ilgili bir sorun görürsen büyüğün bize yazabilir: $kContactEmail';
+    if (notice.missing.values.every((i) => i == ImageIssue.device)) return 'Masalınız hazır, resimsiz de okuyabilirsiniz.';
+    return 'Masalınız hazır. Masal hakkınızla ilgili bir sorun görürseniz bize yazabilirsiniz: $kContactEmail';
   }
 
   String get _title {

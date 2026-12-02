@@ -1,0 +1,29 @@
+{
+  "_aciklama": [
+    "Çocuğa uygun olmayan sözcükler. Sunucu (validation.js) bu dosyayı okur; uygulama aynı listeyi",
+    "frontend/lib/services/content_filter.dart içinde taşır (test, iki listenin aynı olduğunu denetler).",
+    "Karşılaştırma sadeleştirilmiş biçimde yapılır: küçük harf (Türkçe kuralıyla), ç/ş/ğ/ö/ü/â/î/û",
+    "harfleri c/s/g/o/u/a/i/u olur, ı korunur (sık/sik, sıkıcı karışmasın), art arda 3+ aynı harf teke iner.",
+    "words: kelimenin TAMAMI eşleşirse (seksen, gotik, biraz, rakip engellenmez).",
+    "prefixes: kelime bununla BAŞLARSA (ekli ve bitişik hâller: piçler, orospunun, siktirgit).",
+    "joined: bir kelimenin başından itibaren boşluklar atılınca bununla başlarsa (o r o s p u, amına koyayım)."
+  ],
+  "words": [
+    "seks", "seksi", "sex", "sexy", "çıplak", "erotik", "cinsel", "fuhuş", "taciz", "istismar", "pedofili", "sapık",
+    "uyuşturucu", "esrar", "kokain", "eroin", "sigara", "alkol", "bira", "şarap", "rakı", "kumar", "bahis",
+    "intihar", "tecavüz", "işkence", "cinayet", "katliam", "terör", "terörist",
+    "am", "amk", "amq", "aq", "mk", "oç", "sg", "sktr", "sik", "sikti", "siktim",
+    "göt", "götü", "götün", "götünü", "götüne", "götler", "piç", "piçi", "piçin", "bok", "boktan", "pezo",
+    "shit", "pussy"
+  ],
+  "prefixes": [
+    "porn", "fahişe",
+    "orospu", "orosbu", "oruspu", "siktir", "hassiktir", "siktiğ", "sikiş", "sikik", "sikeyim", "sikerim", "sikim",
+    "yarrak", "yarak", "dalyarak", "amcık", "taşak", "taşşak", "kahpe", "pezevenk", "ibne", "puşt", "gavat", "yavşak", "kaltak",
+    "sürtük", "kancık", "lavuk", "şerefsiz", "namussuz", "haysiyetsiz", "gerizekalı", "dangalak", "embesil",
+    "götveren", "götlek", "piçl", "fuck", "bitch"
+  ],
+  "joined": [
+    "orospu", "siktir", "pezevenk", "amınako", "anasınısik", "ananısik", "gerizekalı", "dalyarak", "yavşak"
+  ]
+}

@@ -1,3 +1,3 @@
-- [Deploy durumu](project_deploy_state.md) — Firebase projesi, bölge, resim kapalı, App Check debug jetonu ve bekleyen adımlar
+- [Deploy durumu](project_deploy_state.md) — Firebase projesi, bölge, App Check (2026-12-03 açılıyor), hitap "siz" kararı, bekleyen adımlar
 - [Ödeme sistemi](project_payment_system.md) — masal hakları/Google Play: kurallar, mimari, bekleyen kurulum adımları, font eksiği
 - [Kısa adımlar](feedback_short_steps.md) — Play Console/form yönlendirmelerinde yalnızca yapılacak adım, açıklama yok

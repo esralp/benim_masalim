@@ -78,7 +78,8 @@ void main() {
       await tester.pumpWidget(const BenimMasalimApp(hasExistingProfile: false));
       expect(find.byType(SplashScreen), findsOneWidget);
 
-      await tester.enterText(find.byType(TextFormField), 'Ela');
+      // Küçük harfle yazılan ad baş harfi büyük kaydedilir (masala da öyle girer).
+      await tester.enterText(find.byType(TextFormField), ' ela ');
       // Art arda iki kez basış: ikinci basış yok sayılmalı.
       await tester.tap(find.text('Kahraman Ekle'));
       await tester.tap(find.text('Kahraman Ekle'));
@@ -109,6 +110,25 @@ void main() {
       expect(GlobalState.profiles, isEmpty);
       expect(find.text('Lütfen tüm bilgileri doldurun'), findsOneWidget);
       expect(find.byType(SplashScreen), findsOneWidget);
+    });
+
+    testWidgets('uygunsuz isim (küfür) eklenmez, uyarı çıkar; düzeltilince eklenir', (tester) async {
+      phoneSize(tester);
+      await tester.pumpWidget(const BenimMasalimApp(hasExistingProfile: false));
+
+      await tester.enterText(find.byType(TextFormField), 'Piçler');
+      await tester.tap(find.text('Kahraman Ekle'));
+      await tester.pump();
+      expect(GlobalState.profiles, isEmpty, reason: 'ad sunucuya gitmez; yalnızca burada engellenebilir');
+      expect(find.text('Bu isim kullanılamaz. Lütfen başka bir isim yazın.'), findsOneWidget);
+      expect(find.byType(SplashScreen), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'Sıla');
+      await tester.tap(find.text('Kahraman Ekle'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(GlobalState.profiles.single.name, 'Sıla');
     });
   });
 
@@ -252,7 +272,7 @@ void main() {
       GlobalState.profiles.add(ChildProfile(id: 'ela', name: 'Ela', age: 6, gender: 'kız'));
       await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
       await _settleIo(tester);
-      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun bas.'), findsOneWidget);
+      expect(find.text('Düzenlemek ya da silmek için profilin üzerine uzun basın.'), findsOneWidget);
 
       await tester.longPress(find.text('Ela'));
       await tester.pumpAndSettleSafe();

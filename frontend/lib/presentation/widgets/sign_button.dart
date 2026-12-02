@@ -8,7 +8,7 @@ import 'bouncing_button.dart';
 /// Uygulamanın ahşap/gümüş/koyu "tabela" butonu (ana menüdeki üç büyük buton).
 ///
 /// Görselin kendi siluetini izleyen yumuşak bir gölgesi ve tabelaya sığacak şekilde küçülen
-/// bir yazısı vardır. Menü ve "Masalın Sonu" ekranı aynı butonu kullanır.
+/// bir yazısı vardır. ("Masalın Sonu" ekranı artık daha küçük tahta butonu kullanır: PlankButton.)
 class SignButton extends StatelessWidget {
   /// 'assets/images/buton_ahsap_yeni.webp', 'buton_gumus_yeni.webp' ya da 'buton_koyu_yeni.webp'.
   final String asset;
@@ -33,10 +33,15 @@ class SignButton extends StatelessWidget {
   /// Üç tabela görselinin de en/boy oranı.
   static const double aspectRatio = 3.066;
 
+  /// Açık ve koyu ahşap tabelalar basınca tahta, gümüş tabela metal tıklama sesi çıkarır.
+  static ButtonSound soundFor(String asset) =>
+      asset.endsWith('buton_gumus_yeni.webp') ? ButtonSound.metal : ButtonSound.wood;
+
   @override
   Widget build(BuildContext context) {
     return BouncingButton(
       onTap: onTap,
+      sound: soundFor(asset),
       child: AspectRatio(
         aspectRatio: aspectRatio,
         child: RepaintBoundary(

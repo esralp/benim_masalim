@@ -89,7 +89,7 @@ class _DrawingImagePlaceholderState extends State<DrawingImagePlaceholder> with 
             ),
             const SizedBox(height: 10),
             Text(
-              _paused ? 'Resim için bağlantı\nbekleniyor' : 'Resmin çiziliyor…',
+              _paused ? 'Resim için bağlantı\nbekleniyor' : 'Resim çiziliyor…',
               textAlign: TextAlign.center,
               style: text,
             ),

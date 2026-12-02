@@ -63,7 +63,7 @@ abstract final class StoryPdfExporter {
       bytes = await (debugBuild ?? _buildInBackground)(input);
     } catch (e) {
       debugPrint('PDF oluşturulamadı: $e');
-      throw const StoryPdfException('PDF hazırlanamadı. Lütfen tekrar dene.');
+      throw const StoryPdfException('PDF hazırlanamadı. Lütfen tekrar deneyin.');
     }
 
     // Android'e dosya yolu verilir (baytları kanaldan geçirmek belleği şişirir); kopyalanınca silinir.
@@ -78,7 +78,7 @@ abstract final class StoryPdfExporter {
       await file.writeAsBytes(bytes, flush: true);
     } catch (e) {
       debugPrint('PDF geçici dosyaya yazılamadı: $e');
-      throw const StoryPdfException('PDF hazırlanamadı. Telefonda boş yer olduğundan emin olup tekrar dene.');
+      throw const StoryPdfException('PDF hazırlanamadı. Telefonda boş yer olduğundan emin olup tekrar deneyin.');
     }
 
     try {
@@ -94,7 +94,7 @@ abstract final class StoryPdfExporter {
         throw const StoryPdfException('Bu telefonda dosya kaydetme penceresi açılamadı.');
       }
       throw const StoryPdfException(
-        'PDF kaydedilemedi. Seçtiğin yerde boş yer olduğundan emin olup tekrar dene.',
+        'PDF kaydedilemedi. Seçtiğiniz yerde boş yer olduğundan emin olup tekrar deneyin.',
       );
     } on MissingPluginException {
       throw const StoryPdfException('Bu telefonda PDF kaydedilemiyor.');

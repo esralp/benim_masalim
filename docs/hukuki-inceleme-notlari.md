@@ -113,7 +113,7 @@ veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri 
   `backend/hosting/kullanim-kosullari.html`): taraflar, yapay zekâ içeriği, masal hakları, ödeme, cayma hakkı istisnası
   (Mesafeli Sözleşmeler Yönetmeliği m.15/1-ğ), iade (Google Play), kullanım kuralları, fikri haklar, hizmetin sona
   ermesi, sorumluluk, uygulanacak hukuk (tüketici hakem heyeti/mahkemesi). Uygulamada Hakkında ve Masal Haklarım'dan açılır.
-- Serbest metin kutusunda "Kişisel bilgi yazma" uyarısı.
+- Serbest metin kutusunda "Kişisel bilgi yazmayın" uyarısı.
 - Metinlerin backend kurallarıyla aynı kaldığını testler denetler (`functions/test/terms.test.js`, `privacy-policy.test.js`).
 
 **Google ile Türkiye standart sözleşmesi – KARAR (23 Kasım 2026):**
@@ -139,7 +139,7 @@ veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri 
 
 Resimli masal planlanıyor ama henüz KAPALI (`backend/functions/config.js` → `IMAGES_ENABLED = false`, fal.ai kredisi yok).
 
-**⚠️ AÇIK ENGEL – fal.ai koşulları ve yaş sınırı** (resmî sayfalardan 30 Kasım 2026'da okundu):
+**fal.ai koşulları ve yaş sınırı – KARAR (2 Aralık 2026)** (koşullar resmî sayfalardan 30 Kasım 2026'da okundu):
 - Kullanım Koşulları, 2. madde (https://fal.ai/legal/terms-of-service): hizmeti kullanmak için 18 yaş şartı;
   kendi ürünüyle son kullanıcılara hizmet veren müşteri için: "you are responsible for ensuring that your End Users
   are at least 18 years of age (or the age of legal majority in the jurisdiction of the End Users)". "End Users" =
@@ -149,9 +149,14 @@ Resimli masal planlanıyor ama henüz KAPALI (`backend/functions/config.js` → 
   alınabilir ya da kapatılabilir.
 - Benim Masalım çocuklar için bir uygulama (sözleşmenin tarafı ebeveyn olsa da) ve uygulamada yetişkin kapısı yok.
   Ebeveyni tek "son kullanıcı" saymanın yeterli olup olmadığı belirsiz.
-- **Yapılacak:** kredi yüklemeden önce support@fal.ai'ye uygulama anlatılıp yazılı onay istenmeli (çocuklara yönelik
-  uygulama; istekler yalnızca sunucudan; çocuğun adı, fotoğrafı ve kimliği gitmiyor; cihazlar resmi doğrudan
-  indiriyor). Onay alınamazsa çocuklara yönelik uygulamalara açıkça izin veren bir sağlayıcı seçilmeli.
+- **Kullanıcı kararı (2 Aralık 2026): fal.ai'dan yazılı onay istenmeyecek.** Gerekçe: uygulamanın hitap ettiği kişi
+  (çocuk) ile uygulamayı kullanan kişi farklı. Masalı ve resmi ebeveyn ister, satın almayı ebeveyn yapar; kullanım
+  koşullarında da "kullanıcı ve sözleşmenin tarafı ebeveyn ya da yasal temsilcidir" yazıyor. Çocuk fal.ai'ya hiç
+  bağlanmaz; istekler yalnızca sunucudan gider, çocuğun adı, fotoğrafı ve kimliği gitmez.
+- Kalan risk bilerek kabul edildi: fal.ai, Play'deki çocuk yaş grubu beyanını ve yaş doğrulaması olmamasını farklı
+  yorumlayıp hesabı kapatabilir. Bu durumda resimler gelmez; uygulama masalı resimsiz verir ve hakkı iade eder.
+  Hesapta kalan kredi kaybedilebilir, bu yüzden kredi küçük miktarlarla yüklenmeli. fal.ai bir uyarı gönderirse
+  çocuklara yönelik uygulamalara açıkça izin veren bir sağlayıcıya geçilir.
 
 **Veri akışı (koddan, 30 Kasım 2026 güncel):**
 - Sunucu → fal.ai: Claude'un yazdığı İngilizce karakter görünüşü ve sahne tarifleri (yaş, cinsiyet ve seçimlerden

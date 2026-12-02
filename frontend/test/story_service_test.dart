@@ -266,7 +266,7 @@ void main() {
       CreditsService.instance.debugReset();
       final e = service.exceptionFor(FirebaseFunctionsException(
         code: 'resource-exhausted',
-        message: 'Masal hakkın kalmadı.',
+        message: 'Masal hakkınız kalmadı.',
         details: {
           'reason': 'no-credits',
           'credits': {'total': 0, 'welcomeLeft': 0, 'paidCredits': 0, 'monthlyAvailable': false, 'nextMonthlyAt': '2026-12-22T10:00:00.000Z'},

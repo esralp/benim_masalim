@@ -158,10 +158,10 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
       builder: (ctx) => MagicDialog(
         title: 'Masal hazırlanıyor ✨',
         message: _illustrating == null
-            ? 'Şimdi çıkarsan masal hazırlanmaya devam eder; hazır olunca "Maceramı Başlat" dediğinde seni bekler. '
-                'Yine de çıkmak istiyor musun?'
-            : 'Masalın yazıldı, resimleri çiziliyor. Şimdi çıkarsan "Maceramı Başlat" dediğinde seni bekler. '
-                'Yine de çıkmak istiyor musun?',
+            ? 'Şimdi çıkarsanız masal hazırlanmaya devam eder; hazır olunca "Maceramı Başlat" dediğinizde sizi bekler. '
+                'Yine de çıkmak istiyor musunuz?'
+            : 'Masalınız yazıldı, resimleri çiziliyor. Şimdi çıkarsanız "Maceramı Başlat" dediğinizde sizi bekler. '
+                'Yine de çıkmak istiyor musunuz?',
         actions: [
           MagicDialogAction('Çık', () => Navigator.of(ctx).pop(true)),
           MagicDialogAction('Beklerim', () => Navigator.of(ctx).pop(false), kind: MagicActionKind.primary),
@@ -201,7 +201,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
               ),
             ];
       case GenerationFailure.changeChoices:
-        title = 'Seçimlerini değiştirelim 🌈';
+        title = 'Seçimlerinizi değiştirelim 🌈';
         actions = (ctx) => [
               MagicDialogAction(
                 'Seçimlere dön',
@@ -287,7 +287,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                 boxShadow: const [BoxShadow(color: Color(0x445C3A14), blurRadius: 8, offset: Offset(0, 4))],
               ),
               child: Text(
-                'Masalın yazıldı! İlk resimler çiziliyor… 🎨',
+                'Masalınız yazıldı! İlk resimler çiziliyor… 🎨',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.fredoka(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF5C3A16)),
               ),
@@ -406,7 +406,7 @@ class _GeneratingStoryScreenState extends State<GeneratingStoryScreen> with Sing
                                           child: Padding(
                                             padding: const EdgeInsets.symmetric(horizontal: 20.0),
                                             child: Text(
-                                              "Sana özel masal\nhazırlıyorum...\nBu sihirli işlem\nbiraz sürebilir.",
+                                              "Size özel masal\nhazırlıyorum...\nBu sihirli işlem\nbiraz sürebilir.",
                                               textAlign: TextAlign.center,
                                               style: GoogleFonts.berkshireSwash(
                                                 fontSize: 12,

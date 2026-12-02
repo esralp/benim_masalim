@@ -28,7 +28,7 @@ class _FakeService extends StoryService {
 }
 
 final _noCredits = StoryGenerationException(
-  'Masal hakkın kalmadı.',
+  'Masal hakkınız kalmadı.',
   kind: GenerationFailure.noCredits,
   credits: CreditsState(
     total: 0,
@@ -131,7 +131,7 @@ void main() {
     await tester.tap(find.text('1 masal · ₺30,00'));
     await _flush(tester);
     await _flush(tester);
-    expect(find.text('Ödemen onay bekliyor'), findsOneWidget);
+    expect(find.text('Ödemeniz onay bekliyor'), findsOneWidget);
     await tester.tap(find.text('Tamam'));
     await _flush(tester);
     expect(service.calls, 1);

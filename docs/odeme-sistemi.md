@@ -21,7 +21,9 @@
   kapalıdır (`firestore.rules`). Her değişiklik transaction ile yapılır: aynı hak iki kez harcanamaz.
 - **Sahte istek:** Masal yazdırma ve satın alma çağrıları App Check ister ve jeton **tek kullanımlıktır**
   (`consumeAppCheckToken`). Uygulamayı kopyalayan ya da değiştiren biri, sahte cihaz kimlikleri göndererek
-  tekrar tekrar hediye masal alamaz. Ayrıca bir oturum tek bir cihaz hesabına bağlanır.
+  tekrar tekrar hediye masal alamaz. Ayrıca bir oturum tek bir cihaz hesabına bağlanır. Daha önce kullanılmış
+  bir jeton tekrar gelirse sunucu reddeder (`rejectReplayedAppCheckToken`; Firebase bunu yalnızca işaretler,
+  reddi kod yapar — 2026-12-03'te eklendi).
 - **Ödeme doğrulama:** Uygulamanın "ödedim" demesine güvenilmez. Satın alma jetonu sunucuya gelir, sunucu
   **Google'a sorar** (Google Play Developer API). Ödeme tamamlanmışsa hak eklenir, sonra ürün Google'da
   tüketilir. Satın alma, Google'a verilen hesap numarasıyla bu cihaza bağlıdır; aynı jeton ikinci kez hak
@@ -103,7 +105,7 @@ Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gservicea
 ## Test senaryoları (Dahili test sürümüyle)
 1. İlk açılış: menüde **"3 masal hakkı"** rozeti.
 2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi**, fiyat Play'den (₺40,00).
-3. "1 masal" → Google Play ekranı (test kartı) → "Masal hakkın eklendi" → sihirbaz devam eder.
+3. "1 masal" → Google Play ekranı (test kartı) → "Masal hakkınız eklendi" → sihirbaz devam eder.
 4. Satın alınan hakla masal yaz → rozet 0.
 5. Uygulamayı **sil, yeniden yükle** → rozet yine 0 (hediye yenilenmez). Satın alıp kullanmadığın hak varsa korunur.
 6. Satın alma ekranında vazgeç → hiçbir şey olmaz. Uçak modunda satın al → internet gelince ya da yeniden

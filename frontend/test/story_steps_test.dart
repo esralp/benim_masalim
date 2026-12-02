@@ -37,7 +37,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const MaterialApp(home: StorySelectionScreen(request: _baseRequest)));
-    expect(find.text('Temanı Seç!'), findsOneWidget);
+    expect(find.text('Temanızı Seçin!'), findsOneWidget);
 
     // Raf resmi yüklenmeden rafın yüksekliği 0 olur ve altındaki buton
     // kutuların üstüne kayar; gerçek telefondaki gibi önce resmi yükle.

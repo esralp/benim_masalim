@@ -34,9 +34,9 @@ class SelectionStep {
 /// Raf 3x3 olduğu için her adımda tam 9 seçenek olmalı.
 final List<SelectionStep> storySteps = [
   SelectionStep(
-    title: 'Temanı Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir tema fırlat!',
-    customButtonText: 'Kendi Temanı Yarat',
+    title: 'Temanızı Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir tema fırlatın!',
+    customButtonText: 'Kendi Temanızı Yaratın',
     apply: (r, v) => r.copyWith(tema: v),
     options: const [
       SelectionOption('Orman', 'assets/images/tema_orman.webp'),
@@ -51,9 +51,9 @@ final List<SelectionStep> storySteps = [
     ],
   ),
   SelectionStep(
-    title: 'Mekanını Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir mekan fırlat!',
-    customButtonText: 'Kendi Mekanını Yarat',
+    title: 'Mekanınızı Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir mekan fırlatın!',
+    customButtonText: 'Kendi Mekanınızı Yaratın',
     apply: (r, v) => r.copyWith(mekan: v),
     options: const [
       SelectionOption('Büyük Şato', 'assets/images/mekan_buyuk_sato.webp'),
@@ -68,9 +68,9 @@ final List<SelectionStep> storySteps = [
     ],
   ),
   SelectionStep(
-    title: 'Görevini Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir görev fırlat!',
-    customButtonText: 'Kendi Görevini Yarat',
+    title: 'Görevinizi Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir görev fırlatın!',
+    customButtonText: 'Kendi Görevinizi Yaratın',
     apply: (r, v) => r.copyWith(gorev: v),
     options: const [
       SelectionOption('Kralı Kurtar', 'assets/images/gorev_krali_kurtar.webp'),
@@ -85,9 +85,9 @@ final List<SelectionStep> storySteps = [
     ],
   ),
   SelectionStep(
-    title: 'Dersini Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir öğüt fırlat!',
-    customButtonText: 'Kendi Dersini Yarat',
+    title: 'Dersinizi Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir öğüt fırlatın!',
+    customButtonText: 'Kendi Dersinizi Yaratın',
     apply: (r, v) => r.copyWith(ders: v),
     options: const [
       SelectionOption('Sevgi', 'assets/images/ders_sevgi.webp'),
@@ -102,9 +102,9 @@ final List<SelectionStep> storySteps = [
     ],
   ),
   SelectionStep(
-    title: 'Masalın Tonunu Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir duygu fırlat!',
-    customButtonText: 'Kendi Tonunu Yarat',
+    title: 'Masalın Tonunu Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir duygu fırlatın!',
+    customButtonText: 'Kendi Tonunuzu Yaratın',
     apply: (r, v) => r.copyWith(ton: v),
     options: const [
       SelectionOption('Komik', 'assets/images/ton_komik.webp'),
@@ -119,9 +119,9 @@ final List<SelectionStep> storySteps = [
     ],
   ),
   SelectionStep(
-    title: 'Mevsimi Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir hava durumu fırlat!',
-    customButtonText: 'Kendi Mevsimini Yarat',
+    title: 'Hava Durumunu Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir hava durumu fırlatın!',
+    customButtonText: 'Kendi Havanızı Yaratın',
     apply: (r, v) => r.copyWith(mevsim: v),
     options: const [
       SelectionOption('Güneşli', 'assets/images/mevsim_gunesli.webp'),
@@ -136,9 +136,9 @@ final List<SelectionStep> storySteps = [
     ],
   ),
   SelectionStep(
-    title: 'Yoldaş Karakteri Seç!',
-    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir yoldaş fırlat!',
-    customButtonText: 'Kendi Kahramanını Yarat',
+    title: 'Yoldaş Karakteri Seçin!',
+    subtitle: 'Hadi, ayıcığın sihirli kazanına\nbir yoldaş fırlatın!',
+    customButtonText: 'Kendi Kahramanınızı Yaratın',
     apply: (r, v) => r.copyWith(dostKarakter: v),
     options: const [
       SelectionOption('Köpek', 'assets/images/dost_kopek.webp'),
