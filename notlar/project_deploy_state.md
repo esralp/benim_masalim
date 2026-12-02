@@ -129,7 +129,7 @@ KÜFÜR FİLTRESİ (2026-12-02, kullanıcı istedi): ortak liste backend/functio
 (kutu temizlenir, 'Bu kelime olmaz') ve Kahraman Ekle/Düzenle adında (snack) Ekle'ye basınca engeller; ad sunucuya gitmediği için yalnızca
 orada. Küfürler kelime başından/bitişik eşleşir, madde/şiddet tam eşleşir; ı korunur (sıkıcı≠sik). Kullanıcı yapacak: firebase deploy
 --only functions + yeni AAB. Commit edilmedi.
-İNCELEME DÜZELTMELERİ (2026-12-03, kullanıcı istedi; commit/deploy EDİLMEDİ): (1) App Check tekrar oynatma koruması:
+İNCELEME DÜZELTMELERİ (2026-12-03, kullanıcı istedi; commit 528e60f pushlandı, AAB 1.0.7 (+8) derlendi; functions deploy kullanıcıda): (1) App Check tekrar oynatma koruması:
 consumeAppCheckToken kullanılmış jetonu reddetmiyor, yalnızca request.app.alreadyConsumed işaretliyor → index.js
 rejectReplayedAppCheckToken (generateStory/drawStoryPage/redeemPurchase ilk satırı; test her korumalı fonksiyonda arar).
 (2) Çocuk adı baş harfi büyük: NamePrivacy.properName (Türkçe i/İ, ı/I), kayıtta + masala geri koymada; eski profiller
@@ -139,6 +139,6 @@ okuma başarımları "Toplam N kez bir masalı bitirdiniz." (4) Hediye satırı 
 "Vazgeç", "Tekrar dene"). Ebeveyn penceresi zaten "siz"di, sürümü (v6) değişmedi. Yasal sayfalar (backend/hosting) zaten
 resmî. (6) clickmetal.wav: freesound.org/people/mobeyee/sounds/394500 ("Metal Click", mobeyee), lisans CC BY 3.0 → ad
 "Hakkında ve gizlilik" → "Sesler" bölümünde yazıyor (silinmemeli). page_flip gecikmesi: kullanıcı
-"sorun yok" dedi. Kullanıcı yapacak: functions deploy (App Check kapalı kalır) → yeni AAB (sürüm 1.0.7+8); App Check testten sonra. Yeni dosyalar (plank_button.dart,
+"sorun yok" dedi. Kullanıcı yapacak: functions deploy (App Check kapalı kalır) → yeni AAB (sürüm 1.0.7+8); App Check testten sonra. (Aşağıdaki "commit edilmedi" notları 528e60f ile çözüldü.) Yeni dosyalar (plank_button.dart,
 sounds, turkish_number.dart, testler) git'te izlenmiyor; birlikte commit edilmeli. Diğer oturumun küfür filtresi de
 commit edilmedi.
