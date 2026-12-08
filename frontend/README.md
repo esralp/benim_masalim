@@ -35,24 +35,24 @@ Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hos
   Metin önemli ölçüde değişirse `GlobalState._parentalNoticeKey` sürümünü artır: ebeveynlerden
   yeniden onay istenir (şu an v6). Metindeki saklama süreleri backend'le aynı olmalı
   (`backend/functions/index.js`: `USAGE_TTL_DAYS`, `REPORT_TTL_DAYS`); `test/about_screen_test.dart` denetler.
-- **Resimli masallar** (planlanan; şu an KAPALI): açma anahtarı sunucudadır
+- **Resimli masallar** (AÇIK, 8 Aralık 2026; model FLUX 3 Klein): anahtar sunucudadır
   (`../backend/functions/config.js` → `IMAGES_ENABLED`); uygulama güncellemesi gerekmez, ama kullanıcılarda
   resmi cevabın içinde alabilen sürüm (1.0.6'dan sonrası) olmalı; eski sürümler resimsiz masal alır. Resim hizmeti
   (fal.ai) ebeveyn bilgilendirmesinde, Hakkında ekranında, gizlilik politikasında ve kullanım koşullarında
-  anlatılıyor. `IMAGES_ENABLED = true` yapmadan ÖNCE:
+  anlatılıyor. PDF indirmede sayfa resimleri de dosyaya girer. Açarken gözetilen noktalar:
   1. **fal.ai yaş şartı:** son kullanıcılar için 18 yaş şartı var. Karar (2 Aralık 2026): kullanıcı ebeveyn
      sayıldığı için yazılı onay istenmeyecek; kalan risk kabul edildi (`../docs/hukuki-inceleme-notlari.md`,
      "Resimli masallar"). fal.ai itiraz ederse başka sağlayıcı; sağlayıcı değişirse `backend/functions/images.js`,
      bütün metinler ve testler güncellenmeli.
-  2. fal.ai kredisi yüklenmeli (hesap kapanma riskine karşı küçük miktarlarla).
-  3. **Gerçek bir masalla denenmeli** (hiç canlıda denenmedi): resimlerin `sync_mode` ile veri olarak
-     döndüğü, her resmin ne kadar sürdüğü (ilk iki resim beklenirken kullanıcı ne kadar bekliyor),
-     `safety_tolerance: "1"` filtresinin sonuçları ve kahramanın sayfalar arasında aynı kalması. Beklenen veri
-     dönmezse sayfa resimsiz kalır ve hak iade edilir; sunucu günlüğünde "beklenen resim verisini döndürmedi" yazar.
+  2. fal.ai kredisi küçük miktarlarla yüklenmeli (hesap kapanma riski), otomatik yükleme kapalı kalmalı.
+  3. Deneme (8 Aralık, `backend/tools/resim`): dört model resmi veri olarak döndürdü, filtreye takılan olmadı.
+     **Canlı sunucu üzerinden uygulamada henüz denenmedi.** Beklenen veri dönmezse sayfa resimsiz kalır ve hak
+     iade edilir; sunucu günlüğünde "beklenen resim verisini döndürmedi" yazar.
   4. Maliyet izlenmeli: resim gelmeyince hak iade edilir ama yapay zekâ ücreti sende kalır.
 
-  **Akış:** metin hemen gelir → 1. resim → 2, 3, 4 birlikte istenir → masal 1 ve 2 belli olunca açılır (15 sn sonra
-  "Resimleri beklemeden oku"). Sıra `lib/services/story_illustrator.dart`; resimler geldikçe taslağa ya da
+  **Akış:** metin hemen gelir → karakter kartı (ekranda gösterilmez) → 4 sayfa birlikte istenir → masal 1 ve 2 belli
+  olunca açılır (15 sn sonra "Resimleri beklemeden oku"). Kart, resimler bitene kadar telefonda durur, sonra silinir;
+  kartsız sunucuda 1. sayfa referanstır. Sıra `lib/services/story_illustrator.dart`; resimler geldikçe taslağa ya da
   kütüphanedeki masala yazılır, yarıda kalanlar uygulama açılınca ve geri gelinince devam eder.
 - **Yükleme anahtarı (upload keystore) ve imza:** Play Store'a yüklenecek paket (AAB) bir anahtarla
   imzalanmalı. `android/key.properties` yokken AAB derlemesi bilerek HATA verir (debug anahtarıyla

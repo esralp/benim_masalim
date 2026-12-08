@@ -198,6 +198,7 @@ const STORY_SCHEMA = {
   type: "object",
   properties: {
     character_description: { type: "string" },
+    companion_description: { type: "string" },
     pages: {
       type: "array",
       items: {
@@ -206,13 +207,14 @@ const STORY_SCHEMA = {
           page: { type: "integer" },
           text: { type: "string" },
           scene_prompt: { type: "string" },
+          companion_in_scene: { type: "boolean" },
         },
-        required: ["page", "text", "scene_prompt"],
+        required: ["page", "text", "scene_prompt", "companion_in_scene"],
         additionalProperties: false,
       },
     },
   },
-  required: ["character_description", "pages"],
+  required: ["character_description", "companion_description", "pages"],
   additionalProperties: false,
 };
 
@@ -346,8 +348,10 @@ exports.generateStory = onCall(
 
       // Metin HEMEN gönderilir. Resimler ayrı ayrı drawStoryPage ile istenir; sahne tarifleri
       // sunucuda saklanmaz, mühürlü bir biletle telefona verilir (tickets.js).
+      // `card`: sayfalardan önce karakter kartı istenebileceğini söyler (eski uygulamalar bakmaz).
       const images = wantsImages
         ? {
+            card: true,
             ticket: sealTicket(
               {
                 v: 1,
@@ -355,7 +359,9 @@ exports.generateStory = onCall(
                 k: reservation.requestKey,
                 d: reservation.delivery,
                 c: story.character_description,
+                f: story.companion_description || "",
                 s: story.pages.map((p) => p.scene_prompt),
+                w: story.pages.map((p) => p.companion_in_scene === true),
                 e: reservation.delivery + REQUEST_RETENTION_DAYS * 24 * 60 * 60 * 1000,
               },
               accountIdSalt.value()
@@ -377,6 +383,9 @@ exports.generateStory = onCall(
   }
 );
 
+/** drawStoryPage'de karakter kartının "sayfa" numarası. */
+const CARD_PAGE = 0;
+
 /** Resmin BAYTLARININ parmak izi (base64 yazımı farklı olsa da aynı resim aynı sonucu verir). */
 function imageHash(dataUri) {
   const bytes = Buffer.from(dataUri.slice(dataUri.indexOf(",") + 1), "base64");
@@ -384,8 +393,12 @@ function imageHash(dataUri) {
 }
 
 /**
- * Masalın TEK bir sayfasının resmini çizer. Uygulama masalı yazdırırken aldığı bileti, sayfa numarasını
- * ve 2-4. sayfalar için 1. sayfanın resmini gönderir.
+ * Masalın TEK bir resmini çizer. Uygulama masalı yazdırırken aldığı bileti ve sayfa numarasını gönderir.
+ *
+ * Karakterler sayfadan sayfaya aynı kalsın diye bir REFERANS resim kullanılır:
+ * - `page: 0` karakter kartıdır (kahraman ve dostu düz zeminde). 1-4. sayfalar `reference` olarak bunu alır.
+ * - Eski uygulamalar (1.0.7 ve öncesi) kart istemez: 1. sayfa referanssız çizilir, 2-4. sayfalar onu alır.
+ * Referans her zaman sunucunun az önce gönderdiği resim olmalı (parmak izi karşılaştırılır).
  *
  * Cevap: `imageData` (veri adresi) ya da `reason` (timeout | unavailable | filtered). Bir sayfa kesin
  * olarak çizilemezse masal hakkı bir kez geri verilir (`creditRefunded`).
@@ -403,7 +416,7 @@ exports.drawStoryPage = onCall(
     }
     const { uid, accountId } = resolveAccount(request);
     const { page, reference, ticket: token } = request.data || {};
-    if (!Number.isInteger(page) || page < 1 || page > PAGE_COUNT) {
+    if (!Number.isInteger(page) || page < CARD_PAGE || page > PAGE_COUNT) {
       throw new HttpsError("invalid-argument", "Geçersiz sayfa.");
     }
     let ticket;
@@ -418,10 +431,15 @@ exports.drawStoryPage = onCall(
     if (ticket.a !== accountId) {
       throw new HttpsError("permission-denied", "Cihaz doğrulanamadı.", { reason: "wrong-account" });
     }
-    if (page > 1 && !(typeof reference === "string" && reference.length <= MAX_IMAGE_CHARS && IMAGE_DATA_URI.test(reference))) {
+    // Kartın referansı olmaz; 2-4. sayfalarda zorunlu, 1. sayfada kart varsa gönderilir.
+    const sendsReference = page > CARD_PAGE && reference !== undefined && reference !== null;
+    if (
+      (page > 1 || sendsReference) &&
+      !(typeof reference === "string" && reference.length <= MAX_IMAGE_CHARS && IMAGE_DATA_URI.test(reference))
+    ) {
       throw new HttpsError("invalid-argument", "İlk resim eksik.");
     }
-    const referenceImage = page > 1 ? reference : null;
+    const referenceImage = sendsReference ? reference : null;
     const draw = { accountId, requestKey: ticket.k, delivery: ticket.d, page };
 
     const begin = await ledger.beginPageDraw({ ...draw, referenceHash: referenceImage ? imageHash(referenceImage) : null });
@@ -430,9 +448,13 @@ exports.drawStoryPage = onCall(
       return { page, imageData: null, reason, creditRefunded: begin.creditRefunded, credits: null };
     }
 
+    const card = page === CARD_PAGE;
     const result = await drawPageImage({
       characterDescription: ticket.c,
-      scene: ticket.s[page - 1],
+      companionDescription: ticket.f || "",
+      companionPresent: !card && ticket.w?.[page - 1] === true,
+      card,
+      scene: card ? null : ticket.s[page - 1],
       reference: referenceImage,
       apiKey: falApiKey.value(),
     });
@@ -441,11 +463,12 @@ exports.drawStoryPage = onCall(
       ledger.finishPageDraw({
         ...draw,
         reason: result.reason ?? null,
-        imageHash: result.image && page === 1 ? imageHash(result.image) : null,
+        // Referanssız çizilen resim (kart ya da eski akışta 1. sayfa) sonrakilerin referansıdır.
+        imageHash: result.image && !referenceImage ? imageHash(result.image) : null,
       });
     let outcome = { creditRefunded: false, credits: null };
     try {
-      // 1. sayfanın parmak izi yazılamazsa diğer sayfalar çizilemez: bir kez daha denenir.
+      // Referansın parmak izi yazılamazsa diğer sayfalar çizilemez: bir kez daha denenir.
       outcome = await record().catch(record);
     } catch (e) {
       logger.error("Resim sonucu kaydedilemedi", { page, message: e.message });

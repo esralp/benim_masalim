@@ -232,7 +232,11 @@ class SavedStoriesStore {
             }
           }
           if (!illustration.notice.isEmpty) entry['imageNotice'] = illustration.notice.toJson();
-          if (illustration.isFinished) entry.remove('imageJob');
+          if (illustration.isFinished) {
+            entry.remove('imageJob');
+          } else {
+            entry['imageJob'] = illustration.job.toJson(); // Karakter kartı sonradan gelmiş olabilir.
+          }
           changed = true;
         }
         if (changed) await _writeRaw(raw);
@@ -266,7 +270,8 @@ class SavedStoriesStore {
     for (final story in removed) {
       IllustrationService.cancel(story.imageJob?.id); // Silinen masala resim istenmesin.
     }
-    await StoryImages.deleteAll(removed.expand((s) => s.pages.map((p) => p.imagePath)));
+    await StoryImages.deleteAll(
+        removed.expand((s) => [...s.pages.map((p) => p.imagePath), s.imageJob?.cardFile ?? '']));
   }
 
   /// Hiçbir masala bağlı olmayan resim dosyalarını siler (ör. üretilip de
@@ -282,6 +287,9 @@ class SavedStoriesStore {
       // Henüz kaydedilmemiş masalın (taslak) resimleri de kullanımdadır.
       final referenced = <String>{...await StoryDraftStore.imageNames()};
       for (final entry in raw) {
+        // Resimleri süren masalın karakter kartı da kullanımdadır.
+        final job = entry['imageJob'];
+        if (job is Map && job['cardFile'] is String) referenced.add(job['cardFile'] as String);
         final pages = entry['pages'];
         if (pages is! List) continue;
         for (final page in pages) {

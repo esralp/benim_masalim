@@ -129,7 +129,7 @@ KÜFÜR FİLTRESİ (2026-12-02, kullanıcı istedi): ortak liste backend/functio
 (kutu temizlenir, 'Bu kelime olmaz') ve Kahraman Ekle/Düzenle adında (snack) Ekle'ye basınca engeller; ad sunucuya gitmediği için yalnızca
 orada. Küfürler kelime başından/bitişik eşleşir, madde/şiddet tam eşleşir; ı korunur (sıkıcı≠sik). Kullanıcı yapacak: firebase deploy
 --only functions + yeni AAB. Commit edilmedi.
-İNCELEME DÜZELTMELERİ (2026-12-03, kullanıcı istedi; commit 528e60f pushlandı, AAB 1.0.7 (+8) derlendi; functions deploy kullanıcıda): (1) App Check tekrar oynatma koruması:
+İNCELEME DÜZELTMELERİ (2026-12-03, kullanıcı istedi; commit 528e60f pushlandı, AAB 1.0.7 (+8) derlendi ve kapalı teste yüklendi; functions deploy kullanıcı yaptı, App Check kapalı): (1) App Check tekrar oynatma koruması:
 consumeAppCheckToken kullanılmış jetonu reddetmiyor, yalnızca request.app.alreadyConsumed işaretliyor → index.js
 rejectReplayedAppCheckToken (generateStory/drawStoryPage/redeemPurchase ilk satırı; test her korumalı fonksiyonda arar).
 (2) Çocuk adı baş harfi büyük: NamePrivacy.properName (Türkçe i/İ, ı/I), kayıtta + masala geri koymada; eski profiller
@@ -142,3 +142,15 @@ resmî. (6) clickmetal.wav: freesound.org/people/mobeyee/sounds/394500 ("Metal C
 "sorun yok" dedi. Kullanıcı yapacak: functions deploy (App Check kapalı kalır) → yeni AAB (sürüm 1.0.7+8); App Check testten sonra. (Aşağıdaki "commit edilmedi" notları 528e60f ile çözüldü.) Yeni dosyalar (plank_button.dart,
 sounds, turkish_number.dart, testler) git'te izlenmiyor; birlikte commit edilmeli. Diğer oturumun küfür filtresi de
 commit edilmedi.
+KARAKTER TUTARLILIĞI (2026-12-08, kullanıcı istedi; commit/deploy EDİLMEDİ): sayfalardan önce karakter kartı (drawStoryPage
+page 0: kahraman + dost düz zeminde), 4 sayfa karta bakar; Claude companion_description + companion_in_scene yazar; kıyafet
+yalnızca sahne gerektirirse değişir. Eski uygulamalar (≤1.0.7) eski akışla çalışır; kart için yeni AAB gerekir (önce functions
+deploy, sonra AAB). gizlilik.html'de bir cümle düzeltildi → `firebase deploy --only hosting`. IMAGES_ENABLED hâlâ false;
+gerçek fal.ai ile hiç denenmedi. Kullanıcı fal.ai'ye para yükledi; model karşılaştırması (FLUX.1 Kontext vs FLUX.2 pro) sırada.
+Nano Banana önerilmedi (Gemini API şartları 18 yaş altına yönelik uygulamayı yasaklıyor).
+RESİMLER AÇILDI (2026-12-08, kullanıcı istedi; kod hazır, commit/deploy EDİLMEDİ): IMAGES_ENABLED = true,
+IMAGE_MODEL = "flux3-klein" (öncelik sırası ve maliyetler: [[project-image-models]]). Masal talimatına "tekrar eden yan
+karakter/nesne her sahnede aynı İngilizce ifadeyle" kuralı eklendi. Gerçek fal.ai denemesi yapıldı (dört model, veri
+adresiyle döndü, filtreye takılan yok); yeni sunucu kodu canlıda henüz denenmedi. Yapılacak: functions deploy (+ hosting:
+gizlilik cümlesi) → emülatörde resimli masal + PDF denemesi → yeni AAB. Deploy sonrası testçilerin sürümünde de resim
+çıkar. App Check hâlâ kapalı: fal otomatik bakiye yükleme kapalı kalmalı.

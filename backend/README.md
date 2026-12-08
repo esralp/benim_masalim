@@ -165,7 +165,8 @@ deploy edilmemiş ya da bozuk olabilir; bu "güvenli" anlamına gelmez.
 | `DAILY_STORY_LIMIT_PER_USER` | 20 | Bir cihazın günlük masal hakkı (geliştirmede `.env` ile yükseltilebilir, bkz. yukarısı) |
 | `GLOBAL_DAILY_FREE_STORY_LIMIT` | 300 | Tüm uygulamada ücretsiz masalların günlük üst sınırı (acil fren) |
 | `GLOBAL_DAILY_PAID_STORY_LIMIT` | 3000 | Satın alınmış masalların günlük acil freni |
-| `IMAGES_ENABLED` (`config.js`) | `false` | Resimli masal; yalnızca sunucu karar verir |
+| `IMAGES_ENABLED` (`config.js`) | `true` | Resimli masal; yalnızca sunucu karar verir |
+| `IMAGE_MODEL` (`config.js`) | `flux3-klein` | Resimleri çizen fal.ai modeli (`images.js` → `MODELS`) |
 | `DAILY_REPORT_LIMIT_PER_USER` | 10 | Bir cihazın günlük bildirim hakkı |
 | `maxInstances` | 10 | Aynı anda çalışabilecek sunucu sayısı |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Masal metnini yazan model |
@@ -186,10 +187,19 @@ günlük sayaç bu denemeyi saymaya devam eder; yalnızca Claude hata koduyla d�
 Böylece bilerek başarısız ettirilen istekler faturayı sınırsız büyütemez.
 
 **Resimler masaldan ayrı, sayfa sayfa çizilir** (`images.js`, `tickets.js`). `generateStory` metni hemen
-gönderir; sahne tariflerini sunucuda saklamaz, **mühürlü bir biletle** (HMAC) telefona verir. Telefon her sayfa
-için `drawStoryPage` çağırır: önce 1. sayfa, o gelince 2, 3, 4. Telefon bileti ve 2-4. sayfalar için 1. resmi
-geri gönderir. Sunucu şunları denetler: bilet bizim ve süresi dolmamış mı, bu telefonun mu, gelen 1. resim
-sunucunun gönderdiği resim mi (parmak izi), bu sayfa daha önce kaç kez istendi. Telefon resim tarifi yazamaz.
+gönderir; sahne tariflerini sunucuda saklamaz, **mühürlü bir biletle** (HMAC) telefona verir. Telefon her resim
+için `drawStoryPage` çağırır: önce `page: 0` (**karakter kartı**), o gelince 1-4 birlikte. Telefon bileti ve
+sayfalar için referans resmi geri gönderir. Sunucu şunları denetler: bilet bizim ve süresi dolmamış mı, bu
+telefonun mu, gelen referans sunucunun gönderdiği resim mi (parmak izi), bu resim daha önce kaç kez istendi.
+Telefon resim tarifi yazamaz.
+
+**Karakterlerin aynı kalması:** Claude kahramanın (`character_description`) ve dost karakterin
+(`companion_description`) sabit görünüşünü, her sayfa için de dostun o resimde olup olmadığını
+(`companion_in_scene`) yazar. Kart ikisini düz zeminde gösterir; her sayfa karta bakılarak ve iki yazılı
+tarifle birlikte çizilir. Yüz, saç, ten ve vücut sabittir; kıyafet yalnızca sahne gerektirirse değişir. Kart
+bir resim daha demektir (masal başı 5 resim). Kart istemeyen eski uygulamalarda (1.0.7 ve öncesi) 1. sayfa
+referanssız çizilir, 2-4 ona bakar; sunucu iki akışı da kabul eder (`generateStory` cevabında
+`images.card: true`). Yalnızca kartı gelmiş masalda eksik sayfa yine iade edilir.
 
 Her sayfanın **kendi süresi** vardır (180 sn, yalnızca takılmaya karşı); yavaşlık tek başına hata sayılmaz.
 fal.ai çağrıları yalnızca geçici hatalarda (ağ, 408, 429, 5xx) bir kez tekrar denenir. Bir sayfa **kesin** olarak
@@ -220,9 +230,19 @@ orada denetlenir. Listeyi değiştirirken ikisini birlikte değiştir, örnekler
 `functions/test/blocked_words_cases.json`'a ekle; `npm test` ve `flutter test`
 iki listenin aynı olduğunu ve masum sözcüklerin engellenmediğini denetler.
 
-## Resimleri açmak
-`functions/config.js` içinde `IMAGES_ENABLED = true` yapıp deploy edilir. Önce `../frontend/README.md`
-"Resimli masallar" listesi tamamlanmalı (resim sağlayıcısının yaş şartı, kredi, gerçek masalla deneme).
+## Resimler
+Açık (8 Aralık 2026). Kapatmak için `functions/config.js` içinde `IMAGES_ENABLED = false` + deploy.
+
+Üç model, öncelik sırasıyla; etkin olan `IMAGE_MODEL`:
+
+| Değer | Model | Ölçülen: 1 masal (kart + 4 sayfa) |
+|---|---|---|
+| `flux3-klein` (etkin) | FLUX 3 Klein | 0,05 $ |
+| `flux31-fast` | FLUX 3.1 Fast | 0,10 $ |
+| `kontext-pro` | FLUX.1 Kontext pro | 0,20 $ |
+
+Model değiştirmek: `IMAGE_MODEL` + `firebase deploy --only functions`. Modelleri aynı örnek masalla denemek:
+`tools/resim/` (gerçek istek atar, fal bakiyesinden harcar; `0-kontrol.js` ücretsizdir).
 
 ## Loglar ve bildirimler
 - Loglar: `firebase functions:log` ya da Console → Functions → Logs

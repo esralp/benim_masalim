@@ -48,13 +48,18 @@ function dailyStoryLimitPerUser(env = process.env) {
 }
 
 /**
- * Masal resimleri. KAPALI: masallar yalnızca metin olarak yazılır.
+ * Masal resimleri. AÇIK (8 Aralık 2026). `false` yapılırsa masallar yalnızca metin olarak yazılır.
  *
- * `true` yapmadan önce frontend/README.md "Resimli masallar" listesindeki koşullar sağlanmalı
- * (resim sağlayıcısının yaş şartı ve kredi). Karar yalnızca sunucudadır; uygulama güncellemesi
- * gerekmez, `firebase deploy --only functions` yeterlidir. Bilerek `.env` ile açılmaz (yayından
- * önce `.env` silinir).
+ * Karar yalnızca sunucudadır; uygulama güncellemesi gerekmez, `firebase deploy --only functions`
+ * yeterlidir. Bilerek `.env` ile ayarlanmaz (yayından önce `.env` silinir). Her masalın resmi fal.ai
+ * bakiyesinden para harcar; bakiye biterse masal metni yine gelir, hak iade edilir.
  */
-const IMAGES_ENABLED = false;
+const IMAGES_ENABLED = true;
 
-module.exports = { IMAGES_ENABLED, appCheckEnforced, positiveIntFromEnv, dailyStoryLimitPerUser };
+/**
+ * Resimleri çizen model (images.js → MODELS). Öncelik sırası: "flux3-klein" (şu anki, en ucuz),
+ * "flux31-fast", "kontext-pro". Değiştirmek için bu satır ve `firebase deploy --only functions`.
+ */
+const IMAGE_MODEL = "flux3-klein";
+
+module.exports = { IMAGES_ENABLED, IMAGE_MODEL, appCheckEnforced, positiveIntFromEnv, dailyStoryLimitPerUser };

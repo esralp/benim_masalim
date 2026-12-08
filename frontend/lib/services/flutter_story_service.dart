@@ -359,7 +359,12 @@ class StoryService implements PageDrawer {
     return GeneratedStory(
       pages: pages,
       imageJob: ticket is String && ticket.isNotEmpty
-          ? IllustrationJob(id: requestId, ticket: ticket, createdAt: DateTime.now())
+          ? IllustrationJob(
+              id: requestId,
+              ticket: ticket,
+              createdAt: DateTime.now(),
+              usesCard: images is Map && images['card'] == true,
+            )
           : null,
     );
   }
@@ -382,7 +387,7 @@ class StoryService implements PageDrawer {
     final payload = <String, Object>{'ticket': ticket, 'page': page};
     if (referenceFile != null) {
       final reference = await _referenceData(referenceFile);
-      // 1. resim telefonda okunamıyorsa kahramanı aynı tutacak referans yok.
+      // Referans resim telefonda okunamıyorsa karakterleri aynı tutacak bir şey yok.
       if (reference == null) return const PageFailed(ImageIssue.reference);
       payload['reference'] = reference;
     }
@@ -430,7 +435,7 @@ class StoryService implements PageDrawer {
     }
   }
 
-  /// Kayıtlı 1. sayfa resmini sunucuya geri gönderilecek veri adresine çevirir.
+  /// Kayıtlı referans resmi (karakter kartı ya da 1. sayfa) sunucuya geri gönderilecek veri adresine çevirir.
   static Future<String?> _referenceData(String fileName) async {
     try {
       final file = StoryImages.resolve(fileName);
@@ -439,7 +444,7 @@ class StoryService implements PageDrawer {
       final type = _imageType(bytes);
       return type == null ? null : 'data:image/$type;base64,${base64Encode(bytes)}';
     } catch (e) {
-      debugPrint('İlk resim okunamadı: $e');
+      debugPrint('Referans resim okunamadı: $e');
       return null;
     }
   }

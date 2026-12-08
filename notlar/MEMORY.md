@@ -1,3 +1,4 @@
 - [Deploy durumu](project_deploy_state.md) — Firebase projesi, bölge, App Check (2026-12-03 açılıyor), hitap "siz" kararı, bekleyen adımlar
 - [Ödeme sistemi](project_payment_system.md) — masal hakları/Google Play: kurallar, mimari, bekleyen kurulum adımları, font eksiği
+- [Resim modelleri](project_image_models.md) — FLUX 3 Klein (etkin) → FLUX 3.1 Fast → Kontext pro; ölçülen maliyetler (2026-12-08)
 - [Kısa adımlar](feedback_short_steps.md) — Play Console/form yönlendirmelerinde yalnızca yapılacak adım, açıklama yok

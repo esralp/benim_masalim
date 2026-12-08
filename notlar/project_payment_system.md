@@ -38,7 +38,8 @@ backend play.js PACKAGE_NAME güncellendi → functions DEPLOY GEREKLİ. App Che
 için kurulmalı. Eski Firebase Android uygulaması temizlikte silinecek. Play Console'da uygulama "Benim Masalım" oluşturuluyor.
 Günlük cihaz freni varsayılanı 5→20; ücretsiz genel fren 300, ücretli 3000.
 
-**Why:** Resimli masal pahalı (~$0.17-0.20/masal, %80-90'ı fal.ai görselleri); kullanıcı açığı kalmayan bir sistem istedi.
+**Why:** Resimli masal pahalı (eski tahmin ~$0.17-0.20/masal, Kontext pro; 2026-12-08'den beri FLUX 3 Klein ile
+resimler ~$0.05, bkz. [[project-image-models]]); kullanıcı açığı kalmayan bir sistem istedi.
 
 **How to apply:** 2026-11-23 YAPILDI: ACCOUNT_ID_SALT secret, Play Android Developer API açık, deploy (getCredits,
 redeemPurchase, syncVoidedPurchases canlı; getQuota silindi; kimliksiz istekler 401). Proje numarası 559041433191 →
@@ -49,3 +50,7 @@ yayımlanacak, bkz. [[project-deploy-state]]). Bilinen sınırlar: fabrika ayar�
 alır (ileride Play Integrity device recall); haklar telefona bağlı, yeni telefona taşıma elle (orderId ile).
 Font: Google Fonts Fredoka'nın kendisinde ş Ş ğ Ğ İ yok; aynı commit'te yazı tipinin kendi bileşenleriyle eklendi
 (frontend/tool/fredoka, test/fonts_turkish_test.dart). Fredoka yeniden indirilirse bu betikler tekrar çalıştırılmalı.
+
+BEKLİYOR (2026-12-03): Play ödeme profiline banka hesabı (TL, IBAN) eklenmedi; kullanıcı ekleyecek. Ayrıca %15 hizmet bedeli
+kademesine kayıt (hesap grubu) gerekiyor, yoksa %30 kesilir. Türkiye'de ücretler 31 Aralık 2026'ya kadar değişecek (oranlar
+açıklanmadı, yalnızca ek %5 faturalandırma ücreti duyuruldu).

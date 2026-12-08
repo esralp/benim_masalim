@@ -127,7 +127,7 @@ class StoryDraftStore {
                 ),
             ],
             notice: illustration.notice,
-            imageJob: illustration.isFinished ? null : draft.imageJob,
+            imageJob: illustration.isFinished ? null : illustration.job,
           ));
         } catch (e) {
           debugPrint('Masal taslağının resimleri kaydedilemedi: $e');
@@ -159,7 +159,7 @@ class StoryDraftStore {
     final job = draft.imageJob;
     if (job != null) await IllustrationService.discard(IllustrationService.find(job.id));
     await clear();
-    await StoryImages.deleteAll(draft.pages.map((p) => p.imagePath));
+    await StoryImages.deleteAll([...draft.pages.map((p) => p.imagePath), job?.cardFile ?? '']);
   }
 
   /// Çocuk profili silinince onun taslağı da silinir.
@@ -175,6 +175,8 @@ class StoryDraftStore {
         return {
           for (final p in draft?.pages ?? const <SavedStoryPage>[])
             if (p.imagePath.isNotEmpty) p.imagePath.split(RegExp(r'[/\\]')).last,
+          // Resimleri süren masalın karakter kartı da kullanımdadır.
+          if (draft?.imageJob?.cardFile.isNotEmpty ?? false) draft!.imageJob!.cardFile,
         };
       });
 }

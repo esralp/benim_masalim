@@ -136,13 +136,13 @@ gerektiği yerde **Dolandırıcılığı önleme, güvenlik**):
 | Finansal bilgiler → **Satın alma geçmişi** | Google Play sipariş numarası, ürün, zaman, durum (kart bilgisi bize gelmez) | Uygulama işlevselliği (hak ekleme), dolandırıcılığı önleme (iade edilen ödeme) |
 
 "Paylaşılmıyor" neden doğru: Play'in tanımına göre veriyi **sizin adınıza işleyen hizmet
-sağlayıcılara** (bizde Google Firebase ve Anthropic) aktarmak "paylaşım" sayılmaz.
+sağlayıcılara** (bizde Google Firebase, Anthropic ve resimler için fal.ai) aktarmak "paylaşım" sayılmaz.
 
-**Resimli masal açılmadan önce:** resim hizmeti (fal.ai) için `docs/hukuki-inceleme-notlari.md` → "Resimli
-masallar" bölümündeki yaş sınırı engeli çözülmeli. Açılınca bu form yeniden gözden geçirilmeli: sağlayıcının
+**Resimli masallar açıldı (8 Aralık 2026):** resim hizmeti (fal.ai) yaş sınırı için karar
+`docs/hukuki-inceleme-notlari.md` → "Resimli masallar" bölümünde. Bu form yeniden gözden geçirilmeli: sağlayıcının
 hizmet sağlayıcı sayılıp sayılmadığı kontrol edilmeli (telefon sağlayıcıya bağlanmaz; resimler sunucumuz üzerinden
 gelir). Bildirimde masalın resimleri de gönderiliyor: "Diğer kullanıcı içeriği" satırı buna göre değerlendirilmeli.
-Mağaza açıklamasına "resimli" ifadesi yalnızca resimler gerçekten açıldığında eklenmeli.
+Mağaza açıklamasına "resimli" ifadesi sunucu yayımlanıp resimlerin geldiği görülünce eklenebilir.
 
 Firebase SDK'larının (Authentication, App Check, Cloud Functions, Installations) kendi topladığı
 verileri Google'ın "Firebase – Google Play veri açıklaması" sayfasıyla karşılaştırıp formu ona göre

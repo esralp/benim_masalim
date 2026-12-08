@@ -12,6 +12,18 @@
 | Ulaşmayan masal | Aynı istek numarasıyla 2 gün içinde en çok 2 kez yeni hak düşmeden yeniden yazdırılır. | `ledger.js` |
 | Günlük fren | Bir cihaz günde en fazla 20 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 300 sınırı. | `config.js`, `index.js` |
 
+## Masal başı maliyet (8 Aralık 2026, kur ~51 TL)
+
+| Kalem | Tutar |
+|---|---|
+| Masal metni (Claude) | ~2 TL (tahmin) |
+| Resimler, FLUX 3 Klein (etkin; kart + 4 sayfa) | 0,05 $ ≈ 2,5 TL (ölçüldü) |
+| Resimler, FLUX 3.1 Fast | 0,10 $ ≈ 5 TL (ölçüldü) |
+| Resimler, Kontext pro | 0,20 $ ≈ 10 TL (ölçüldü) |
+
+40 TL'lik satıştan yaklaşık 28 TL kalır (%15 hizmet bedeli kademesiyle). Hediye ve aylık ücretsiz masalların
+maliyeti de bu tutarlardır.
+
 ## Nasıl çalışır, neden güvenli
 
 - **Cihaz tanıma:** Uygulama Android'in uygulamaya özel kimliğini (ANDROID_ID) gönderir. Bu kimlik uygulama
@@ -120,6 +132,6 @@ Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gservicea
 | `purchases/{jeton-hash}` | sipariş numarası, ürün, hak sayısı, tüketildi mi, iade edildi mi | 2 yıl |
 | `uidBindings/{uid}` | anonim oturum → hesap bağı | 400 gün |
 | `usage/{gün}`, `usage/{gün}/devices/{hesap}` | günlük frenler | 8 gün |
-| `storyRequests/{hesap+istek-hash}` | masal isteğinin durumu: hangi hak, teslim edildi mi, hangi sayfanın resmi çizildi, 1. resmin parmak izi (masal metni ve resim yok) | 2 gün |
+| `storyRequests/{hesap+istek-hash}` | masal isteğinin durumu: hangi hak, teslim edildi mi, hangi sayfanın resmi çizildi, ilk çizilen resmin parmak izi (masal metni ve resim yok) | 2 gün |
 
 Bu süreler gizlilik politikasında ve Hakkında ekranında yazıyor; değişirse testler hatırlatır.

@@ -137,7 +137,8 @@ veri güvenliği ve başvurulara 30 gün içinde cevap verme yükümlülükleri 
 
 ## Resimli masallar (fal.ai) – metinler güncellendi (30 Kasım 2026, hukuki görüş değildir)
 
-Resimli masal planlanıyor ama henüz KAPALI (`backend/functions/config.js` → `IMAGES_ENABLED = false`, fal.ai kredisi yok).
+Resimli masal AÇIK (8 Aralık 2026; `backend/functions/config.js` → `IMAGES_ENABLED = true`). Model: FLUX 3 Klein
+(Black Forest Labs, fal.ai üzerinden); yedekte FLUX 3.1 Fast ve FLUX.1 Kontext pro. Güvenlik filtresi açık.
 
 **fal.ai koşulları ve yaş sınırı – KARAR (2 Aralık 2026)** (koşullar resmî sayfalardan 30 Kasım 2026'da okundu):
 - Kullanım Koşulları, 2. madde (https://fal.ai/legal/terms-of-service): hizmeti kullanmak için 18 yaş şartı;
@@ -160,9 +161,10 @@ Resimli masal planlanıyor ama henüz KAPALI (`backend/functions/config.js` → 
 
 **Veri akışı (koddan, 30 Kasım 2026 güncel):**
 - Sunucu → fal.ai: Claude'un yazdığı İngilizce karakter görünüşü ve sahne tarifleri (yaş, cinsiyet ve seçimlerden
-  üretilir; fotoğraf yok, gerçek ad yok). 2-4. sayfalar için ilk resmin verisi de gider.
+  üretilir; fotoğraf yok, gerçek ad yok). Sayfalar için ilk çizilen resmin (karakter kartı; eski sürümlerde 1. sayfa)
+  verisi de gider. (Karakter kartı 8 Aralık 2026'da eklendi: kahraman ve dost karakter düz zeminde.)
 - Resimler sayfa sayfa istenir: sunucu → telefon sahne tariflerini mühürlü bilet olarak verir (sunucuda
-  saklanmaz); telefon → sunucu her resim isteğinde bileti ve 2-4. sayfalar için yapay zekânın çizdiği 1. resmi geri
+  saklanmaz); telefon → sunucu her resim isteğinde bileti ve sayfalar için yapay zekânın ilk çizdiği resmi geri
   gönderir. Bilet telefonda (kaydedilen masalla birlikte, resimler tamamlanana kadar) durur.
 - fal.ai → sunucu → telefon: resimler `sync_mode` ile veri olarak döner; herkese açık bağlantı oluşturulmaz,
   **telefon fal.ai'ye bağlanmaz** (IP adresi gitmez), sunucu resmi saklamaz. Bu tasarım canlıda henüz denenmedi.
@@ -170,8 +172,8 @@ Resimli masal planlanıyor ama henüz KAPALI (`backend/functions/config.js` → 
   90 gün saklanır; `sync_mode` ile çıktı istek geçmişinde tutulmaz. `X-Fal-Store-IO: 0` başlığı gönderiliyor;
   doğrudan `fal.run` çağrısında etkisi DOĞRULANMADI, bu yüzden metinler "90 güne kadar saklayabilir" diyor.
 - fal.ai için KVKK standart sözleşmesi aranmadı/yapılmadı; veri işleme eki (DPA) AB sözleşme maddelerine dayanıyor.
-- Yeni sunucu kayıtları: masal isteği durumu (`storyRequests`: hak, teslim, sayfaların çizim durumu, 1. resmin
-  parmak izi; içerik yok, 2 gün) ve bildirilen masalın resimleri
+- Yeni sunucu kayıtları: masal isteği durumu (`storyRequests`: hak, teslim, sayfaların çizim durumu, ilk çizilen
+  resmin parmak izi; içerik yok, 2 gün) ve bildirilen masalın resimleri
   (`reports/*/images`, 30 gün).
 
 **Güncellenen metinler (henüz YAYINLANMADI):** `backend/hosting/gizlilik.html`, `kullanim-kosullari.html`

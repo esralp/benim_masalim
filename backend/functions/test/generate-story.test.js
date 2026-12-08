@@ -20,6 +20,7 @@ class FakeApiError extends Error {
 
 const IMAGE = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
 const SCENE_SECRET = "GIZLI-SAHNE-TARIFI";
+const COMPANION = "a tiny blue owl";
 const STORY_SECRET = "GIZLI-MASAL-METNI";
 
 const claudeStory = () => ({
@@ -29,7 +30,9 @@ const claudeStory = () => ({
       type: "text",
       text: JSON.stringify({
         character_description: "a small girl",
+        companion_description: COMPANION,
         pages: [1, 2, 3, 4].map((n) => ({
+          companion_in_scene: n > 1,
           page: n,
           text: `${STORY_SECRET} ${n}. Güzel bir gün başladı ve herkes mutluydu.`,
           scene_prompt: `${SCENE_SECRET} ${n}`,
@@ -165,7 +168,7 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
   };
 }
 
-const falOk = () => ({ ok: true, status: 200, json: async () => ({ images: [{ url: IMAGE }], has_nsfw_concepts: [false] }), text: async () => "" });
+const falOk = (url) => ({ ok: true, status: 200, json: async () => ({ images: [{ url: typeof url === "string" ? url : IMAGE }], has_nsfw_concepts: [false] }), text: async () => "" });
 const falFail = (status, body = SCENE_SECRET) => ({ ok: false, status, json: async () => ({}), text: async () => body });
 const REQUEST_ID = "0123456789abcdef0123456789abcdef";
 
@@ -220,7 +223,7 @@ test("dört sayfa sırayla çizilir; 1. resim diğerlerine referanstır; hak har
   }
   assert.equal(s.falCalls.length, 4);
   assert.match(s.falCalls[2].body.prompt, new RegExp(SCENE_SECRET + " 3"), "sayfanın kendi sahnesi");
-  assert.equal(s.falCalls[2].body.image_url, IMAGE);
+  assert.deepEqual(s.falCalls[2].body.image_urls, [IMAGE]);
   assert.equal(s.account().welcomeLeft, 2);
 });
 
@@ -303,9 +306,46 @@ test("2-4. sayfalar yalnızca sunucunun gönderdiği 1. resimle çizilir", async
   assert.equal(s.falCalls.length, 1);
 });
 
+test("karakter kartı: 0. istekte çizilir; 1-4. sayfalar YALNIZCA ona bakılarak çizilir", async () => {
+  const card = "data:image/jpeg;base64,/9j/4CARDCARDCA=";
+  let calls = 0;
+  const s = await illustrated({ fal: () => (++calls === 1 ? falOk(card) : falOk()) });
+  assert.equal(s.story.images.card, true);
+  assert.equal((await s.draw(0)).imageData, card);
+  assert.match(s.falCalls[0].body.prompt, /Character reference sheet/);
+  assert.match(s.falCalls[0].body.prompt, new RegExp(COMPANION));
+  assert.equal(s.falCalls[0].body.image_urls, undefined);
+  await assert.rejects(s.draw(1, { reference: IMAGE }), (e) => e.details?.reason === "reference-mismatch");
+  for (const page of [1, 2, 3, 4]) assert.equal((await s.draw(page, { reference: card })).imageData, IMAGE);
+  assert.deepEqual(s.falCalls.slice(1).map((c) => c.body.image_urls), [[card], [card], [card], [card]]);
+  assert.match(s.falCalls[1].body.prompt, /companion is not in this scene/, "1. sayfada dost yok");
+  assert.match(s.falCalls[2].body.prompt, new RegExp(COMPANION), "2. sayfada dost var");
+  // 1. sayfanın resmi kartın yerine geçmez.
+  await assert.rejects(s.draw(2, { reference: IMAGE }), (e) => e.details?.reason === "reference-mismatch");
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("karakter kartı çizilemezse hak geri verilir", async () => {
+  const s = await illustrated({ fal: () => falFail(402) });
+  const result = await s.draw(0);
+  assert.deepEqual([result.imageData, result.reason, result.creditRefunded], [null, "unavailable", true]);
+  assert.equal(s.account().welcomeLeft, 3);
+});
+
+test("yalnızca kartı gelmiş masal yeniden teslim edilirse eksik sayfa yine iade edilir", async () => {
+  let broken = false;
+  const s = await illustrated({ fal: () => (broken ? falFail(402) : falOk()) });
+  await s.draw(0);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const again = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  broken = true;
+  const result = await s.index.drawStoryPage(s.request({ page: 0, ticket: again.images.ticket }));
+  assert.equal(result.creditRefunded, true);
+});
+
 test("geçersiz sayfa numarası ve resimler kapalıyken istek reddedilir", async () => {
   const s = await illustrated();
-  for (const page of [0, 5, "1", 1.5]) {
+  for (const page of [-1, 5, "1", 1.5]) {
     await assert.rejects(s.draw(page, { reference: IMAGE }), (e) => e.code === "invalid-argument", String(page));
   }
   const off = load();

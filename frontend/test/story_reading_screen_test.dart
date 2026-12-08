@@ -173,7 +173,6 @@ void main() {
   });
 
   group('uzun masal metni', () {
-    const arrow = Icons.keyboard_double_arrow_down_rounded;
     final longText = List.generate(
       4,
       (p) => List.generate(5, (s) => 'Paragraf ${p + 1}, cümle ${s + 1}: Ela ve tilki karlı ormanda yürüdü.').join(' '),
@@ -194,23 +193,21 @@ void main() {
       expect(tester.widget<Text>(find.text('Birinci paragraf.')).textAlign, TextAlign.left);
     });
 
-    testWidgets('kısa metinde "devamı aşağıda" oku yok', (tester) async {
-      await openPage(tester, 'Kısa bir sayfa.');
-      expect(find.byIcon(arrow), findsNothing);
-    });
-
-    testWidgets('sığmayan metinde ok görünür; sayfanın sonuna kaydırınca kaybolur', (tester) async {
+    testWidgets('uzun metinde "devamı aşağıda" düğmesi çıkmaz; kaydırınca sonuna kadar okunur', (tester) async {
       await openPage(tester, longText);
-      expect(find.byIcon(arrow), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_double_arrow_down_rounded), findsNothing);
 
       await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -5000));
       await tester.pumpAndSettle();
       expect(find.textContaining('Paragraf 4, cümle 5'), findsOneWidget);
-      expect(find.byIcon(arrow), findsNothing);
+    });
 
-      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 5000));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(arrow), findsOneWidget, reason: 'yukarı dönünce devamı yine aşağıda');
+    testWidgets('yukarı kayan yazı parşömenin yırtık üst kenarının altında kalır', (tester) async {
+      await openPage(tester, longText);
+      final box = tester.getRect(find.byType(StoryPageText));
+      final visible = tester.getRect(find.byType(SingleChildScrollView));
+      expect(visible.top - box.top, closeTo(box.height * StoryPageText.paperEdge, 0.5));
+      expect(visible.bottom, closeTo(box.bottom, 0.5));
     });
 
     testWidgets('resimli masalda yapay zekâ notu resimleri de söyler', (tester) async {
@@ -245,7 +242,6 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.byIcon(arrow), findsOneWidget);
       expect(find.textContaining('yapay zekâ ile yazıldı'), findsNothing);
 
       await tester.tap(find.bySemanticsLabel('Sonraki sayfa'));

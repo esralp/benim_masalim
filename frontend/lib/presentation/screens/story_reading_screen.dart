@@ -599,7 +599,7 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
                 colorFilter: ColorFilter.mode(Color(0x3DFFD98A), BlendMode.srcATop),
               ),
             ),
-            // Yazılar uzun: aşağı kaydırılarak okunur (devamı varsa ok gösterir).
+            // Yazılar uzun: aşağı kaydırılarak okunur.
             child: StoryPageText(
               text: text,
               isLastPage: isLastPage,
@@ -614,9 +614,10 @@ class _StoryReadingScreenState extends State<StoryReadingScreen> {
 
 /// Bir sayfanın masal metni: parşömenin üzerinde, aşağı kaydırılarak okunur.
 ///
-/// Masallar uzadığı için metin çoğu zaman ekrana sığmaz. Devamı varsa altta yumuşak bir solma ve kısaca
-/// zıplayan bir ok "devamı aşağıda" der; sayfanın sonuna gelince ikisi de kaybolur. Paragraflar ayrı
-/// gösterilir ve metin, uzun okumada gözü yormasın diye sola hizalıdır.
+/// Masallar uzadığı için metin çoğu zaman ekrana sığmaz. Devamı varsa altta yumuşak bir solma "devamı
+/// aşağıda" der; sayfanın sonuna gelince kaybolur. Yukarı kayan satırlar parşömenin yırtık üst kenarında
+/// solarak biter (kâğıdın dışına, resmin altına taşmaz). Paragraflar ayrı gösterilir ve metin, uzun okumada
+/// gözü yormasın diye sola hizalıdır.
 @visibleForTesting
 class StoryPageText extends StatefulWidget {
   final String text;
@@ -627,21 +628,23 @@ class StoryPageText extends StatefulWidget {
 
   const StoryPageText({super.key, required this.text, required this.isLastPage, this.illustrated = false});
 
+  /// parsomen_yirtik.webp'de yırtık üst kenarın bittiği yer, kutu yüksekliğine oranla (görselde %2-5).
+  static const double paperEdge = 0.05;
+
+  /// Kâğıdın kenarının hemen altında yazının solduğu yükseklik.
+  static const double edgeFade = 24;
+
   @override
   State<StoryPageText> createState() => _StoryPageTextState();
 }
 
-class _StoryPageTextState extends State<StoryPageText> with SingleTickerProviderStateMixin {
+class _StoryPageTextState extends State<StoryPageText> {
   final _scroll = ScrollController();
-
-  /// Ok bir kez, birkaç zıplamayla dikkat çeker (sonsuz döngü yok: pil ve dikkat dağınıklığı).
-  late final AnimationController _bounce;
   bool _moreBelow = false;
 
   @override
   void initState() {
     super.initState();
-    _bounce = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
     _scroll.addListener(_update);
     WidgetsBinding.instance.addPostFrameCallback((_) => _update());
   }
@@ -649,7 +652,6 @@ class _StoryPageTextState extends State<StoryPageText> with SingleTickerProvider
   @override
   void dispose() {
     _scroll.dispose();
-    _bounce.dispose();
     super.dispose();
   }
 
@@ -657,9 +659,7 @@ class _StoryPageTextState extends State<StoryPageText> with SingleTickerProvider
     if (!mounted || !_scroll.hasClients || !_scroll.position.hasContentDimensions) return;
     final position = _scroll.position;
     final more = position.maxScrollExtent - position.pixels > 24;
-    if (more == _moreBelow) return;
-    setState(() => _moreBelow = more);
-    if (more && _bounce.status == AnimationStatus.dismissed) _bounce.forward();
+    if (more != _moreBelow) setState(() => _moreBelow = more);
   }
 
   static List<String> _paragraphsOf(String text) =>
@@ -679,7 +679,7 @@ class _StoryPageTextState extends State<StoryPageText> with SingleTickerProvider
       controller: _scroll,
       physics: const BouncingScrollPhysics(),
       // Alttaki sayfa okları ve göstergenin üstünü örtmemesi için bottom padding'i 100.
-      padding: const EdgeInsets.only(left: 22, right: 22, bottom: 100, top: 40),
+      padding: const EdgeInsets.only(left: 22, right: 22, bottom: 100, top: StoryPageText.edgeFade),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -712,58 +712,25 @@ class _StoryPageTextState extends State<StoryPageText> with SingleTickerProvider
         _update();
         return false;
       },
-      child: Stack(
-        children: [
-          // Devamı varken metin alttaki okların arkasında yumuşakça solar.
-          ShaderMask(
+      child: LayoutBuilder(
+        // Yazının görünebildiği alan kâğıdın içinde başlar; üstte ve (devamı varsa) altta yumuşakça solar.
+        builder: (context, constraints) => Padding(
+          padding: EdgeInsets.only(top: constraints.maxHeight * StoryPageText.paperEdge),
+          child: ShaderMask(
             blendMode: BlendMode.dstIn,
-            shaderCallback: (rect) => LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.black, Colors.black, _moreBelow ? Colors.transparent : Colors.black],
-              stops: [0, rect.height <= 0 ? 0.8 : (1 - 130 / rect.height).clamp(0.0, 1.0), 1],
-            ).createShader(rect),
+            shaderCallback: (rect) {
+              final height = math.max(rect.height, 1.0);
+              final top = (StoryPageText.edgeFade / height).clamp(0.0, 0.5);
+              return LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Colors.black, Colors.black, _moreBelow ? Colors.transparent : Colors.black],
+                stops: [0, top, (1 - 130 / height).clamp(top, 1.0), 1],
+              ).createShader(rect);
+            },
             child: scrollView,
           ),
-          if (_moreBelow)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 82,
-              child: IgnorePointer(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 250),
-                  builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
-                  child: AnimatedBuilder(
-                    animation: _bounce,
-                    builder: (context, child) => Transform.translate(
-                      offset: Offset(0, 6 * math.sin(_bounce.value * math.pi * 3).abs()),
-                      child: child,
-                    ),
-                    child: Center(
-                      child: Semantics(
-                        label: 'Masalın devamı aşağıda, kaydırın',
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF8E7).withValues(alpha: 0.92),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFD9B45C), width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.keyboard_double_arrow_down_rounded,
-                            color: Color(0xFF5C3A16),
-                            size: 26,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

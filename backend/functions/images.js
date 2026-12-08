@@ -1,9 +1,13 @@
-// Masal resimleri (fal.ai, FLUX.1 Kontext). Firebase'e bağlı değil; `fetchImpl` dışarıdan verilebildiği
-// için gerçek ağ olmadan test edilir (test/images.test.js).
+// Masal resimleri (fal.ai; kullanılan model config.js → IMAGE_MODEL). Firebase'e bağlı değil; `fetchImpl`
+// dışarıdan verilebildiği için gerçek ağ olmadan test edilir (test/images.test.js).
 //
 // Resimler masaldan AYRI ve sayfa sayfa çizilir: masal metni hemen gönderilir, her resim kendi
-// çağrısında üretilir (index.js drawStoryPage). 1. sayfa kahramanın "referans" resmidir; diğerleri AYNI
-// referansa bakılarak çizilir, böylece kahraman her sayfada aynı kalır.
+// çağrısında üretilir (index.js drawStoryPage).
+//
+// TUTARLILIK: önce bir "karakter kartı" çizilir (kahraman ve dostu düz zeminde); sayfalar AYNI karta
+// bakılarak çizilir. Yüz, saç, ten ve vücut sabittir; kıyafet yalnızca sahne gerektirirse değişir. Karta
+// ek olarak her istekte iki karakterin yazılı tarifi de gider. Eski uygulamalar kart istemez; onlarda
+// 1. sayfa referanstır.
 //
 // SÜRE: yavaş ama çalışan bir istek yarıda KESİLMEZ. Yalnızca takılan isteğe karşı sayfa başına tek bir
 // üst sınır vardır (PAGE_BUDGET_MS); geçici bir hatadan sonraki ikinci deneme de bu süreyi paylaşır.
@@ -16,13 +20,39 @@
 
 const logger = require("firebase-functions/logger");
 const { fetchWithRetry } = require("./retry");
+const { IMAGE_MODEL } = require("./config");
 
-const TEXT_TO_IMAGE_URL = "https://fal.run/fal-ai/flux-pro/kontext/text-to-image";
-const EDIT_URL = "https://fal.run/fal-ai/flux-pro/kontext";
+// Kullandığımız üç model, öncelik sırasıyla (karar: 8 Aralık 2026; denemeler tools/resim/). Etkin olan
+// config.js → IMAGE_MODEL. Hepsinin güvenlik filtresi açık ve en sıkı ayardadır; sayfalar kare çizilir.
+const MODELS = Object.freeze({
+  "flux3-klein": {
+    textToImage: "https://fal.run/blackforestlabs/flux-3/klein/text-to-image",
+    edit: "https://fal.run/blackforestlabs/flux-3/klein/edit-image",
+    // İstem genişletme kapalı: model bizim yazdığımız tarifin dışına çıkmasın.
+    settings: { image_size: "square_hd", enable_safety_checker: true, enable_prompt_expansion: false },
+    reference: (image) => ({ image_urls: [image] }),
+  },
+  "flux31-fast": {
+    textToImage: "https://fal.run/blackforestlabs/flux-3.1/fast/text-to-image",
+    edit: "https://fal.run/blackforestlabs/flux-3.1/fast/edit-image",
+    // safety_tolerance: 0 en sıkı (varsayılan 2).
+    settings: { resolution: "1k", aspect_ratio: "1:1", safety_tolerance: 0, enable_prompt_expansion: false },
+    reference: (image) => ({ image_urls: [image] }),
+  },
+  "kontext-pro": {
+    textToImage: "https://fal.run/fal-ai/flux-pro/kontext/text-to-image",
+    edit: "https://fal.run/fal-ai/flux-pro/kontext",
+    // safety_tolerance: "1" en sıkı (varsayılan "2").
+    settings: { num_images: 1, safety_tolerance: "1" },
+    textOnly: { aspect_ratio: "1:1" },
+    reference: (image) => ({ image_url: image }),
+  },
+});
 
 const STYLE_SUFFIX =
   "Flat vector illustration, children's storybook style, soft rounded " +
-  "shapes, thick clean outlines, warm inviting color palette, no text, no watermark.";
+  "shapes, thick clean outlines, warm inviting color palette, no text, no watermark. " +
+  "Wholesome and gentle; the child is always fully and modestly dressed.";
 
 /**
  * Bir sayfanın resmi için en uzun süre. Bekletme süresi değil, takılan isteğin üst sınırı: resim ne
@@ -44,15 +74,56 @@ const REASONS = Object.freeze({
   FILTERED: "filtered",
 });
 
-function requestBody(prompt, extra) {
+function requestBody(model, prompt, reference) {
   return {
     prompt,
-    num_images: 1,
     output_format: "jpeg",
     sync_mode: true,
-    safety_tolerance: "1", // 1 en sıkı (varsayılan 2): uygulama çocuklar için.
-    ...extra,
+    ...model.settings,
+    ...(reference ? model.reference(reference) : model.textOnly),
   };
+}
+
+/** Tarif sonundaki noktayı atar (cümleler birleşince ".." olmasın). */
+const bare = (text) => String(text ?? "").trim().replace(/[.\s]+$/, "");
+
+/** Karakter kartı: sayfaların referansı. Karakterler tam boy, düz zeminde; sahne ve eşya yok. */
+function cardPrompt({ characterDescription, companionDescription }) {
+  const who = bare(companionDescription)
+    ? `two characters standing side by side with a clear gap between them. ` +
+      `The child: ${bare(characterDescription)}. The child's companion: ${bare(companionDescription)}.`
+    : `one character. The child: ${bare(characterDescription)}.`;
+  return (
+    `Character reference sheet for a children's picture book, showing ${who} ` +
+    `Full body, front view, friendly relaxed pose, plain light cream background, no scenery, no props, ` +
+    `no labels. ${STYLE_SUFFIX}`
+  );
+}
+
+/** Referanssız sayfa (eski uygulamalarda 1. sayfa): karakterler tariften çizilir. */
+function firstPagePrompt({ characterDescription, companionDescription, companionPresent, scene }) {
+  const companion =
+    companionPresent && bare(companionDescription) ? `The companion: ${bare(companionDescription)}. ` : "";
+  return `The child: ${bare(characterDescription)}. ${companion}Scene: ${bare(scene)}. ${STYLE_SUFFIX}`;
+}
+
+/** Referans resme (karakter kartı ya da 1. sayfa) bakılarak çizilen sayfa. */
+function referencedPagePrompt({ characterDescription, companionDescription, companionPresent, scene }) {
+  let companion = "";
+  if (bare(companionDescription)) {
+    companion = companionPresent
+      ? `The companion is in this scene and must have exactly this look, identical to the reference ` +
+        `wherever it appears there: ${bare(companionDescription)}. `
+      : `The companion is not in this scene; do not draw it. `;
+  }
+  return (
+    `Create a new storybook illustration of this scene: ${bare(scene)}. ` +
+    `The reference image shows what the characters look like. The child must keep exactly the same face, ` +
+    `hairstyle, hair color, eye color, skin tone, age and body proportions: ${bare(characterDescription)}. ` +
+    `Keep the same outfit unless the scene calls for different clothing. ${companion}` +
+    `Draw a complete background and natural new poses; do not copy the reference's background or layout. ` +
+    STYLE_SUFFIX
+  );
 }
 
 function classify(error, signal) {
@@ -64,27 +135,30 @@ function classify(error, signal) {
 }
 
 /**
- * Tek bir sayfanın resmini çizer. HATA FIRLATMAZ: `{ image }` (veri adresi) ya da `{ reason }` döner.
- * [reference] verilmezse 1. sayfadır (kahraman sıfırdan çizilir); verilirse kahraman o resimdeki gibi kalır.
+ * Tek bir resim çizer. HATA FIRLATMAZ: `{ image }` (veri adresi) ya da `{ reason }` döner.
+ * [card] true ise karakter kartıdır ([scene] gerekmez). Değilse sayfadır: [reference] verilirse
+ * karakterler o resimdeki gibi kalır. [companionPresent]: dost karakter bu sahnede var mı.
  */
 async function drawPageImage({
   characterDescription,
+  companionDescription = "",
+  companionPresent = false,
+  card = false,
   scene,
   reference = null,
   apiKey,
   budgetMs = PAGE_BUDGET_MS,
   fetchImpl = fetch,
   delayMs = 2000,
+  model = IMAGE_MODEL,
 }) {
-  const url = reference ? EDIT_URL : TEXT_TO_IMAGE_URL;
-  const body = reference
-    ? requestBody(
-        `Keep the exact same character - same face, same colors, same outfit, ` +
-          `same art style - as shown in the reference image. Only change the scene, ` +
-          `pose and background to: ${scene}. ${STYLE_SUFFIX}`,
-        { image_url: reference }
-      )
-    : requestBody(`${characterDescription}. ${scene}. ${STYLE_SUFFIX}`, { aspect_ratio: "1:1" });
+  const characters = { characterDescription, companionDescription, companionPresent, scene };
+  const chosen = MODELS[model];
+  const url = reference ? chosen.edit : chosen.textToImage;
+  let prompt;
+  if (reference) prompt = referencedPagePrompt(characters);
+  else prompt = card ? cardPrompt(characters) : firstPagePrompt(characters);
+  const body = requestBody(chosen, prompt, reference);
 
   const budget = new AbortController();
   const timer = setTimeout(() => budget.abort(), budgetMs);
@@ -125,4 +199,14 @@ async function drawPageImage({
   }
 }
 
-module.exports = { REASONS, PAGE_BUDGET_MS, MAX_IMAGE_CHARS, IMAGE_DATA_URI, drawPageImage };
+// cardPrompt ve referencedPagePrompt ayrıca tools/resim/ (model denemesi) içindir.
+module.exports = {
+  MODELS,
+  REASONS,
+  PAGE_BUDGET_MS,
+  MAX_IMAGE_CHARS,
+  IMAGE_DATA_URI,
+  drawPageImage,
+  cardPrompt,
+  referencedPagePrompt,
+};

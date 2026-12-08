@@ -60,6 +60,13 @@ StoryIllustration _illustration(
 /// Bekleyen mikro görevlerin ve sıfır süreli beklemelerin çalışmasını sağlar.
 Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
+/// Dosya silinmesi gerçek disk işidir: yoğun makinede [_settle] yetmeyebilir (en fazla 2 sn beklenir).
+Future<void> _untilDeleted(File file) async {
+  for (var i = 0; i < 200 && file.existsSync(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 void _phone(WidgetTester tester, [Size size = const Size(390, 844), double textScale = 1]) {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -268,7 +275,7 @@ void main() {
       await IllustrationService.discard(illustration);
       final late = File('${images.path}/p1.jpg')..writeAsBytesSync([1]);
       drawer.finish(1);
-      await _settle();
+      await _untilDeleted(late);
       expect(late.existsSync(), isFalse);
       expect(drawer.calls, [1]);
       expect(persisted, isEmpty);
@@ -387,6 +394,132 @@ void main() {
       expect(old.imageNotice.isEmpty, isTrue);
       expect(IllustrationJob.fromJson({'id': 1}), isNull);
       expect(IllustrationJob.fromJson('bozuk'), isNull);
+    });
+  });
+
+  group('karakter kartı', () {
+    IllustrationJob cardJob({String cardFile = ''}) =>
+        IllustrationJob(id: 'k1', ticket: 'bilet', createdAt: DateTime.now(), usesCard: true, cardFile: cardFile);
+
+    File file(String name) => File('${images.path}/$name')..writeAsBytesSync([1, 2, 3]);
+
+    StoryDraft draft() => StoryDraft(
+          request: _request,
+          pages: [for (var i = 1; i <= 4; i++) SavedStoryPage(page: i, text: 'S$i', imagePath: '')],
+          imageJob: cardJob(),
+        );
+
+    test('önce YALNIZCA kart; gelince 4 sayfa birlikte istenir ve hepsi karta bakar', () async {
+      final drawer = _Drawer();
+      final illustration = _illustration(drawer, job: cardJob());
+      unawaited(illustration.start());
+      await _settle();
+      expect(drawer.calls, [cardPage]);
+      expect(drawer.references[cardPage], isNull);
+      expect(illustration.openingPagesSettled, isFalse);
+
+      file('p0.jpg');
+      drawer.finish(cardPage);
+      await _settle();
+      expect(drawer.calls, [0, 1, 2, 3, 4]);
+      expect([for (var p = 1; p <= 4; p++) drawer.references[p]], everyElement('p0.jpg'));
+      expect(illustration.pageNumbers, [1, 2, 3, 4], reason: 'kart bir sayfa değildir');
+    });
+
+    test('kart çizilemezse sayfa istenmez; hepsine kartın sebebi ve hak iadesi yazılır', () async {
+      final drawer = _Drawer();
+      final illustration = _illustration(drawer, job: cardJob());
+      unawaited(illustration.start());
+      await _settle();
+      drawer.finish(cardPage, const PageFailed(ImageIssue.filtered, creditRefunded: true));
+      await _settle();
+      expect(drawer.calls, [cardPage]);
+      expect(illustration.notice.missing, {for (var p = 1; p <= 4; p++) p: ImageIssue.filtered});
+      expect(illustration.notice.creditRefunded, isTrue);
+      expect(illustration.isFinished, isTrue);
+    });
+
+    test('bağlantı yoksa sayfalar duraklar; devam edince kart yeniden istenir', () async {
+      final drawer = _Drawer();
+      final illustration = _illustration(drawer, job: cardJob(), retryDelays: const []);
+      unawaited(illustration.start());
+      await _settle();
+      drawer.finish(cardPage, const PageRetryLater());
+      await _settle();
+      expect(illustration.phaseOf(1), PageImagePhase.paused);
+      expect(illustration.isFinished, isFalse);
+      unawaited(illustration.start());
+      await _settle();
+      expect(drawer.calls, [cardPage, cardPage]);
+    });
+
+    test('kart taslağa yazılır; uygulama yeniden açılınca yeniden ÇİZDİRİLMEZ', () async {
+      var drawer = _Drawer();
+      IllustrationService.debugDrawer = drawer;
+      await StoryDraftStore.save(draft());
+      unawaited(IllustrationService.obtain(job: cardJob(), pageImages: _empty).start());
+      await _settle();
+      file('p0.jpg');
+      drawer.finish(cardPage);
+      await _settle();
+      expect((await StoryDraftStore.load())!.imageJob!.cardFile, 'p0.jpg');
+      expect(await StoryDraftStore.imageNames(), contains('p0.jpg'), reason: 'yetim temizliği silmesin');
+      expect(await SavedStoriesStore.cleanupOrphanImages(minAge: Duration.zero), 0);
+
+      IllustrationService.debugReset();
+      drawer = _Drawer();
+      IllustrationService.debugDrawer = drawer;
+      await IllustrationService.resumePending();
+      await _settle();
+      expect(drawer.calls, [1, 2, 3, 4]);
+      expect(drawer.references[3], 'p0.jpg');
+    });
+
+    test('bütün sayfalar belli olunca kart dosyası silinir ve resim işi kalkar', () async {
+      final drawer = _Drawer();
+      IllustrationService.debugDrawer = drawer;
+      await StoryDraftStore.save(draft());
+      unawaited(IllustrationService.obtain(job: cardJob(), pageImages: _empty).start());
+      await _settle();
+      final card = file('p0.jpg');
+      drawer.finish(cardPage);
+      await _settle();
+      drawer
+        ..finish(1)
+        ..finish(2)
+        ..finish(3, const PageFailed(ImageIssue.timeout))
+        ..finish(4);
+      await _untilDeleted(card);
+      expect(card.existsSync(), isFalse);
+      expect((await StoryDraftStore.load())!.imageJob, isNull);
+    });
+
+    test('masaldan vazgeçilince ya da taslak silinince kart da silinir', () async {
+      final drawer = _Drawer();
+      IllustrationService.debugDrawer = drawer;
+      final card = file('p0.jpg');
+      final illustration = IllustrationService.obtain(job: cardJob(cardFile: 'p0.jpg'), pageImages: _empty);
+      await IllustrationService.discard(illustration);
+      expect(card.existsSync(), isFalse);
+
+      final again = file('p0.jpg');
+      await StoryDraftStore.discard(StoryDraft(
+        request: _request,
+        pages: [SavedStoryPage(page: 1, text: 'a', imagePath: '')],
+        imageJob: cardJob(cardFile: 'p0.jpg'),
+      ));
+      expect(again.existsSync(), isFalse);
+    });
+
+    test('sunucu "kart" derse iş kartlıdır; demezse eski sıra; kayıtta korunur', () {
+      final pages = [
+        {'page': 1, 'text': 'a'}
+      ];
+      final withCard = StoryService.storyFromResponse(pages, {'ticket': 't', 'card': true}, requestId: 'r').imageJob!;
+      expect(withCard.usesCard, isTrue);
+      expect(StoryService.storyFromResponse(pages, {'ticket': 't'}, requestId: 'r').imageJob!.usesCard, isFalse);
+      final restored = IllustrationJob.fromJson(withCard.withCard('k.jpg').toJson())!;
+      expect([restored.usesCard, restored.cardFile], [true, 'k.jpg']);
     });
   });
 

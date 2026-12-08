@@ -191,7 +191,7 @@ function createLedger({
       if (deviceCount >= dailyLimitPerDevice) {
         throw new HttpsError(
           "resource-exhausted",
-          `Bugün çok masal yazdık (${dailyLimitPerDevice} masal). Yarın yeni masallar seni bekliyor!`,
+          `Bugün çok masal yazdık (${dailyLimitPerDevice} masal). Yarın yeni masallar sizi bekliyor!`,
           { reason: "daily-limit" }
         );
       }
@@ -298,8 +298,8 @@ function createLedger({
   /**
    * Bir sayfanın resmi çizilmeden ÖNCE: izin var mı? Dönen `action`: "draw" (çiz), "failed" (bu sayfa
    * daha önce kesin olarak başarısız oldu; `reason`) ya da "exhausted" (istek sınırı doldu). Sayfa şu an
-   * çiziliyorsa hata fırlatır. [referenceHash]: 2-4. sayfalarda uygulamanın geri gönderdiği 1. resmin
-   * parmak izi; sunucunun gönderdiği resimle aynı olmalı.
+   * çiziliyorsa hata fırlatır. [page] 0 karakter kartıdır. [referenceHash]: uygulamanın geri gönderdiği
+   * referans resmin (kart ya da 1. sayfa) parmak izi; sunucunun gönderdiği resimle aynı olmalı.
    */
   async function beginPageDraw({ accountId, requestKey, delivery, page, referenceHash = null }) {
     return db.runTransaction(async (tx) => {
@@ -316,7 +316,7 @@ function createLedger({
       if ((state?.calls || 0) >= MAX_PAGE_CALLS) {
         return { action: "exhausted", creditRefunded: data.imagesRefunded === true };
       }
-      if (page > 1 && (!data.referenceHash || data.referenceHash !== referenceHash)) {
+      if ((page > 1 || referenceHash) && (!data.referenceHash || data.referenceHash !== referenceHash)) {
         throw new HttpsError("failed-precondition", "İlk resim doğrulanamadı.", { reason: "reference-mismatch" });
       }
       const next = { status: "drawing", calls: (state?.calls || 0) + 1, startedAtMs: nowMs };
@@ -328,7 +328,7 @@ function createLedger({
   /**
    * Çizim bitti. [reason] null ise resim gönderiliyor. İlk KESİN başarısızlıkta masal hakkı aynı
    * transaction'da BİR kez geri verilir (günlük sayaç denemeyi saymaya devam eder: ücret oluştu).
-   * [imageHash]: 1. sayfanın resminin parmak izi.
+   * [imageHash]: sonraki sayfaların referansı olacak resmin parmak izi.
    */
   async function finishPageDraw({ accountId, requestKey, delivery, page, reason = null, imageHash = null }) {
     return db.runTransaction(async (tx) => {
@@ -342,7 +342,8 @@ function createLedger({
       const pageState = { ...data.pages?.[page], status: reason ? "failed" : "done", ...(reason ? { reason } : {}) };
       const update = { pages: { ...data.pages, [page]: pageState } };
       if (!reason) {
-        update.served = true;
+        // Karakter kartı masalın resmi sayılmaz: yalnızca kart gitmişse eksik sayfa hâlâ iade edilir.
+        if (page > 0) update.served = true;
         if (imageHash) update.referenceHash = imageHash;
       }
 

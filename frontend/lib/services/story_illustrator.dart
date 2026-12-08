@@ -1,8 +1,9 @@
 // Masal resimlerinin sırası. Masal metni hemen açılır; resimler arka planda, ekranlardan bağımsız
 // olarak gelir ve geldikçe taslağa ya da kütüphanedeki masala yazılır.
 //
-// SIRA: önce 1. sayfa (kahramanın görünüşünü o belirler). O gelince 2, 3 ve 4 hemen (2 önce) istenir;
-// sayfa çevrilmesi beklenmez.
+// SIRA: önce karakter kartı (kahraman ve dostu düz zeminde; ekranda gösterilmez). O gelince dört sayfa
+// birden istenir, hepsi karta bakılarak çizilir; karakterler sayfadan sayfaya aynı kalır. Sunucu kart
+// desteklemiyorsa 1. sayfa referans olur: o gelince 2, 3, 4 istenir. Sayfa çevrilmesi beklenmez.
 
 import 'dart:async';
 
@@ -23,21 +24,49 @@ class IllustrationJob {
   final String ticket;
   final DateTime createdAt;
 
-  const IllustrationJob({required this.id, required this.ticket, required this.createdAt});
+  /// Sunucu karakter kartı destekliyor: sayfalardan önce kart çizdirilir.
+  final bool usesCard;
+
+  /// Telefona kaydedilen karakter kartının dosya adı ('' = henüz yok).
+  final String cardFile;
+
+  const IllustrationJob({
+    required this.id,
+    required this.ticket,
+    required this.createdAt,
+    this.usesCard = false,
+    this.cardFile = '',
+  });
+
+  IllustrationJob withCard(String file) =>
+      IllustrationJob(id: id, ticket: ticket, createdAt: createdAt, usesCard: usesCard, cardFile: file);
 
   /// Sunucudaki REQUEST_RETENTION_DAYS ile aynı: bundan sonra resim istenemez.
   static const lifetime = Duration(days: 2);
 
   bool isExpired(DateTime now) => now.difference(createdAt) >= lifetime;
 
-  Map<String, Object> toJson() => {'id': id, 'ticket': ticket, 'createdAt': createdAt.toIso8601String()};
+  Map<String, Object> toJson() => {
+        'id': id,
+        'ticket': ticket,
+        'createdAt': createdAt.toIso8601String(),
+        if (usesCard) 'card': true,
+        if (cardFile.isNotEmpty) 'cardFile': cardFile,
+      };
 
   /// Bozuk ya da eksik veri null (masal yine okunur).
   static IllustrationJob? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'], ticket = json['ticket'], createdAt = DateTime.tryParse('${json['createdAt']}');
     if (id is! String || ticket is! String || createdAt == null) return null;
-    return IllustrationJob(id: id, ticket: ticket, createdAt: createdAt);
+    final cardFile = json['cardFile'];
+    return IllustrationJob(
+      id: id,
+      ticket: ticket,
+      createdAt: createdAt,
+      usesCard: json['card'] == true,
+      cardFile: cardFile is String ? cardFile : '',
+    );
   }
 }
 
@@ -66,8 +95,12 @@ class PageRetryLater extends PageDrawResult {
   const PageRetryLater({this.inProgress = false});
 }
 
+/// [PageDrawer.drawPage] içinde karakter kartının "sayfa" numarası.
+const cardPage = 0;
+
 abstract interface class PageDrawer {
-  /// [referenceFile]: 2-4. sayfalar için telefona kaydedilmiş 1. sayfa resmi.
+  /// [page] [cardPage] ise karakter kartı. [referenceFile]: telefona kaydedilmiş referans resim
+  /// (kart; kartsız akışta 2-4. sayfalar için 1. sayfa).
   Future<PageDrawResult> drawPage({required String ticket, required int page, String? referenceFile});
 }
 
@@ -86,7 +119,7 @@ enum PageImagePhase {
 /// Tek bir masalın resimleri. Ekranlar bunu dinler.
 class StoryIllustration extends ChangeNotifier {
   StoryIllustration({
-    required this.job,
+    required IllustrationJob job,
     required Map<int, String> pageImages,
     ImageNotice notice = ImageNotice.none,
     required PageDrawer drawer,
@@ -95,14 +128,17 @@ class StoryIllustration extends ChangeNotifier {
     this.inProgressDelay = const Duration(seconds: 10),
     this.maxInProgressWaits = 36,
     DateTime Function() clock = DateTime.now,
-  })  : _files = Map.of(pageImages),
+  })  : _job = job,
+        _files = Map.of(pageImages),
         _missing = Map.of(notice.missing),
         _creditRefunded = notice.creditRefunded,
         _drawer = drawer,
         _persist = persist,
         _clock = clock;
 
-  final IllustrationJob job;
+  /// Karakter kartı gelince dosya adı buraya işlenir (kayıtlara da yazılır).
+  IllustrationJob get job => _job;
+  IllustrationJob _job;
   final PageDrawer _drawer;
   final Future<void> Function(StoryIllustration) _persist;
   final DateTime Function() _clock;
@@ -192,32 +228,87 @@ class StoryIllustration extends ChangeNotifier {
     final pages = pageNumbers;
     if (pages.isEmpty) return;
     if (job.isExpired(_clock())) return _failRemaining(ImageIssue.expired);
-
-    final first = pages.first;
-    if (!_settled(first)) await _drawOne(first);
-    if (_cancelled) return;
-    if (phaseOf(first) == PageImagePhase.failed) return _failRemaining(ImageIssue.reference);
-    if (phaseOf(first) != PageImagePhase.ready) {
-      _paused.addAll(pages.where((p) => !_settled(p)));
-      _changed();
-      return;
+    if (job.usesCard) {
+      await _drawFromCard(pages);
+    } else {
+      await _drawFromFirstPage(pages);
     }
-    // Sırayla başlatılır (2 önce), sonuçları beklenmeden: hepsi aynı anda çizilir.
-    await Future.wait([for (final page in pages.skip(1)) if (!_settled(page)) _drawOne(page)]);
+    // Bütün sayfalar belli oldu: karta artık gerek yok.
+    if (isFinished && !_cancelled) await StoryImages.deleteAll([job.cardFile]);
   }
 
-  Future<void> _drawOne(int page) async {
+  /// Önce karakter kartı; gelince bütün sayfalar aynı anda (1 ve 2 önce), hepsi karta bakılarak.
+  Future<void> _drawFromCard(List<int> pages) async {
+    if (!_hasCard(pages)) {
+      final result = await _request(cardPage, null);
+      if (_cancelled) return;
+      if (result is PageFailed) {
+        // Kart yoksa hiçbir sayfa çizilemez: hepsine kartın kendi sebebi yazılır.
+        _creditRefunded |= result.creditRefunded;
+        return _failRemaining(result.issue);
+      }
+      if (result is! PageDrawn) return _pauseRemaining();
+      _job = job.withCard(result.fileName);
+      _creditRefunded |= result.creditRefunded;
+      unawaited(sync()); // Uygulama kapanırsa kart yeniden çizilmesin.
+    }
+    await Future.wait([for (final page in pages) if (!_settled(page)) _drawOne(page, job.cardFile)]);
+  }
+
+  /// Kart telefonda duruyor mu? Sayfaların bir kısmı çizildiyse kart yeniden ÇİZİLMEZ (kahraman
+  /// değişirdi); dosyası yoksa kalan sayfalar "referans yok" olur.
+  bool _hasCard(List<int> pages) {
+    if (job.cardFile.isEmpty) return false;
+    if (pages.any((p) => fileFor(p).isNotEmpty)) return true;
+    return StoryImages.resolve(job.cardFile)?.existsSync() ?? false;
+  }
+
+  /// Kart desteklemeyen sunucuyla (ve eski kayıtlarda): 1. sayfa diğerlerinin referansıdır.
+  Future<void> _drawFromFirstPage(List<int> pages) async {
+    final first = pages.first;
+    if (!_settled(first)) await _drawOne(first, null);
+    if (_cancelled) return;
+    if (phaseOf(first) == PageImagePhase.failed) return _failRemaining(ImageIssue.reference);
+    if (phaseOf(first) != PageImagePhase.ready) return _pauseRemaining();
+    // Sırayla başlatılır (2 önce), sonuçları beklenmeden: hepsi aynı anda çizilir.
+    await Future.wait([for (final page in pages.skip(1)) if (!_settled(page)) _drawOne(page, fileFor(first))]);
+  }
+
+  void _pauseRemaining() {
+    _paused.addAll(pageNumbers.where((p) => !_settled(p)));
+    _changed();
+  }
+
+  Future<void> _drawOne(int page, String? referenceFile) async {
     _drawing.add(page);
     _changed();
+    final result = await _request(page, referenceFile);
+    if (!_cancelled) {
+      if (result is PageDrawn) {
+        _files[page] = result.fileName;
+        _creditRefunded |= result.creditRefunded;
+      } else if (result is PageFailed) {
+        _missing[page] = result.issue;
+        _creditRefunded |= result.creditRefunded;
+      } else {
+        _paused.add(page);
+      }
+    }
+    _drawing.remove(page);
+    _changed();
+    // Diske yazma BEKLENMEZ: yavaş bir kayıt sıradaki resmi geciktirmesin. Yazmalar depoların
+    // kendi kuyruğunda sırayla yapılır.
+    unawaited(sync());
+  }
+
+  /// Tek bir resmi (sayfa ya da kart) sonuç alana kadar ister. [PageDrawn], [PageFailed] ya da
+  /// null: şimdilik alınamadı (bağlantı) veya masaldan vazgeçildi.
+  Future<PageDrawResult?> _request(int page, String? referenceFile) async {
     var failures = 0, waits = 0;
     while (!_cancelled) {
       PageDrawResult result;
       try {
-        result = await _drawer.drawPage(
-          ticket: job.ticket,
-          page: page,
-          referenceFile: page == pageNumbers.first ? null : fileFor(pageNumbers.first),
-        );
+        result = await _drawer.drawPage(ticket: job.ticket, page: page, referenceFile: referenceFile);
       } catch (e) {
         debugPrint('Resim istenemedi: $e');
         result = const PageRetryLater();
@@ -227,37 +318,20 @@ class StoryIllustration extends ChangeNotifier {
         if (result is PageDrawn) await StoryImages.deleteAll([result.fileName]);
         break;
       }
-      if (result is PageDrawn) {
-        _files[page] = result.fileName;
-        _creditRefunded |= result.creditRefunded;
-        break;
-      }
-      if (result is PageFailed) {
-        _missing[page] = result.issue;
-        _creditRefunded |= result.creditRefunded;
-        break;
-      }
+      if (result is! PageRetryLater) return result;
       final Duration delay;
-      if (result is PageRetryLater && result.inProgress && waits < maxInProgressWaits) {
+      if (result.inProgress && waits < maxInProgressWaits) {
         waits++;
         delay = inProgressDelay;
-      } else if (result is PageRetryLater && !result.inProgress && failures < retryDelays.length) {
+      } else if (!result.inProgress && failures < retryDelays.length) {
         delay = retryDelays[failures++];
       } else {
-        _paused.add(page);
         break;
       }
       await Future<void>.delayed(delay);
-      if (job.isExpired(_clock())) {
-        _missing[page] = ImageIssue.expired;
-        break;
-      }
+      if (job.isExpired(_clock())) return const PageFailed(ImageIssue.expired);
     }
-    _drawing.remove(page);
-    _changed();
-    // Diske yazma BEKLENMEZ: yavaş bir kayıt sıradaki resmi geciktirmesin. Yazmalar depoların
-    // kendi kuyruğunda sırayla yapılır.
-    unawaited(sync());
+    return null;
   }
 }
 
@@ -311,7 +385,7 @@ class IllustrationService {
     if (illustration == null) return;
     cancel(illustration.job.id);
     illustration.cancel();
-    await StoryImages.deleteAll(illustration.files.values);
+    await StoryImages.deleteAll([...illustration.files.values, illustration.job.cardFile]);
   }
 
   /// Uygulama açılırken ve geri gelinince: taslakta ve kütüphanede eksik resmi olan masallara devam eder.

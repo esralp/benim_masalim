@@ -51,9 +51,11 @@ Masal tam 4 sayfa olsun:
 - Her sayfayı 2-3 kısa paragrafa böl; paragrafları boş bir satırla ayır.
 
 Çıktı alanları:
-- character_description: Kahramanın sabit fiziksel görünüş tanımı (saç, ten, kıyafet, yaş görünümü). İngilizce yaz, bir görsel üretim aracına verilecek ve tüm sayfalarda aynen kullanılacak.
+- character_description: Kahramanın sabit görünüş tanımı: yaş görünümü, ten rengi, saç rengi ve modeli, göz rengi, ayırt edici bir ayrıntı ve her zamanki kıyafeti (renkleriyle). İngilizce yaz; bir görsel üretim aracına verilecek ve tüm resimlerde aynen kullanılacak.
+- companion_description: Dost karakterin sabit görünüş tanımı: ne olduğu (hayvan, robot, çocuk gibi), kahramana göre boyu, renkleri ve ayırt edici ayrıntıları. İngilizce yaz. Özgün bir karakter olsun; tanınmış bir çizgi film ya da kitap karakterine benzetme.
 - pages[].text: O sayfanın Türkçe masal metni.
-- pages[].scene_prompt: O sahnenin İngilizce açıklaması (ortam, aksiyon, duygu). Karakterin fiziksel tanımını tekrar etme.`;
+- pages[].scene_prompt: O sahnenin İngilizce açıklaması (ortam, aksiyon, duygu). Karakterlerin görünüş tanımını tekrar etme ve adlarını yazma; "the child" ve "the companion" de. Sahne kahramanın farklı giyinmesini gerektiriyorsa (uzay giysisi, yağmurluk, pijama gibi) bunu açıkça yaz; yazmazsan her zamanki kıyafetiyle çizilir. Kahraman ve dost dışında birden fazla sayfada görünen bir karakter ya da önemli bir nesne varsa (ör. bir ejderha, bir cep saati), göründüğü her sahnede onu rengi, boyu ve ayırt edici ayrıntısıyla, kelimesi kelimesine aynı İngilizce ifadeyle tarif et; resimler birbirinden habersiz çizilir.
+- pages[].companion_in_scene: Bu sayfanın resminde dost karakter görünüyorsa true, görünmüyorsa false.`;
 
 /** Çocuğun yaşına göre sayfa başına hedef uzunluk (cümle ve kelime). */
 function lengthGuide(age) {
