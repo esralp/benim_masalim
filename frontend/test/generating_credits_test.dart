@@ -100,7 +100,7 @@ void main() {
 
     expect(find.text('Yeni bir masal için'), findsOneWidget);
     expect(find.textContaining('22 Aralık'), findsOneWidget);
-    await tester.tap(find.text('1 masal · ₺30,00'));
+    await tester.tap(packTile(kStoryProductId));
     await _flush(tester);
     await _flush(tester);
 
@@ -128,7 +128,7 @@ void main() {
     final service = _FakeService((_) async => throw _noCredits);
     await _open(tester, service, billing);
 
-    await tester.tap(find.text('1 masal · ₺30,00'));
+    await tester.tap(packTile(kStoryProductId));
     await _flush(tester);
     await _flush(tester);
     expect(find.text('Ödemeniz onay bekliyor'), findsOneWidget);

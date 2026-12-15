@@ -52,6 +52,8 @@ android {
 
     buildTypes {
         release {
+            // R8 küçültmesi Firebase'in App Check bileşenlerini bozuyordu; kurallar proguard-rules.pro'da.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // key.properties varsa gerçek Play Store anahtarıyla imzala.
             // Yoksa (ör. arkadaşının bilgisayarında) `flutter run --release`
             // çalışsın diye debug anahtarına düş; bu APK Play Store'a YÜKLENEMEZ.

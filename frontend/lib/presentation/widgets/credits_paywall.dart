@@ -6,36 +6,37 @@ import '../../services/credits_service.dart';
 import '../../utils/turkish_date.dart';
 import 'magic_dialog.dart';
 import 'magic_snack.dart';
+import 'story_pack_list.dart';
 
 const _inkSoft = Color(0xFF6D4C41);
 const _gold = Color(0xFFD9B45C);
 
 /// Masal hakkı bittiğinde gösterilen pencere ve satın alma akışı.
 ///
-/// Akış: bilgi penceresi (fiyat Google Play'den) → Google Play ödeme ekranı → sunucu doğrulaması →
-/// hak eklendi. (Yetişkin sorusu kullanıcının kararıyla kaldırıldı; ödemeyi Google Play'in kendi ekranı
-/// onaylatır. Ebeveynler Play Store ayarlarından her satın almada kimlik doğrulama isteyebilir.)
+/// Akış: paket seçme penceresi (paketler ve fiyatlar Google Play'den) → Google Play ödeme ekranı → sunucu
+/// doğrulaması → hak eklendi. (Yetişkin sorusu kullanıcının kararıyla kaldırıldı; ödemeyi Google Play'in
+/// kendi ekranı onaylatır. Ebeveynler Play Store ayarlarından her satın almada kimlik doğrulama isteyebilir.)
 class CreditsPaywall {
   CreditsPaywall._();
 
   /// Hak yokken çağrılır. Satın alma olur ve hak eklenirse true; vazgeçilirse ya da olmazsa false.
   static Future<bool> offer(BuildContext context, {CreditsState? credits, BillingGateway? billing}) async {
     final gateway = billing ?? PlayBilling.gateway;
-    final wantsToBuy = await showDialog<bool>(
+    final productId = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (_) => PaywallDialog(credits: credits, billing: gateway),
     );
-    if (wantsToBuy != true || !context.mounted) return false;
-    return buyOneStory(context, billing: gateway);
+    if (productId == null || !context.mounted) return false;
+    return buyPack(context, productId, billing: gateway);
   }
 
-  /// Google Play ödemesi → sunucu doğrulaması. Hak eklenirse true.
-  static Future<bool> buyOneStory(BuildContext context, {BillingGateway? billing}) async {
+  /// Seçilen paketin Google Play ödemesi → sunucu doğrulaması. Hak eklenirse true.
+  static Future<bool> buyPack(BuildContext context, String productId, {BillingGateway? billing}) async {
     final gateway = billing ?? PlayBilling.gateway;
     final messenger = ScaffoldMessenger.maybeOf(context);
 
-    final product = await _withProgress(context, 'Mağazaya bağlanılıyor', gateway.loadProduct(kStoryProductId));
+    final product = await _withProgress(context, 'Mağazaya bağlanılıyor', gateway.loadProduct(productId));
     if (!context.mounted) return false;
     if (product == null) {
       await _info(
@@ -50,7 +51,10 @@ class CreditsPaywall {
     if (!context.mounted) return result.outcome == PurchaseOutcome.credited;
     switch (result.outcome) {
       case PurchaseOutcome.credited:
-        if (messenger != null) showMagicSnack(messenger, 'Masal hakkınız eklendi ✨');
+        final stories = storiesInPack(productId) ?? 1;
+        if (messenger != null) {
+          showMagicSnack(messenger, stories > 1 ? '$stories masal hakkınız eklendi ✨' : 'Masal hakkınız eklendi ✨');
+        }
         return true;
       case PurchaseOutcome.pending:
         await _info(
@@ -119,7 +123,8 @@ class _ProgressDialog extends StatelessWidget {
   }
 }
 
-/// "Masal hakkınız kalmadı" penceresi. Satın almak istenirse true ile kapanır (satın almayı çağıran yapar).
+/// "Masal hakkınız kalmadı" penceresi: paketleri listeler. Bir paket seçilirse onun ürün kimliğiyle,
+/// "Şimdi değil" denirse null ile kapanır (satın almayı çağıran yapar).
 class PaywallDialog extends StatefulWidget {
   final CreditsState? credits;
   final BillingGateway billing;
@@ -131,22 +136,28 @@ class PaywallDialog extends StatefulWidget {
 }
 
 class _PaywallDialogState extends State<PaywallDialog> {
-  StoreProduct? _product;
+  /// null: Google Play'den yükleniyor; boş: mağaza kullanılamıyor ya da paket yok.
+  List<StoreProduct>? _products;
 
   @override
   void initState() {
     super.initState();
-    // Fiyat Google Play'den gelir (Play Console'da ayarlanır); uygulamada sabit fiyat yazmaz.
-    widget.billing.loadProduct(kStoryProductId).then((p) {
-      if (mounted) setState(() => _product = p);
-    });
+    // Fiyatlar Google Play'den gelir (Play Console'da ayarlanır); uygulamada sabit fiyat yazmaz.
+    widget.billing.loadProducts([for (final p in kStoryPacks) p.id]).then(
+      (list) {
+        if (mounted) setState(() => _products = list);
+      },
+      onError: (Object _) {
+        if (mounted) setState(() => _products = const []);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final next = widget.credits?.nextMonthlyAt;
     final textStyle = GoogleFonts.fredoka(fontSize: 16, fontWeight: FontWeight.w600, height: 1.4, color: _inkSoft);
-    final price = _product?.price;
+    final products = _products;
     return MagicDialog(
       icon: Icons.auto_stories_rounded,
       title: 'Yeni bir masal için',
@@ -164,10 +175,22 @@ class _PaywallDialogState extends State<PaywallDialog> {
           ],
           const SizedBox(height: 10),
           Text(
-            'Şimdi yeni bir masal isterseniz masal hakkı alabilirsiniz.',
+            'Şimdi yeni bir masal isterseniz bir paket seçerek masal hakkı alabilirsiniz.',
             textAlign: TextAlign.center,
             style: textStyle,
           ),
+          const SizedBox(height: 14),
+          if (products == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(strokeWidth: 3.5, color: Color(0xFFB8860B)),
+              ),
+            )
+          else if (products.isNotEmpty)
+            StoryPackList(products: products, onSelect: (p) => Navigator.of(context).pop(p.id)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -192,12 +215,14 @@ class _PaywallDialogState extends State<PaywallDialog> {
         ],
       ),
       actions: [
-        MagicDialogAction('Şimdi değil', () => Navigator.of(context).pop(false)),
-        MagicDialogAction(
-          price == null ? 'Masal hakkı al' : '1 masal · $price',
-          () => Navigator.of(context).pop(true),
-          kind: MagicActionKind.primary,
-        ),
+        MagicDialogAction('Şimdi değil', () => Navigator.of(context).pop()),
+        // Paketler yüklenemediyse (mağaza yok) tek bir düğme kalır; basınca mağaza hatası anlaşılır biçimde gösterilir.
+        if (products != null && products.isEmpty)
+          MagicDialogAction(
+            'Masal hakkı al',
+            () => Navigator.of(context).pop(kStoryProductId),
+            kind: MagicActionKind.primary,
+          ),
       ],
     );
   }

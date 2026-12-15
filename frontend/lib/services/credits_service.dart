@@ -9,9 +9,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'backend_client.dart';
 import 'device_identity.dart';
 
-/// Google Play'deki tek masal ürünü (Play Console'da aynı kimlikle, "tek seferlik ürün" olarak
+/// Google Play'deki tek masallık ürün (Play Console'da aynı kimlikle, "tek seferlik ürün" olarak
 /// oluşturulmalı; fiyatı Play Console'dan değiştirilir, uygulamada sabit fiyat YOKTUR).
 const String kStoryProductId = 'masal_1';
+
+/// Satın alınabilen bir masal paketi: Google Play ürün kimliği ve verdiği masal hakkı.
+@immutable
+class StoryPack {
+  final String id;
+  final int stories;
+
+  const StoryPack(this.id, this.stories);
+}
+
+/// Satın alma ekranındaki paketler, ekranda görünme sırasıyla. Kimlikler ve sayılar sunucudaki
+/// `PRODUCTS` (backend/functions/credits.js) ile aynı olmalı; fiyatlar yalnızca Play Console'dadır.
+/// Play'de bulunmayan ya da etkin olmayan paket ekranda gösterilmez.
+const List<StoryPack> kStoryPacks = [
+  StoryPack(kStoryProductId, 1),
+  StoryPack('masal_5', 5),
+  StoryPack('masal_10', 10),
+  StoryPack('masal_30', 30),
+];
+
+/// [productId] bir masal paketinin kimliği mi?
+bool isStoryPackId(String productId) => kStoryPacks.any((p) => p.id == productId);
+
+/// Paketin verdiği masal sayısı; tanınmayan kimlik için null.
+int? storiesInPack(String productId) {
+  for (final pack in kStoryPacks) {
+    if (pack.id == productId) return pack.stories;
+  }
+  return null;
+}
 
 /// Cihazın masal hakları (sunucunun `credits` cevabı).
 @immutable

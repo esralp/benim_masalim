@@ -128,7 +128,8 @@ void main() {
 
     expect(find.text('Yeni bir masal için'), findsOneWidget);
     expect(find.textContaining('22 Aralık'), findsOneWidget, reason: 'sonraki ücretsiz masalın tarihi');
-    expect(find.text('1 masal · ₺30,00'), findsOneWidget, reason: 'fiyat mağazadan gelir');
+    expect(find.text('₺24,99'), findsOneWidget, reason: 'fiyat mağazadan gelir');
+    expect(find.text('₺499,99'), findsOneWidget, reason: 'bütün paketler listelenir');
 
     await tester.tap(find.text('Şimdi değil'));
     await tester.pumpAndSettle();
@@ -149,7 +150,7 @@ void main() {
     await tester.tap(find.text('BAŞLAT'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('1 masal · ₺30,00'));
+    await tester.tap(packTile(kStoryProductId));
     await tester.pumpAndSettle();
 
     expect(find.text('Yetişkin Kapısı'), findsNothing);

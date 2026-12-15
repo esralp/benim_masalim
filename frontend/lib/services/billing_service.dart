@@ -7,16 +7,28 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import 'credits_service.dart';
 
-/// Mağazadaki bir ürün: fiyat Google Play'den, kullanıcının para biriminde gelir (ör. "₺40,00").
+/// Mağazadaki bir ürün: fiyat Google Play'den, kullanıcının para biriminde gelir (ör. "₺99,99").
 @immutable
 class StoreProduct {
   final String id;
   final String price;
 
+  /// Fiyatın sayı hâli (ör. 99.99) ve para birimi simgesi (ör. "₺"); "tanesi X" hesabı için.
+  final double? rawPrice;
+  final String? currencySymbol;
+
   /// Mağaza kütüphanesinin kendi nesnesi (ProductDetails); arayüz bunu kullanmaz.
   final Object? raw;
 
-  const StoreProduct({required this.id, required this.price, this.raw});
+  const StoreProduct({required this.id, required this.price, this.rawPrice, this.currencySymbol, this.raw});
+
+  /// [stories] masallık paketin masal başına fiyatı (ör. "₺20,00"); hesaplanamazsa null.
+  String? perStoryPrice(int stories) {
+    final total = rawPrice;
+    final symbol = currencySymbol;
+    if (total == null || symbol == null || symbol.isEmpty || stories <= 0 || total <= 0) return null;
+    return '$symbol${(total / stories).toStringAsFixed(2).replaceAll('.', ',')}';
+  }
 }
 
 enum PurchaseOutcome {
@@ -45,6 +57,10 @@ class PurchaseResult {
 abstract class BillingGateway {
   /// Ürünü ve fiyatını mağazadan yükler. Mağaza kullanılamıyorsa ya da ürün yoksa null.
   Future<StoreProduct?> loadProduct(String productId);
+
+  /// Birden çok ürünü tek seferde yükler; yalnızca mağazada bulunanlar, [ids] sırasıyla döner.
+  /// Mağaza kullanılamıyorsa liste boştur.
+  Future<List<StoreProduct>> loadProducts(Iterable<String> ids);
 
   /// Google Play ödeme ekranını açar; ödeme olursa sunucuya doğrulatıp hakkı ekletir.
   Future<PurchaseResult> buy(StoreProduct product);
@@ -102,22 +118,36 @@ class PlayBilling implements BillingGateway {
 
   @override
   Future<StoreProduct?> loadProduct(String productId) async {
-    final cached = _products[productId];
-    if (cached != null) return cached;
-    if (!_supported) return null;
-    try {
-      if (!await InAppPurchase.instance.isAvailable()) return null;
-      final response = await InAppPurchase.instance.queryProductDetails({productId});
-      if (response.productDetails.isEmpty) {
-        debugPrint('Ürün mağazada bulunamadı: $productId (${response.error?.message ?? 'Play Console\'da tanımlı mı?'})');
-        return null;
+    final found = await loadProducts([productId]);
+    return found.isEmpty ? null : found.first;
+  }
+
+  @override
+  Future<List<StoreProduct>> loadProducts(Iterable<String> ids) async {
+    final wanted = ids.toList();
+    final missing = {for (final id in wanted) if (!_products.containsKey(id)) id};
+    if (missing.isNotEmpty && _supported) {
+      try {
+        if (await InAppPurchase.instance.isAvailable()) {
+          final response = await InAppPurchase.instance.queryProductDetails(missing);
+          for (final details in response.productDetails) {
+            _products[details.id] = StoreProduct(
+              id: details.id,
+              price: details.price,
+              rawPrice: details.rawPrice,
+              currencySymbol: details.currencySymbol,
+              raw: details,
+            );
+          }
+          if (response.notFoundIDs.isNotEmpty) {
+            debugPrint('Ürün mağazada bulunamadı: ${response.notFoundIDs} (${response.error?.message ?? 'Play Console\'da tanımlı ve etkin mi?'})');
+          }
+        }
+      } catch (e) {
+        debugPrint('Ürünler yüklenemedi: $e');
       }
-      final details = response.productDetails.first;
-      return _products[productId] = StoreProduct(id: details.id, price: details.price, raw: details);
-    } catch (e) {
-      debugPrint('Ürün yüklenemedi: $e');
-      return null;
     }
+    return [for (final id in wanted) if (_products[id] != null) _products[id]!];
   }
 
   @override
@@ -230,7 +260,7 @@ class PlayBilling implements BillingGateway {
 
   /// Satın almayı sunucuya doğrulatır. Aynı jeton için aynı anda tek istek gider.
   Future<PurchaseResult> _redeem(PurchaseDetails p) async {
-    if (p.productID != kStoryProductId) {
+    if (!isStoryPackId(p.productID)) {
       return const PurchaseResult(PurchaseOutcome.failed, 'Bilinmeyen ürün.');
     }
     final token = p.verificationData.serverVerificationData;

@@ -9,6 +9,7 @@ import '../widgets/credits_paywall.dart';
 import '../widgets/magic_dialog.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
+import '../widgets/story_pack_list.dart';
 import 'about_screen.dart' show kContactEmail, kTermsUrl, isHttpsLink, openExternalLink;
 
 const _ink = Color(0xFF4A2B0F);
@@ -43,7 +44,8 @@ class CreditsScreen extends StatefulWidget {
 class _CreditsScreenState extends State<CreditsScreen> {
   bool _loading = true;
   bool _busy = false;
-  StoreProduct? _product;
+  /// null: Google Play'den yükleniyor; boş: mağaza kullanılamıyor ya da paket yok.
+  List<StoreProduct>? _products;
 
   BillingGateway get _billing => widget.billing ?? PlayBilling.gateway;
 
@@ -51,9 +53,14 @@ class _CreditsScreenState extends State<CreditsScreen> {
   void initState() {
     super.initState();
     _load();
-    _billing.loadProduct(kStoryProductId).then((p) {
-      if (mounted) setState(() => _product = p);
-    });
+    _billing.loadProducts([for (final p in kStoryPacks) p.id]).then(
+      (list) {
+        if (mounted) setState(() => _products = list);
+      },
+      onError: (Object _) {
+        if (mounted) setState(() => _products = const []);
+      },
+    );
   }
 
   Future<void> _load() async {
@@ -62,11 +69,11 @@ class _CreditsScreenState extends State<CreditsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _buy() async {
+  Future<void> _buy(String productId) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await CreditsPaywall.buyOneStory(context, billing: _billing);
+      await CreditsPaywall.buyPack(context, productId, billing: _billing);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -219,25 +226,28 @@ class _CreditsScreenState extends State<CreditsScreen> {
   }
 
   Widget _buyCard() {
-    final price = _product?.price;
+    final products = _products;
     return _Card(
       icon: Icons.shopping_bag_outlined,
       title: 'Masal hakkı al',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _bodyText(
-            'Her masal için 1 hak kullanılır. Ödeme Google Play ile yapılır.',
-          ),
+          _bodyText('Bir paket seçebilirsiniz; her masal için 1 hak kullanılır. Ödeme Google Play ile yapılır.'),
           const SizedBox(height: 14),
-          MagicButton(
-            action: MagicDialogAction(
-              price == null ? 'Masal hakkı al' : '1 masal · $price',
-              _buy,
-              kind: MagicActionKind.primary,
-            ),
-          ),
-          const SizedBox(height: 6),
+          if (products == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(child: CircularProgressIndicator(color: _goldDark)),
+            )
+          else if (products.isEmpty)
+            // Paketler yüklenemedi (mağaza yok): basınca mağaza hatası anlaşılır biçimde gösterilir.
+            MagicButton(
+              action: MagicDialogAction('Masal hakkı al', () => _buy(kStoryProductId), kind: MagicActionKind.primary),
+            )
+          else
+            StoryPackList(products: products, onSelect: (p) => _buy(p.id)),
+          const SizedBox(height: 10),
           MagicButton(action: MagicDialogAction('Yarım kalan satın almayı tamamla', _restore, kind: MagicActionKind.link)),
           if (isHttpsLink(widget.termsUrl))
             MagicButton(

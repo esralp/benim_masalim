@@ -63,7 +63,7 @@ void main() {
     testWidgets('satın alma doğrudan Google Play\'e gider (yetişkin sorusu YOK) → hak eklendi bildirimi; true döner', (tester) async {
       _phone(tester);
       final billing = FakeBilling();
-      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      final results = await _host(tester, (c) => CreditsPaywall.buyPack(c, kStoryProductId, billing: billing));
       await tester.pumpAndSettle();
       expect(find.text('Yetişkin Kapısı'), findsNothing);
       expect(billing.bought, [kStoryProductId]);
@@ -73,8 +73,8 @@ void main() {
 
     testWidgets('mağaza kullanılamıyorsa anlaşılır pencere; satın alma denenmez', (tester) async {
       _phone(tester);
-      final billing = FakeBilling(product: null);
-      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      final billing = FakeBilling(products: const []);
+      final results = await _host(tester, (c) => CreditsPaywall.buyPack(c, kStoryProductId, billing: billing));
       await tester.pumpAndSettle();
       expect(find.text('Satın alma kullanılamıyor'), findsOneWidget);
       expect(billing.bought, isEmpty);
@@ -86,7 +86,7 @@ void main() {
     testWidgets('bekleyen ödeme: hak henüz eklenmedi, otomatik ekleneceği söylenir', (tester) async {
       _phone(tester);
       final billing = FakeBilling(result: const PurchaseResult(PurchaseOutcome.pending));
-      final results = await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      final results = await _host(tester, (c) => CreditsPaywall.buyPack(c, kStoryProductId, billing: billing));
       await tester.pumpAndSettle();
       expect(find.text('Ödemeniz onay bekliyor'), findsOneWidget);
       expect(find.textContaining('otomatik eklenecek'), findsOneWidget);
@@ -98,7 +98,7 @@ void main() {
     testWidgets('hata: mağazanın/sunucunun mesajı gösterilir; vazgeçme sessizdir', (tester) async {
       _phone(tester);
       final billing = FakeBilling(result: const PurchaseResult(PurchaseOutcome.failed, 'Google Play\'e şu an ulaşılamıyor.'));
-      await _host(tester, (c) => CreditsPaywall.buyOneStory(c, billing: billing));
+      await _host(tester, (c) => CreditsPaywall.buyPack(c, kStoryProductId, billing: billing));
       await tester.pumpAndSettle();
       expect(find.text('Satın alma tamamlanamadı'), findsOneWidget);
       expect(find.text('Google Play\'e şu an ulaşılamıyor.'), findsOneWidget);
@@ -112,22 +112,84 @@ void main() {
       expect(find.byType(Dialog), findsNothing, reason: 'vazgeçen kullanıcıya pencere gösterilmez');
     });
 
-    testWidgets('hak alma penceresi: fiyat mağazadan; mağaza yoksa fiyatsız düğme; "Şimdi değil" satın almaz', (tester) async {
+    testWidgets('hak alma penceresi: 4 paket ve fiyatları mağazadan; "Şimdi değil" satın almaz', (tester) async {
       _phone(tester);
       final billing = FakeBilling();
       final results = await _host(tester, (c) => CreditsPaywall.offer(c, credits: _three, billing: billing));
-      expect(find.text('1 masal · ₺30,00'), findsOneWidget);
+      for (final id in ['masal_1', 'masal_5', 'masal_10', 'masal_30']) {
+        expect(packTile(id), findsOneWidget, reason: id);
+      }
+      expect(find.text('1 masal'), findsOneWidget);
+      expect(find.text('30 masal'), findsOneWidget);
+      expect(find.text('₺24,99'), findsOneWidget);
+      expect(find.text('₺499,99'), findsOneWidget);
+      expect(find.text('tanesi ₺20,00'), findsOneWidget, reason: '5 masal: 99,99 / 5');
+      expect(find.text('tanesi ₺18,00'), findsOneWidget, reason: '10 masal: 179,99 / 10');
+      expect(find.text('tanesi ₺16,67'), findsOneWidget, reason: '30 masal: 499,99 / 30');
+      expect(find.textContaining('tanesi ₺24'), findsNothing, reason: 'tek masalda "tanesi" yazılmaz');
       expect(find.textContaining('Google Play ile güvenle'), findsOneWidget);
       expect(find.textContaining('yetişkin sorusu'), findsNothing);
+      expect(find.textContaining('popüler'), findsNothing, reason: 'yönlendirici ifade yok (Aileler politikası)');
       await tester.tap(find.text('Şimdi değil'));
       await tester.pumpAndSettle();
       expect(results, [false]);
       expect(billing.bought, isEmpty);
+    });
 
-      final noStore = FakeBilling(product: null);
-      await _host(tester, (c) => CreditsPaywall.offer(c, billing: noStore));
-      expect(find.text('Masal hakkı al'), findsOneWidget);
+    testWidgets('seçilen paket satın alınır: 10 masallık paket → masal_10 ve "10 masal hakkınız eklendi" bildirimi', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling();
+      final results = await _host(tester, (c) => CreditsPaywall.offer(c, credits: _three, billing: billing));
+      await tester.tap(packTile('masal_10'));
+      await tester.pumpAndSettle();
+      expect(billing.bought, ['masal_10']);
+      expect(find.text('10 masal hakkınız eklendi ✨'), findsOneWidget);
+      expect(results, [true]);
+    });
+
+    testWidgets('mağazada etkin olmayan paket gösterilmez (ör. 30 masallık paket sonradan açılabilir)', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling(products: fakeStorePacks.sublist(0, 3));
+      await _host(tester, (c) => CreditsPaywall.offer(c, credits: _three, billing: billing));
+      expect(packTile('masal_10'), findsOneWidget);
+      expect(packTile('masal_30'), findsNothing);
+      expect(find.text('Masal hakkı al'), findsNothing, reason: 'paketler varken tek düğme çıkmaz');
+    });
+
+    testWidgets('mağaza yoksa paket listesi yerine tek "Masal hakkı al" düğmesi; basınca anlaşılır mesaj', (tester) async {
+      _phone(tester);
+      final noStore = FakeBilling(products: const []);
+      final results = await _host(tester, (c) => CreditsPaywall.offer(c, billing: noStore));
+      expect(packTile('masal_1'), findsNothing);
       expect(find.textContaining('tarihinde hazır'), findsNothing, reason: 'tarih bilinmiyorsa yazılmaz');
+      await tester.tap(find.text('Masal hakkı al'));
+      await tester.pumpAndSettle();
+      expect(find.text('Satın alma kullanılamıyor'), findsOneWidget);
+      expect(noStore.bought, isEmpty);
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+      expect(results, [false]);
+    });
+  });
+
+  group('masal paketleri', () {
+    test('paketler ve masal sayıları: 1, 5, 10, 30; kimlikteki sayı verilen hakka eşit', () {
+      expect([for (final p in kStoryPacks) p.stories], [1, 5, 10, 30]);
+      for (final p in kStoryPacks) {
+        expect(p.id, 'masal_${p.stories}');
+        expect(isStoryPackId(p.id), isTrue);
+        expect(storiesInPack(p.id), p.stories);
+      }
+      expect(isStoryPackId('bedava_100'), isFalse);
+      expect(storiesInPack('bedava_100'), isNull);
+    });
+
+    test('masal başı fiyat: mağazadan gelen sayıdan hesaplanır, Türkçe virgülle yazılır', () {
+      expect(fakeStorePacks[1].perStoryPrice(5), '₺20,00');
+      expect(fakeStorePacks[2].perStoryPrice(10), '₺18,00');
+      expect(fakeStorePacks[3].perStoryPrice(30), '₺16,67');
+      expect(const StoreProduct(id: 'masal_5', price: '₺99,99').perStoryPrice(5), isNull, reason: 'sayı yoksa uydurulmaz');
+      expect(fakeStorePacks[1].perStoryPrice(0), isNull);
     });
   });
 
@@ -151,7 +213,10 @@ void main() {
       expect(find.text('masal yazabilirsiniz'), findsOneWidget);
       expect(find.text("3'ten 2 kaldı"), findsOneWidget);
       expect(find.text(formatTurkishDate(next)), findsOneWidget);
-      expect(find.text('1 masal · ₺30,00'), findsOneWidget);
+      expect(packTile('masal_1'), findsOneWidget);
+      expect(packTile('masal_30'), findsOneWidget);
+      expect(find.text('₺99,99'), findsOneWidget);
+      expect(find.text('tanesi ₺20,00'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.textContaining('silip yeniden yükleseniz de korunur'),
         200,
@@ -177,6 +242,8 @@ void main() {
       ));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Kullanım koşulları'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Kullanım koşulları')); // kart uzun: bağlantı ekranın kenarında kalabilir
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Kullanım koşulları'));
       await tester.pumpAndSettle();
       expect(opened, [Uri.parse('https://example.com/kosullar')]);
@@ -197,7 +264,7 @@ void main() {
       expect(find.text('masal hakkınız kalmadı'), findsOneWidget);
     });
 
-    testWidgets('satın alma düğmesi mağazayı açar; yarım kalanı tamamla düğmesi mağazaya sorar', (tester) async {
+    testWidgets('paket satırı mağazayı açar; yarım kalanı tamamla düğmesi mağazaya sorar', (tester) async {
       _phone(tester);
       CreditsService.instance.state.value = _three;
       final billing = FakeBilling(restoreCredited: 1);
@@ -206,10 +273,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('1 masal · ₺30,00'));
+      await tester.tap(packTile('masal_5'));
       await tester.pumpAndSettle();
       expect(find.text('Yetişkin Kapısı'), findsNothing);
-      expect(billing.bought, [kStoryProductId]);
+      expect(billing.bought, ['masal_5']);
 
       await tester.pump(const Duration(seconds: 5)); // bildirim kapansın
       await tester.pumpAndSettle();
