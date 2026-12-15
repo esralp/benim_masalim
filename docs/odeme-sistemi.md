@@ -6,11 +6,11 @@
 |---|---|---|
 | Hoş geldin hediyesi | Bir cihaza **ilk kez** yükleyen herkese **3 ücretsiz masal**. Uygulamayı silip yeniden yüklemek yenilemez. | `backend/functions/credits.js` → `WELCOME_CREDITS` |
 | Aylık ücretsiz masal | Uygulamanın ilk kullanıldığı günden **1 ay sonra** başlar, her ay **1** masal. Birikmez. | `credits.js` |
-| Ücretli masal | Google Play'de `masal_1` ürünü = 1 masal hakkı. **Fiyat Play Console'dan** ayarlanır (40 TL); uygulama fiyatı Play'den okur, kodda fiyat yoktur. | `credits.js` → `PRODUCTS` |
+| Ücretli masal | Google Play'de 4 paket: `masal_1`, `masal_5`, `masal_10`, `masal_30` (ürün kimliğindeki sayı = verdiği masal hakkı). **Fiyatlar Play Console'dan** ayarlanır; uygulama fiyatı Play'den okur, kodda fiyat yoktur. Tablo aşağıda ("Paketler ve fiyatlar"). | `credits.js` → `PRODUCTS`, uygulamada `kStoryPacks` |
 | Harcama sırası | Önce bu ayın ücretsiz masalı, sonra hediye, en son satın alınan. Masal yazılamazsa hak geri verilir. | `credits.js` |
 | Eksik resim | Resimli masalda bir sayfanın resmi kesin olarak çizilemezse masal hakkı bir kez geri verilir (günlük sayaç denemeyi sayar). Yavaşlık ya da telefonun internetsiz kalması iade sebebi değildir. | `ledger.js` (`finishPageDraw`) |
 | Ulaşmayan masal | Aynı istek numarasıyla 2 gün içinde en çok 2 kez yeni hak düşmeden yeniden yazdırılır. | `ledger.js` |
-| Günlük fren | Bir cihaz günde en fazla 20 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 300 sınırı. | `config.js`, `index.js` |
+| Günlük fren | Bir cihaz günde en fazla 30 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 100 sınırı. | `config.js`, `index.js` |
 
 ## Masal başı maliyet (8 Aralık 2026, kur ~51 TL)
 
@@ -21,8 +21,29 @@
 | Resimler, FLUX 3.1 Fast | 0,10 $ ≈ 5 TL (ölçüldü) |
 | Resimler, Kontext pro | 0,20 $ ≈ 10 TL (ölçüldü) |
 
-40 TL'lik satıştan yaklaşık 28 TL kalır (%15 hizmet bedeli kademesiyle). Hediye ve aylık ücretsiz masalların
-maliyeti de bu tutarlardır.
+Hediye ve aylık ücretsiz masalların maliyeti de bu tutarlardır. Satıştan kalan tutar için bir alttaki tabloya bak.
+
+## Paketler ve fiyatlar (9 Aralık 2026)
+
+Hesapta masal başı toplam maliyet **10 TL** kabul edildi (gerçek ölçüm Klein ile ~4,5 TL). Tutarlar TL; KDV %20 fiyatın
+içindedir, Google hizmet bedeli %15 (kademeye kayıt tamam) KDV'siz tutar üzerinden kesilir. Gelir vergisi ve
+ücretsiz masalların maliyeti dahil değil.
+
+| Ürün kimliği | Paket | Satış fiyatı | Tanesi | KDV | Google | Maliyet | Kalan |
+|---|---|---|---|---|---|---|---|
+| `masal_1` | 1 masal | 24,99 | 25,00 | 4 | 3 | 10 | **8** |
+| `masal_5` | 5 masal | 99,99 | 20,00 | 17 | 12 | 50 | **21** |
+| `masal_10` | 10 masal | 179,99 | 18,00 | 30 | 23 | 100 | **27** |
+| `masal_30` | 30 masal | 499,99 | 16,70 | 83 | 63 | 300 | **54** |
+
+- Masal başı **14,12 TL'nin** altında satış zarar ettirir (10 TL maliyetle).
+- Dördü de Play Console'da oluşturuldu ve etkin (9 Aralık 2026; yalnızca Türkiye). Uygulama yalnızca Play'de bulunan
+  paketleri gösterir; bir paketi satıştan kaldırmak için Play'de devre dışı bırakmak yeterlidir.
+- İade: Google iade verirse yalnızca kullanılmamış haklar geri alınır (kullanılmış masal geri alınamaz). Google
+  paketin tamamını iade eder, kısmen iade yoktur.
+- Karşılaştırma: Sihirli Masal 5 masal 149,99 / 15 masal 359,99 / 30 masal 599,99 / 50 masal 899,99 TL (8 Aralık 2026).
+- Paket eklemek/değiştirmek: Play Console'da ürünü oluştur, `credits.js` → `PRODUCTS` ve uygulamadaki `kStoryPacks`
+  listesine ekle (`credits.test.js` ikisinin aynı olduğunu denetler), functions deploy + yeni AAB.
 
 ## Nasıl çalışır, neden güvenli
 
@@ -97,12 +118,12 @@ Sunucunun satın almaları Google'a sorabilmesi için:
 4. Davet et. (İznin etkinleşmesi birkaç saat, bazen 24 saate kadar sürebilir. Bu sürede satın alma
    "doğrulanamadı" görünür; ödeme kaybolmaz, izin gelince uygulama tamamlar.)
 
-### 5. Play Console'da ürünü oluştur
+### 5. Play Console'da ürünleri oluştur
 Önce Dahili test kanalına bir AAB yüklenmiş olmalı (ödeme izni uygulamanın içinde gelir).
 Play Console → **Para kazanma** → **Ürünler** → **Uygulama içi ürünler** → **Ürün oluştur**:
-- Ürün kimliği: `masal_1` (birebir böyle; sonradan değiştirilemez)
+- Ürün kimliği: `masal_1`, `masal_5`, `masal_10`, `masal_30` (birebir böyle; sonradan değiştirilemez); her biri için aşağıdakini tekrarla
 - Ad: `1 Masal Hakkı` · Açıklama: `Benim Masalım'da 1 yeni masal yazdırma hakkı.`
-- Fiyat: **₺40,00** → Kaydet → **Etkinleştir**
+- Fiyat: tablodaki gibi (₺24,99 / ₺99,99 / ₺179,99 / ₺499,99); yalnızca Türkiye → Kaydet → **Etkinleştir**
 Fiyatı daha sonra buradan değiştirebilirsin; uygulama güncellemesi gerekmez.
 
 ### 6. Test kullanıcıları
@@ -116,8 +137,8 @@ Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gservicea
 
 ## Test senaryoları (Dahili test sürümüyle)
 1. İlk açılış: menüde **"3 masal hakkı"** rozeti.
-2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi**, fiyat Play'den (₺40,00).
-3. "1 masal" → Google Play ekranı (test kartı) → "Masal hakkınız eklendi" → sihirbaz devam eder.
+2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi** (4 paket, fiyatlar Play'den).
+3. Bir paket seç (ör. "5 masal") → Google Play ekranı (test kartı) → "5 masal hakkınız eklendi" → sihirbaz devam eder.
 4. Satın alınan hakla masal yaz → rozet 0.
 5. Uygulamayı **sil, yeniden yükle** → rozet yine 0 (hediye yenilenmez). Satın alıp kullanmadığın hak varsa korunur.
 6. Satın alma ekranında vazgeç → hiçbir şey olmaz. Uçak modunda satın al → internet gelince ya da yeniden

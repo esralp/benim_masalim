@@ -36,7 +36,7 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 6. **API anahtarı kısıtı:** Google Cloud Console → APIs & Services → Credentials → Android anahtarı →
    paket adı `com.albatixsoft.benimmasalim` + SHA-1 parmak izleri.
 7. **Ödeme sistemi (masal hakları):** `docs/odeme-sistemi.md` adımlarını uygula. Kısaca:
-   `ACCOUNT_ID_SALT` gizli anahtarı, Play Console'da `masal_1` ürünü (40 TL), "Google Play Android
+   `ACCOUNT_ID_SALT` gizli anahtarı, Play Console'da `masal_1/5/10/30` ürünleri (24,99 / 99,99 / 179,99 / 499,99 TL), "Google Play Android
    Developer API" ve servis hesabına Play Console izni, App Check jeton doğrulayıcı rolü, lisans test
    kullanıcıları.
 8. **Backend'i yayın moduna al:** `backend/functions/.env` dosyasını sil →
@@ -196,7 +196,7 @@ Masal yazmak için internet bağlantısı gerekir; kaydedilen masallar internets
 
 - Play Console → **Android vitals**: çökme ve donma (ANR) oranlarını izle.
 - Firebase → Functions günlükleri: kullanıcılar "Masal ustamız bugün çok yoruldu" görüyorsa ücretsiz
-  masalların günlük genel freni (`GLOBAL_DAILY_FREE_STORY_LIMIT`, 300) dolmuştur; kullanıcı sayısı ve
+  masalların günlük genel freni (`GLOBAL_DAILY_FREE_STORY_LIMIT`, 100) dolmuştur; kullanıcı sayısı ve
   maliyete göre yükseltilmeli. "Satın alma doğrulanamadı" / "İadeler kontrol edilemedi" hataları servis
   hesabının Play Console iznini gösterir (`docs/odeme-sistemi.md`).
 - Firestore → `purchases` koleksiyonu: satın almalar; `accounts`: cihaz hesapları ve haklar. Bir

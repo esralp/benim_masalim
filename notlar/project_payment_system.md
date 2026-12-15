@@ -51,6 +51,10 @@ alır (ileride Play Integrity device recall); haklar telefona bağlı, yeni tele
 Font: Google Fonts Fredoka'nın kendisinde ş Ş ğ Ğ İ yok; aynı commit'te yazı tipinin kendi bileşenleriyle eklendi
 (frontend/tool/fredoka, test/fonts_turkish_test.dart). Fredoka yeniden indirilirse bu betikler tekrar çalıştırılmalı.
 
-BEKLİYOR (2026-12-03): Play ödeme profiline banka hesabı (TL, IBAN) eklenmedi; kullanıcı ekleyecek. Ayrıca %15 hizmet bedeli
+PAKETLER (2026-12-09): Play Console'da masal_1 (24,99), masal_5 (99,99), masal_10 (179,99), masal_30 (499,99) etkin, yalnızca Türkiye;
+%15 hizmet ücreti kademesi KAYITLI; banka hesabı ekli. Kod yazıldı (credits.js PRODUCTS, uygulamada kStoryPacks + StoryPackList), deploy ve commit YOK.
+Ayrıntı: docs/odeme-sistemi.md "Paketler ve fiyatlar", docs/yapilmasi-gerekenler.md.
+
+BEKLİYOR (2026-12-03, banka ve %15 kademesi 2026-12-09'da tamamlandı): Play ödeme profiline banka hesabı (TL, IBAN) eklenmedi; kullanıcı ekleyecek. Ayrıca %15 hizmet bedeli
 kademesine kayıt (hesap grubu) gerekiyor, yoksa %30 kesilir. Türkiye'de ücretler 31 Aralık 2026'ya kadar değişecek (oranlar
 açıklanmadı, yalnızca ek %5 faturalandırma ücreti duyuruldu).

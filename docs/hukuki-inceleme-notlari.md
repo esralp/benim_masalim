@@ -184,7 +184,7 @@ bilgilendirmesi (v6), Hakkında ekranı, resimli masalın sonundaki yapay zekâ 
 ## Ücretli masallar eklendi (22 Kasım 2026) – yayından önce bakılacaklar
 
 Uygulamaya masal hakları eklendi: cihaz başına 3 hediye masal, her ay 1 ücretsiz masal, sonrası Google Play
-üzerinden uygulama içi satın alma (`masal_1`, 40 TL). Ayrıntı: `docs/odeme-sistemi.md`.
+üzerinden uygulama içi satın alma (1, 5, 10 ve 30 masallık paketler; `masal_1/5/10/30`). Ayrıntı: `docs/odeme-sistemi.md`.
 
 - **Yeni işlenen veriler:** Android ID'den sunucuda gizli anahtarla geri döndürülemez biçimde türetilen cihaz
   hesap numarası (takma adlı kişisel veri sayılmalı), hak hareketleri ve Google Play satın alma kaydı (sipariş
