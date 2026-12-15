@@ -20,7 +20,8 @@ test("koşullar masal hakkı kurallarını backend ile aynı anlatır", () => {
   assert.match(terms, /sonraki aya devretmez/);
   assert.match(terms, /hediyeyi yenilemez/);
   assert.match(terms, /kullanılan hak otomatik olarak geri verilir/);
-  assert.deepEqual(Object.values(PRODUCTS), [1], "her ürün 1 masal hakkı; metin 'her masal için 1 hak' diyor");
+  assert.match(terms, /her masal için 1 hak kullanılır/);
+  assert.deepEqual(Object.values(PRODUCTS), [1, 5, 10, 30], "paketler 1, 5, 10 ve 30 masal; metin yalnızca 'her masal için 1 hak' diyor");
 });
 
 test("koşullar hakların cihaza bağlı olduğunu ve her durumda ne olacağını açıkça söyler", () => {

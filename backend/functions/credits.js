@@ -16,8 +16,12 @@
 
 const WELCOME_CREDITS = 3;
 
-/** Satın alınabilen ürünler: Play Console'daki ürün kimliği → verdiği masal hakkı. */
-const PRODUCTS = Object.freeze({ masal_1: 1 });
+/**
+ * Satın alınabilen masal paketleri: Play Console'daki ürün kimliği → verdiği masal hakkı.
+ * Kimlikler ve sayılar uygulamadaki `kStoryPacks` (frontend/lib/services/credits_service.dart) ile aynı
+ * olmalı. Fiyatlar Play Console'dadır (kodda fiyat yoktur); her ürün tek seferde 1 adet satılır.
+ */
+const PRODUCTS = Object.freeze({ masal_1: 1, masal_5: 5, masal_10: 10, masal_30: 30 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

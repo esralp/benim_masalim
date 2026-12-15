@@ -175,4 +175,4 @@ function run(model) {
   });
 }
 
-module.exports = { run, readKey };
+module.exports = { run, readKey, draw, escapeHtml, money, STYLE, OUT_DIR };

@@ -1,2 +1,4 @@
 node_modules/
 *.local
+# Masal promptu denemesinin çıktıları (tools/story-ab.js)
+tools/out/

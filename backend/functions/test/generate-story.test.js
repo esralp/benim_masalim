@@ -86,14 +86,16 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
   const logs = [];
   const falCalls = [];
   let claudeCalls = 0;
+  const claudeRequests = [];
   const log = (...args) => logs.push(JSON.stringify(args));
   class Anthropic {
     constructor() {
       this.beta = {
         messages: {
-          create: async () => {
+          create: async (body) => {
             claudeCalls++;
-            return claude();
+            claudeRequests.push(body);
+            return claude(body);
           },
         },
       };
@@ -159,6 +161,7 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
     db,
     logs,
     falCalls,
+    claudeRequests,
     claudeCalls: () => claudeCalls,
     request,
     account: () => find(/^accounts\/[^/]+$/)[0],
@@ -505,4 +508,112 @@ test("jetonu tüketen (consumeAppCheckToken) HER fonksiyon kullanılmış jetonu
     const name = block.match(/^exports\.(\w+)/)[1];
     assert.match(block, /rejectReplayedAppCheckToken\(request\)/, `${name} kullanılmış jetonu reddetmeli`);
   }
+});
+
+// ─── Kahramanın görünümü: sunucu seçer, Claude yazar, sunucu doğrular ───
+
+const sentLook = (s) => {
+  const prompt = s.claudeRequests[0].messages[0].content;
+  const field = (label) => prompt.match(new RegExp(`- ${label}: (.+)`))[1];
+  return { prompt, skin: field("Ten"), hair: field("Saç"), eyes: field("Göz"), feature: field("Ayırt edici ayrıntı") };
+};
+
+const describing = (text) => () => {
+  const story = JSON.parse(claudeStory().content[0].text);
+  story.character_description = text;
+  return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(story) }] };
+};
+
+test("görünüm: istekte seçilen görünüm Claude'a verilir; Claude seçilene uyarsa tarifi aynen resim modeline gider", async () => {
+  // Sahte Claude, istekteki satırları İngilizce tarife aynen yazar (gerçek Claude'dan beklenen davranış).
+  const echo = (body) => {
+    const prompt = body.messages[0].content;
+    const field = (label) => prompt.match(new RegExp(`- ${label}: (.+)`))[1];
+    const feature = field("Ayırt edici ayrıntı");
+    return describing(
+      `a 6-year-old girl with ${field("Ten")}, ${field("Saç")}, ${field("Göz")}${feature.startsWith("yok") ? "" : `, ${feature}`}, wearing a green coat`
+    )();
+  };
+  const s = await illustrated({ claude: echo });
+  const look = sentLook(s);
+  assert.ok(look.prompt.indexOf("Kahramanın görünümü") > look.prompt.indexOf("</secimler>"), "seçimler bloğunun dışında");
+  assert.match(look.hair, /hair|bob/);
+  await s.draw(0);
+  const card = s.falCalls[0].body.prompt;
+  assert.match(card, /wearing a green coat/, "Claude'un kıyafeti korunur");
+  for (const part of [look.skin, look.hair, look.eyes]) assert.ok(card.includes(part), part);
+  assert.ok(s.logs.some((l) => l.includes('"lookFallback":false')));
+});
+
+test("görünüm: Claude yetersiz tarif yazarsa masal başarısız olmaz; resim modeline sunucunun seçtiği görünüm gider", async () => {
+  const overflow = "Pıtır sürekli ninni gibi mırıldanır. Nakarat: 'Uyu köyüm, uyu' sayfa 1, 3, 4.";
+  for (const bad of ["a small girl", overflow, ""]) {
+    const s = await illustrated({ claude: describing(bad) });
+    const look = sentLook(s);
+    await s.draw(0);
+    const card = s.falCalls[0].body.prompt;
+    assert.match(card, /a 6-year-old girl with /, bad);
+    for (const part of [look.skin, look.hair, look.eyes]) assert.ok(card.includes(part), `${bad}: ${part}`);
+    assert.ok(!card.includes("Pıtır") && !card.includes("small girl"), "yetersiz tarif resim modeline gitmez");
+    assert.ok(s.logs.some((l) => l.includes('"lookFallback":true')), bad);
+    assert.equal(s.account().welcomeLeft, 2, "masal yine teslim edilir ve hak harcanır");
+  }
+});
+
+test("görünüm: seçim her masal için yeniden yapılır (kahramanın adı ya da cinsiyeti görünümü sabitlemez)", async () => {
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) {
+    const s = load();
+    await s.index.generateStory(s.request({ childName: "Alperen", childGender: "erkek", inlineImages: false }));
+    const look = sentLook(s);
+    seen.add([look.skin, look.hair, look.eyes, look.feature].join("|"));
+  }
+  assert.ok(seen.size >= 5, `aynı çocuk için 6 masalda ${seen.size} farklı görünüm`);
+});
+
+// ─── Dost karakterin adı: sunucu seçer, Claude kullanır ───
+
+const sentFriend = (s) => s.claudeRequests[0].messages[0].content.match(/Dostun adı \(sunucu seçti\): ([^.]+)\./)?.[1];
+
+test("dost adı: sunucu seçer ve isteğe yazar; Claude kullanırsa günlüğe friendNamed:true, kullanmazsa false", async () => {
+  const using = (body) => {
+    const name = body.messages[0].content.match(/Dostun adı \(sunucu seçti\): ([^.]+)\./)[1];
+    const story = JSON.parse(claudeStory().content[0].text);
+    story.pages[1].text = `Kahraman ${name}'la tanıştı. Güzel bir gün başladı.`;
+    return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(story) }] };
+  };
+  const s = load();
+  await s.index.generateStory(s.request({ inlineImages: false }));
+  assert.ok(!s.logs.some((l) => l.includes('"friendNamed":true')), "varsayılan sahte masalda ad yok");
+  assert.ok(s.logs.some((l) => l.includes('"friendNamed":false')));
+
+  const t = load({ claude: using });
+  await t.index.generateStory(t.request({ inlineImages: false }));
+  const name = sentFriend(t);
+  assert.ok(name && name.length >= 3, "istekte dost adı yok");
+  assert.ok(t.logs.some((l) => l.includes('"friendNamed":true')));
+  assert.ok(!t.logs.some((l) => l.includes(name)), "ad günlüğe yazılmaz");
+});
+
+test("dost adı: dost türüne uygun listeden gelir ve çocuğun adıyla aynı olmaz", async () => {
+  const { POOLS } = require("../companion");
+  const cases = [["Robot", POOLS.ROBOT], ["Uzaylı", POOLS.UZAY], ["Büyücü", POOLS.SIHIR], ["Tilki", POOLS.GENERAL]];
+  for (const [dostKarakter, pool] of cases) {
+    const s = load();
+    await s.index.generateStory(s.request({ dostKarakter, inlineImages: false }));
+    assert.ok(pool.includes(sentFriend(s)), `${dostKarakter}: ${sentFriend(s)}`);
+  }
+  const same = load();
+  await same.index.generateStory(same.request({ childName: POOLS.GENERAL[0], inlineImages: false }));
+  assert.notEqual(sentFriend(same), POOLS.GENERAL[0]);
+});
+
+test("dost adı: aynı çocuk ve aynı dost türüyle art arda masallarda adlar çeşitlenir", async () => {
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) {
+    const s = load();
+    await s.index.generateStory(s.request({ childName: "Alperen", dostKarakter: "Tavşan", inlineImages: false }));
+    seen.add(sentFriend(s));
+  }
+  assert.ok(seen.size >= 5, `6 masalda ${seen.size} farklı ad`);
 });

@@ -244,6 +244,37 @@ test("iade (voided): kullanılmamış satın alınmış hak geri alınır, bir k
   assert.equal(s.account(A).refundedCount, 1);
 });
 
+test("paketler: her ürün kimliği kendi sayısı kadar hak ekler (1, 5, 10, 30); kayıtta kimlik ve hak sayısı durur", async () => {
+  const s = setup();
+  let expected = 0;
+  for (const [productId, count] of [["masal_1", 1], ["masal_5", 5], ["masal_10", 10], ["masal_30", 30]]) {
+    expected += count;
+    const r = await s.ledger.recordPurchase({ accountId: A, uid: "u", productId, tokenHash: `h-${productId}`, evaluation: okEval(), allowCreate: true });
+    assert.equal(r.credits.paidCredits, expected, productId);
+    const p = s.db.store.get(`purchases/h-${productId}`);
+    assert.equal(p.productId, productId);
+    assert.equal(p.credits, count);
+  }
+  assert.equal(s.account().paidCredits, 46);
+});
+
+test("iade (voided): 30'luk paketten 29 masal kullanıldıysa yalnızca kullanılmamış 1 hak geri alınır; ücretsiz haklara dokunulmaz", async () => {
+  const s = setup();
+  const tok = "token-pack30-1234567890";
+  await s.ledger.recordPurchase({ accountId: A, uid: "u", productId: "masal_30", tokenHash: purchaseDocId(tok), evaluation: okEval(), allowCreate: true });
+  // 3 hoş geldin hakkı önce harcanır, sonra satın alınanlardan 29'u (toplam 32 masal). Günlük sınır
+  // (cihaz başına 20) yüzünden bu en az iki günde olur: ilk gün 20, ertesi gün 12 masal.
+  for (let i = 0; i < 20; i++) await s.ledger.reserveStoryCredit(A, "u");
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u"), (e) => e.code === "resource-exhausted");
+  s.setNow("2026-11-23T10:00:00Z");
+  for (let i = 0; i < 12; i++) await s.ledger.reserveStoryCredit(A, "u");
+  assert.equal(s.account().paidCredits, 1);
+
+  assert.equal(await s.ledger.applyVoidedPurchases([{ purchaseToken: tok }], purchaseDocId), 1);
+  assert.equal(s.account().paidCredits, 0, "kalan 1 hak geri alındı; kullanılmış 29 masal geri alınamaz");
+  assert.equal(s.db.store.get(`purchases/${purchaseDocId(tok)}`).creditsRemoved, 1);
+});
+
 test("satın alma, hiç açılmamış bir cihaz hesabında da çalışır (hesap hoş geldin hakkıyla açılır)", async () => {
   const s = setup();
   const r = await s.ledger.recordPurchase({ accountId: A, uid: "u", productId: "masal_1", tokenHash: "h1", evaluation: okEval(), allowCreate: true });

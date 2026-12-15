@@ -17,7 +17,9 @@ const { PRODUCTS } = require("./credits");
 const { validateDeviceId, accountIdFor, purchaseDocId } = require("./identity");
 const { createPlayClient, evaluatePurchase, PlayApiError } = require("./play");
 const { createLedger, REQUEST_RETENTION_DAYS } = require("./ledger");
-const { PAGE_COUNT, SYSTEM_PROMPT, buildUserPrompt, balancePages, pageWordCounts } = require("./story");
+const { PAGE_COUNT, SYSTEM_PROMPT, STORY_SCHEMA, pickArc, buildUserPrompt, balancePages, pageWordCounts } = require("./story");
+const { pickAppearance, resolveCharacterDescription } = require("./appearance");
+const { pickCompanionName } = require("./companion");
 
 initializeApp();
 const db = getFirestore();
@@ -57,11 +59,11 @@ const CLAUDE_MODEL = "claude-sonnet-5-5";
 // Aşağıdakiler yalnızca kötüye kullanım ve maliyet frenleridir.
 //
 // Bir cihaz, hakkı olsa bile günde en fazla kaç masal üretebilir (kötüye kullanım freni).
-const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 20; bkz. config.js
+const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 30; bkz. config.js
 // Tüm uygulamada günde en fazla kaç ÜCRETSİZ masal üretilebilir. Bu bir "acil fren": bir şey ters
 // gitse bile ücretsiz masalların günlük faturasının üst sınırını belirler. Doldurulduğunda kimsenin
 // ücretsiz hakkı silinmez, ertesi gün kullanılır.
-const GLOBAL_DAILY_FREE_STORY_LIMIT = 300;
+const GLOBAL_DAILY_FREE_STORY_LIMIT = 100;
 // Satın alınmış masallar için genel acil fren (ücreti ödenmiş masallar; çok yüksek tutuldu).
 const GLOBAL_DAILY_PAID_STORY_LIMIT = 3000;
 // Bir kullanıcının günde en fazla kaç masalı bildirebileceği (spam koruması).
@@ -189,40 +191,24 @@ async function reserveReportQuota(uid) {
 
 // ─── CLAUDE ───
 
-// Talimatlar, yaşa göre uzunluk ve sayfa dengesi: story.js
-
-// Yapılandırılmış çıktı (structured outputs): Claude'un yanıtı bu şemaya
-// uymak ZORUNDA. Eskiden "sadece JSON yaz" deyip regex ile ayıklıyorduk,
-// bu artık gerekmiyor.
-const STORY_SCHEMA = {
-  type: "object",
-  properties: {
-    character_description: { type: "string" },
-    companion_description: { type: "string" },
-    pages: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          page: { type: "integer" },
-          text: { type: "string" },
-          scene_prompt: { type: "string" },
-          companion_in_scene: { type: "boolean" },
-        },
-        required: ["page", "text", "scene_prompt", "companion_in_scene"],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ["character_description", "companion_description", "pages"],
-  additionalProperties: false,
-};
+// Talimatlar, iskelet türleri, çıktı şeması (STORY_SCHEMA), yaşa göre uzunluk ve sayfa dengesi: story.js.
+// Yanıt yapılandırılmış çıktıdır (structured outputs): Claude şemaya uymak ZORUNDA, JSON'u regex ile
+// ayıklamaya gerek yok. Şemadaki plot_outline alanı modelin sayfalardan önce yazdığı iskelettir; yalnızca
+// sayfa metinleri ve görünüş tanımları kullanılır, iskelet ne istemciye gider ne de loglanır.
 
 /** [usage.billed]: Claude ücreti oluştu mu (oluştuysa başarısız istek de günlük sınıra sayılır). */
 async function callClaude(input, apiKey, signal, usage) {
   // SDK'nın varsayılanı 10 dk zaman aşımı ve 2 yeniden deneme: bu, fonksiyonun
   // 300 sn'lik sınırını aşıp kota iadesini engellerdi. Kısa tutuyoruz.
   const client = new Anthropic({ apiKey, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 });
+
+  // Her masala rastgele bir iskelet türü verilir: art arda alınan masallar aynı kalıpta çıkmasın.
+  const arc = pickArc();
+  // Kahramanın ten, saç, göz ve kıyafet renkleri de her masal için rastgele seçilir (appearance.js): Claude'a
+  // bırakılınca her çocuğa aynı "tipik" yüzü veriyordu.
+  const appearance = pickAppearance(input.childGender);
+  // Dostun adı da sunucuda seçilir: Claude'a bırakılınca hep aynı birkaç adı veriyordu (Pamuk, Pofuk, Bipo...).
+  const companionName = pickCompanionName(input.dostKarakter, input.childName);
 
   let response;
   try {
@@ -239,7 +225,7 @@ async function callClaude(input, apiKey, signal, usage) {
           format: { type: "json_schema", schema: STORY_SCHEMA },
         },
         system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: buildUserPrompt(input) }],
+        messages: [{ role: "user", content: buildUserPrompt(input, { arc, appearance, companionName }) }],
       },
       { signal }
     );
@@ -288,17 +274,24 @@ async function callClaude(input, apiKey, signal, usage) {
     Array.isArray(story.pages) &&
     story.pages.length === PAGE_COUNT &&
     story.pages.every((p) => typeof p.text === "string" && p.text.trim() && typeof p.scene_prompt === "string");
-  if (!story.character_description || !pagesOk) {
+  if (!pagesOk) {
     logger.error("Masal formatı beklenmedik", { story: shapeOf(story), pageCount: Array.isArray(story?.pages) ? story.pages.length : null });
     throw new HttpsError("internal", "Masal hazırlanırken bir sorun oldu. Lütfen tekrar deneyin.");
   }
+
+  // Görünüm tarifi kullanılabilir değilse (boş, Türkçe, çok uzun ya da seçilen görünümü içermiyorsa) sunucunun
+  // kurduğu tarif kullanılır: masal bunun yüzünden başarısız olmaz, resim modeline hep seçilen görünüm gider.
+  const look = resolveCharacterDescription(story.character_description, appearance, input);
+  story.character_description = look.text;
 
   // Paragraflar tek tipe getirilir; sayfalar belirgin biçimde dengesizse sınırdaki cümleler komşu
   // sayfaya kaydırılır (bkz. story.js). Günlüğe yalnızca sayılar yazılır, metin yazılmaz.
   const before = pageWordCounts(story.pages);
   const balanced = balancePages(story.pages);
   const after = pageWordCounts(balanced.pages);
-  logger.info("Masal uzunluğu", { words: before, moved: balanced.moved, after });
+  // Claude verilen adı kullandı mı? Yalnızca doğru/yanlış günlüğe yazılır, ad ve metin yazılmaz.
+  const friendNamed = balanced.pages.some((p) => p.text.includes(companionName));
+  logger.info("Masal uzunluğu", { words: before, moved: balanced.moved, after, arc, lookFallback: look.usedFallback, friendNamed });
 
   // Sayfa numaralarına güvenmek yerine sırayla 1-4 veriyoruz.
   story.pages = balanced.pages.map((p, i) => ({ ...p, page: i + 1 }));

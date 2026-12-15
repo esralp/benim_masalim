@@ -131,8 +131,21 @@ test("uygulamaya giden bilgi: toplam, ayrıntı ve ISO tarih", () => {
   });
 });
 
-test("ürün listesi: masal_1 = 1 masal hakkı (Play Console'daki ürün kimliğiyle aynı olmalı)", () => {
-  assert.deepEqual({ ...c.PRODUCTS }, { masal_1: 1 });
+test("uygulamadaki paket listesi (kStoryPacks) sunucudaki PRODUCTS ile aynı: kimlikler ve hak sayıları", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "frontend", "lib", "services", "credits_service.dart"), "utf8");
+  const firstId = src.match(/const String kStoryProductId = '(\w+)';/)[1];
+  const block = src.slice(src.indexOf("const List<StoryPack> kStoryPacks"), src.indexOf("];", src.indexOf("const List<StoryPack> kStoryPacks")));
+  const inApp = {};
+  for (const m of block.matchAll(/StoryPack\((?:'(\w+)'|kStoryProductId),\s*(\d+)\)/g)) inApp[m[1] || firstId] = Number(m[2]);
+  assert.deepEqual(inApp, { ...c.PRODUCTS }, "uygulama ile sunucu paketleri ayrışmış: biri eksik/fazla hak verir ya da ürünü reddeder");
+});
+
+test("ürün listesi: masal_1/5/10/30 paketleri (Play Console'daki ürün kimlikleriyle ve uygulamadaki kStoryPacks ile aynı olmalı)", () => {
+  assert.deepEqual({ ...c.PRODUCTS }, { masal_1: 1, masal_5: 5, masal_10: 10, masal_30: 30 });
+  // Kimliğin sonundaki sayı verdiği hak sayısıdır; biri yanlış yazılırsa müşteri eksik/fazla hak alır.
+  for (const [id, credits] of Object.entries(c.PRODUCTS)) assert.equal(id, `masal_${credits}`);
   assert.throws(() => {
     "use strict";
     c.PRODUCTS.bedava = 100;
