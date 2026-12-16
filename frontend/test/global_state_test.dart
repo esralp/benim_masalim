@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:benim_masalim/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

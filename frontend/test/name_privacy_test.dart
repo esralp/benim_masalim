@@ -1,6 +1,6 @@
-import 'package:benim_masalim/presentation/screens/story_request.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/services/name_privacy.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
+import 'package:senin_masalin/services/name_privacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Gerçek hayattan çeşitli adlar (ad, cinsiyet): her ses sınıfı, büyük harf, iki kelime, ince "l".

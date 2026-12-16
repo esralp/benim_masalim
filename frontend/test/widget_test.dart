@@ -1,6 +1,6 @@
 import 'dart:ui' show Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:benim_masalim/main.dart';
+import 'package:senin_masalin/main.dart';
 
 void main() {
   testWidgets('Uygulama başlatma testi', (WidgetTester tester) async {
@@ -9,7 +9,7 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const BenimMasalimApp(hasExistingProfile: false));
-    expect(find.byType(BenimMasalimApp), findsOneWidget);
+    await tester.pumpWidget(const SeninMasalinApp(hasExistingProfile: false));
+    expect(find.byType(SeninMasalinApp), findsOneWidget);
   });
 }

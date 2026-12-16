@@ -110,6 +110,9 @@ test("değerlendirme: bekleyen, iptal edilen, başka hesaba ait ve bozuk kayıtl
   assert.equal(evaluatePurchase({ purchaseState: 1 }, { accountId: ACCOUNT }).status, "canceled");
   assert.equal(evaluatePurchase({ purchaseState: 0, obfuscatedExternalAccountId: "b".repeat(40) }, { accountId: ACCOUNT }).status, "wrong-account");
   assert.equal(evaluatePurchase({}, { accountId: ACCOUNT }).status, "invalid");
+  const small = { purchaseState: 0, productId: "masal_1" };
+  assert.equal(evaluatePurchase(small, { accountId: ACCOUNT, productId: "masal_30" }).status, "invalid", "başka ürünün jetonu");
+  assert.equal(evaluatePurchase(small, { accountId: ACCOUNT, productId: "masal_1" }).status, "ok");
   assert.equal(evaluatePurchase(null, { accountId: ACCOUNT }).status, "invalid");
   assert.equal(evaluatePurchase({ purchaseState: "0" }, { accountId: ACCOUNT }).status, "invalid");
 });

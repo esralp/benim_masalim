@@ -1,4 +1,4 @@
-# Benim Masalım – Play Store yayın rehberi
+# Senin Masalın – Play Store yayın rehberi
 
 Bu belge, uygulamayı Google Play'e çıkarırken yapılacakları sırasıyla ve Play Console'daki
 formlara verilecek cevapları içerir. Cevaplar uygulamanın **şu anki** davranışına göre yazıldı;
@@ -11,13 +11,13 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 
 ## 1. Yayın öncesi kontrol listesi (sırasıyla)
 
-1. **Gizlilik politikası** – kendi Firebase projemizde (Firebase Hosting, `benimmasalim` sitesi): `https://benimmasalim.web.app/gizlilik`
+1. **Gizlilik politikası** – kendi Firebase projemizde (Firebase Hosting, `seninmasalin` sitesi): `https://seninmasalin.web.app/gizlilik`
    (veri sorumlusu Albatix Software, iletişim developer@albatixsoft.com, yürürlük 23 Kasım 2026,
-   yalnızca Türkiye). **Kullanım koşulları**: `https://benimmasalim.web.app/kullanim-kosullari`
+   yalnızca Türkiye). **Kullanım koşulları**: `https://seninmasalin.web.app/kullanim-kosullari`
    (Play bunu zorunlu tutmaz ama uygulama içinden açılıyor). **Veri silme** (Veri güvenliği formundaki "veri silme
-   URL'si"): `https://benimmasalim.web.app/veri-silme`. Kök adres `https://benimmasalim.web.app` üçüne bağlanır.
+   URL'si"): `https://seninmasalin.web.app/veri-silme`. Kök adres `https://seninmasalin.web.app` üçüne bağlanır.
    - Kaynak metinler `backend/hosting/*.html`; metin değişince `backend` klasöründe
-     `firebase deploy --only hosting` ile yayınlanır (ilk kez: `firebase hosting:sites:create benimmasalim`).
+     `firebase deploy --only hosting` ile yayınlanır (ilk kez: `firebase hosting:sites:create seninmasalin`).
    - Play adresin herkese açık, giriş istemeyen ve düzenlenemeyen bir sayfa olmasını şart koşar; bir
      **gizli pencerede** açılıp açılmadığını kontrol et. Uygulamadaki `kPrivacyPolicyUrl` ve Play Console'daki
      adres AYNI olmalı (`functions/test/terms.test.js` uygulama, metinler ve Firebase ayarını denetler).
@@ -65,7 +65,7 @@ uygulama değişirse (ör. resimli masallar açılır, reklam eklenir) burası d
 ## 2. Uygulama içeriği (App content) formları
 
 ### Gizlilik politikası
-`https://benimmasalim.web.app/gizlilik` (uygulamadaki `kPrivacyPolicyUrl` ile aynı olmalı).
+`https://seninmasalin.web.app/gizlilik` (uygulamadaki `kPrivacyPolicyUrl` ile aynı olmalı).
 
 ### Reklamlar
 **Hayır**, uygulamada reklam yok. (Reklam eklenirse Aileler politikası gereği yalnızca Google'ın
@@ -152,7 +152,7 @@ tamamla.
 
 ## 3. Mağaza girişi (taslak metinler)
 
-**Uygulama adı** (en çok 30 karakter): `Benim Masalım`
+**Uygulama adı** (en çok 30 karakter): `Senin Masalın`
 
 **Kısa açıklama** (en çok 80 karakter):
 `Çocuğunuzun kahraman olduğu, yapay zekâ ile yazılan kişiye özel masallar.`
@@ -160,7 +160,7 @@ tamamla.
 **Tam açıklama** (en çok 4000 karakter):
 
 ```
-Benim Masalım, çocuğunuzu masalın kahramanı yapan bir masal uygulamasıdır.
+Senin Masalın, çocuğunuzu masalın kahramanı yapan bir masal uygulamasıdır.
 
 Çocuğunuz temayı, mekânı, görevi, masaldan çıkacak dersi, masalın tonunu, mevsimi ve yol arkadaşını seçer; yapay zekâ bu seçimlere ve çocuğunuzun yaşına göre ona özel, sayfa sayfa okunan bir masal yazar. Çocuğunuzun adı bize ve yapay zekâ hizmetine gönderilmez; masala telefonunuzda eklenir.
 

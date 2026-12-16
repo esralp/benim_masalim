@@ -2,17 +2,17 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/screens/generating_story_screen.dart';
-import 'package:benim_masalim/presentation/screens/global_state.dart';
-import 'package:benim_masalim/presentation/screens/saved_stories.dart';
-import 'package:benim_masalim/presentation/screens/story_draft_store.dart';
-import 'package:benim_masalim/presentation/screens/story_reading_screen.dart';
-import 'package:benim_masalim/presentation/screens/story_request.dart';
-import 'package:benim_masalim/presentation/widgets/drawing_image_placeholder.dart';
-import 'package:benim_masalim/presentation/widgets/missing_images_dialog.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/services/story_illustrator.dart';
-import 'package:benim_masalim/utils/sound_helper.dart';
+import 'package:senin_masalin/presentation/screens/generating_story_screen.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/saved_stories.dart';
+import 'package:senin_masalin/presentation/screens/story_draft_store.dart';
+import 'package:senin_masalin/presentation/screens/story_reading_screen.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
+import 'package:senin_masalin/presentation/widgets/drawing_image_placeholder.dart';
+import 'package:senin_masalin/presentation/widgets/missing_images_dialog.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
+import 'package:senin_masalin/services/story_illustrator.dart';
+import 'package:senin_masalin/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

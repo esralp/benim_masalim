@@ -12,7 +12,7 @@ metadata:
 1 ay sonra her ay 1 ücretsiz (birikmez), sonrası Google Play `masal_1` = 1 hak (fiyat Play Console'da: 40 TL, 2026-11-23;
 kodda fiyat yok). Ayrıntılı kurulum ve güvenlik: docs/odeme-sistemi.md.
 
-Mimari: Android ID (MainActivity.kt MethodChannel "benim_masalim/device") → backend HMAC(ACCOUNT_ID_SALT) → accounts/{id}
+Mimari: Android ID (MainActivity.kt MethodChannel "senin_masalin/device") → backend HMAC(ACCOUNT_ID_SALT) → accounts/{id}
 (credits.js saf kurallar, ledger.js transaction'lar, play.js Google Play Developer API, identity.js). Fonksiyonlar:
 getCredits (getQuota kaldırıldı), generateStory (hak harcar/iade eder, consumeAppCheckToken), redeemPurchase
 (Google'a sorar, idempotent purchases/{sha256(token)}, server consume; olmazsa client consume), syncVoidedPurchases
@@ -35,7 +35,7 @@ standart sözleşme beyan ETMİYOR. Kalan: Anthropic (kredi/limit + destek mesaj
 PAKET ADI DEĞİŞTİ (2026-11-23, commit 270f825 pushlandı): com.albatixsoft.benimmasalim (eski com.benimmasalim.benim_masalim).
 Yeni Firebase Android app 1:559041433191:android:ce878bf7ad488f5d61cec2; google-services.json iki istemciyi de içerir;
 backend play.js PACKAGE_NAME güncellendi → functions DEPLOY GEREKLİ. App Check (Play Integrity, SHA-256) yeni uygulama
-için kurulmalı. Eski Firebase Android uygulaması temizlikte silinecek. Play Console'da uygulama "Benim Masalım" oluşturuluyor.
+için kurulmalı. Eski Firebase Android uygulaması temizlikte silinecek. Play Console'da uygulama "Senin Masalın" oluşturuluyor.
 Günlük cihaz freni varsayılanı 5→20; ücretsiz genel fren 300, ücretli 3000.
 
 **Why:** Resimli masal pahalı (eski tahmin ~$0.17-0.20/masal, Kontext pro; 2026-12-08'den beri FLUX 3 Klein ile

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benim_masalim/services/content_filter.dart';
+import 'package:senin_masalin/services/content_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Sunucudaki liste ve ortak test örnekleri (backend/functions). Uygulamadaki filtre, sunucudakiyle

@@ -363,15 +363,38 @@ test("masal yeniden teslim edilince eski bilet geçersiz olur", async () => {
   await assert.rejects(s.draw(1), (e) => e.details?.reason === "expired");
 });
 
-test("daha önce resmi gönderilmiş bir masal yeniden teslim edilirse eksik resim için hak KAZANILMAZ", async () => {
+test("resim istendiyse masal ulaşmıştır: aynı istek numarası yeni masal için yeni hak düşer", async () => {
+  for (const page of [0, 1]) {
+    const s = await illustrated();
+    await s.draw(page);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+    assert.equal(s.account().welcomeLeft, 1, `sayfa ${page}`);
+    assert.equal(s.storyRequest().redeliveries, 0, `sayfa ${page}`);
+  }
+});
+
+test("gönderilmiş bir resmin yeniden çizimi başarısız olursa hak GERİ VERİLMEZ (resimleri alıp hakkı geri kazanma yok)", async () => {
   let broken = false;
   const s = await illustrated({ fal: () => (broken ? falFail(402) : falOk()) });
-  await s.draw(1);
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  const again = await s.index.generateStory(s.request({ requestId: REQUEST_ID }));
+  for (const page of [0, 1, 2, 3, 4]) await s.draw(page, page ? { reference: IMAGE } : {});
   broken = true;
-  const result = await s.index.drawStoryPage(s.request({ page: 1, ticket: again.images.ticket }));
-  assert.deepEqual([result.reason, result.creditRefunded], ["unavailable", false]);
+  for (const page of [4, 0, 2]) {
+    const result = await s.draw(page, page ? { reference: IMAGE } : {});
+    assert.deepEqual([result.reason, result.creditRefunded], ["unavailable", false], `sayfa ${page}`);
+  }
+  assert.equal(s.account().welcomeLeft, 2);
+});
+
+test("referans resim bozuk yazılsa da modele baytlardan yeniden kurulan resim gider", async () => {
+  const s = await illustrated();
+  await s.draw(0);
+  for (const [page, reference] of [[1, IMAGE.replace("==", "")], [2, IMAGE.replace("jpeg", "png")]]) {
+    await s.draw(page, { reference });
+    assert.deepEqual(s.falCalls.at(-1).body.image_urls, [IMAGE], reference);
+  }
+  const fake = "data:image/jpeg;base64," + Buffer.from("resim değil").toString("base64");
+  await assert.rejects(s.draw(3, { reference: fake }), (e) => e.code === "invalid-argument");
   assert.equal(s.account().welcomeLeft, 2);
 });
 
@@ -474,6 +497,17 @@ test("bildirim resimleri ayrı belgelere silinme tarihiyle yazılır; bozuk olan
   assert.equal(images[0][0], `${report[0].replace(/^reports\//, "reports/")}/images/1`);
   assert.equal(images[0][1].data, IMAGE);
   assert.ok(images[0][1].expireAt.ms > Date.now());
+});
+
+test("bildirim seli: yeni oturumlar açılsa da resim saklama ve toplam bildirim günlük tavanla sınırlı", async () => {
+  const s = load();
+  const report = (uid) => s.index.reportStory({ auth: { uid }, data: { pages: ["bir"], images: [{ page: 1, data: IMAGE }] } });
+  const count = (pattern) => [...s.db.store.keys()].filter((k) => pattern.test(k)).length;
+  for (let i = 0; i < 500; i++) await report(`u${i}`);
+  assert.equal(count(/\/images\//), 50, "50 bildirimden sonrası resimsiz kabul edilir");
+  assert.equal(count(/^reports\/[^/]+$/), 500);
+  await assert.rejects(report("yeni"), (e) => e.code === "resource-exhausted");
+  assert.equal(count(/^reports\/[^/]+$/), 500);
 });
 
 test("daha önce kullanılmış (yeniden gönderilen) App Check jetonu reddedilir: hak düşmez, Claude çağrılmaz", async () => {

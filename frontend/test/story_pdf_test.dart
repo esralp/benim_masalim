@@ -1,5 +1,5 @@
-import 'package:benim_masalim/services/story_pdf.dart';
-import 'package:benim_masalim/services/story_pdf_export.dart';
+import 'package:senin_masalin/services/story_pdf.dart';
+import 'package:senin_masalin/services/story_pdf_export.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;

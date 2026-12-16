@@ -106,10 +106,13 @@ function createPlayClient({
  * - "pending": ödeme bekliyor (ör. nakit ödeme); hak henüz eklenmez
  * - "canceled": ödeme iptal edildi
  * - "wrong-account": satın alma başka bir cihaz hesabına ait
- * - "invalid": beklenmeyen kayıt
+ * - "invalid": beklenmeyen kayıt ya da başka bir ürünün kaydı
  */
-function evaluatePurchase(purchase, { accountId }) {
+function evaluatePurchase(purchase, { accountId, productId }) {
   if (!purchase || typeof purchase !== "object") return { status: "invalid" };
+  // Kaç hak verileceğini ürün kimliği belirler: ucuz paketin jetonuyla büyük paket istenemesin.
+  // Google bu alanı her zaman göndermez; gönderdiyse istenen ürünle aynı olmalı.
+  if (purchase.productId && purchase.productId !== productId) return { status: "invalid" };
   const owner = purchase.obfuscatedExternalAccountId;
   // Uygulamamızdan yapılan her satın almada hesap numarası Google'a verilir. Yoksa (ör. Play
   // Store'da kullanılan promosyon kodu) jetonun bir kez kullanılabilmesi yeterli korumadır.

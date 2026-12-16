@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:benim_masalim/presentation/screens/story_request.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:benim_masalim/services/credits_service.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/services/pending_story_request.dart';
-import 'package:benim_masalim/services/story_illustrator.dart';
+import 'package:senin_masalin/services/credits_service.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
+import 'package:senin_masalin/services/pending_story_request.dart';
+import 'package:senin_masalin/services/story_illustrator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

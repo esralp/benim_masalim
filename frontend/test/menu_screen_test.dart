@@ -1,15 +1,15 @@
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/screens/about_screen.dart';
-import 'package:benim_masalim/presentation/screens/global_state.dart';
-import 'package:benim_masalim/presentation/screens/loading_animation_screen.dart';
-import 'package:benim_masalim/presentation/screens/profile_screen.dart';
-import 'package:benim_masalim/presentation/screens/saved_stories.dart';
-import 'package:benim_masalim/presentation/screens/story_selection_screen.dart';
-import 'package:benim_masalim/presentation/widgets/bouncing_button.dart';
-import 'package:benim_masalim/presentation/widgets/magic_icon_button.dart';
-import 'package:benim_masalim/presentation/widgets/magical_clouds.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
+import 'package:senin_masalin/presentation/screens/about_screen.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/loading_animation_screen.dart';
+import 'package:senin_masalin/presentation/screens/profile_screen.dart';
+import 'package:senin_masalin/presentation/screens/saved_stories.dart';
+import 'package:senin_masalin/presentation/screens/story_selection_screen.dart';
+import 'package:senin_masalin/presentation/widgets/bouncing_button.dart';
+import 'package:senin_masalin/presentation/widgets/magic_icon_button.dart';
+import 'package:senin_masalin/presentation/widgets/magical_clouds.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

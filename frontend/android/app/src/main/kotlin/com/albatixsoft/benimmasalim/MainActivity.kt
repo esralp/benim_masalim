@@ -30,7 +30,7 @@ class MainActivity : FlutterActivity() {
         // değişmez, başka uygulamalar aynı değeri göremez; yalnızca fabrika ayarlarına dönünce değişir.
         // Değer telefonda saklanmaz; sunucu onu gizli bir anahtarla geri döndürülemez bir numaraya
         // çevirir (bkz. backend/functions/identity.js). Reklam kimliği DEĞİLDİR, izin gerektirmez.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "benim_masalim/device")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "senin_masalin/device")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "androidId" -> {
@@ -47,7 +47,7 @@ class MainActivity : FlutterActivity() {
 
         // Masalın PDF'ini Android'in kendi "Kaydet" penceresiyle (Storage Access Framework) kaydeder:
         // yeri ve adı kullanıcı seçer, uygulama depolama izni istemez, dosya hiçbir yere gönderilmez.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "benim_masalim/files")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "senin_masalin/files")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "saveDocument" -> startSave(

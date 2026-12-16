@@ -1,4 +1,4 @@
-# Benim Masalım – Masal hakları ve ödeme sistemi
+# Senin Masalın – Masal hakları ve ödeme sistemi
 
 ## Kurallar
 
@@ -8,8 +8,8 @@
 | Aylık ücretsiz masal | Uygulamanın ilk kullanıldığı günden **1 ay sonra** başlar, her ay **1** masal. Birikmez. | `credits.js` |
 | Ücretli masal | Google Play'de 4 paket: `masal_1`, `masal_5`, `masal_10`, `masal_30` (ürün kimliğindeki sayı = verdiği masal hakkı). **Fiyatlar Play Console'dan** ayarlanır; uygulama fiyatı Play'den okur, kodda fiyat yoktur. Tablo aşağıda ("Paketler ve fiyatlar"). | `credits.js` → `PRODUCTS`, uygulamada `kStoryPacks` |
 | Harcama sırası | Önce bu ayın ücretsiz masalı, sonra hediye, en son satın alınan. Masal yazılamazsa hak geri verilir. | `credits.js` |
-| Eksik resim | Resimli masalda bir sayfanın resmi kesin olarak çizilemezse masal hakkı bir kez geri verilir (günlük sayaç denemeyi sayar). Yavaşlık ya da telefonun internetsiz kalması iade sebebi değildir. | `ledger.js` (`finishPageDraw`) |
-| Ulaşmayan masal | Aynı istek numarasıyla 2 gün içinde en çok 2 kez yeni hak düşmeden yeniden yazdırılır. | `ledger.js` |
+| Eksik resim | Resimli masalda bir sayfanın resmi kesin olarak çizilemezse masal hakkı bir kez geri verilir (günlük sayaç denemeyi sayar). Telefona daha önce gönderilmiş bir resmin yeniden çizimi başarısız olursa iade yoktur. Yavaşlık ya da telefonun internetsiz kalması iade sebebi değildir. | `ledger.js` (`finishPageDraw`) |
+| Ulaşmayan masal | Aynı istek numarasıyla 2 gün içinde en çok 2 kez yeni hak düşmeden yeniden yazdırılır. O masal için resim istenmişse masal ulaşmış sayılır, yeniden yazdırmak yeni hak ister. | `ledger.js` |
 | Günlük fren | Bir cihaz günde en fazla 30 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 100 sınırı. | `config.js`, `index.js` |
 
 ## Masal başı maliyet (8 Aralık 2026, kur ~51 TL)
@@ -112,7 +112,7 @@ Sunucunun satın almaları Google'a sorabilmesi için:
 1. Firebase Console → Proje ayarları → **Proje numarası**nı kopyala.
 2. Play Console → **Kullanıcılar ve izinler** → **Yeni kullanıcı davet et** →
    e-posta: `PROJE_NUMARASI-compute@developer.gserviceaccount.com`
-3. **Uygulama izinleri** → Benim Masalım → şunları işaretle:
+3. **Uygulama izinleri** → Senin Masalın → şunları işaretle:
    - **Finansal verileri, siparişleri ve iptal anketi yanıtlarını görüntüleme**
    - **Siparişleri ve abonelikleri yönetme**
 4. Davet et. (İznin etkinleşmesi birkaç saat, bazen 24 saate kadar sürebilir. Bu sürede satın alma
@@ -122,7 +122,7 @@ Sunucunun satın almaları Google'a sorabilmesi için:
 Önce Dahili test kanalına bir AAB yüklenmiş olmalı (ödeme izni uygulamanın içinde gelir).
 Play Console → **Para kazanma** → **Ürünler** → **Uygulama içi ürünler** → **Ürün oluştur**:
 - Ürün kimliği: `masal_1`, `masal_5`, `masal_10`, `masal_30` (birebir böyle; sonradan değiştirilemez); her biri için aşağıdakini tekrarla
-- Ad: `1 Masal Hakkı` · Açıklama: `Benim Masalım'da 1 yeni masal yazdırma hakkı.`
+- Ad: `1 Masal Hakkı` · Açıklama: `Senin Masalın'da 1 yeni masal yazdırma hakkı.`
 - Fiyat: tablodaki gibi (₺24,99 / ₺99,99 / ₺179,99 / ₺499,99); yalnızca Türkiye → Kaydet → **Etkinleştir**
 Fiyatı daha sonra buradan değiştirebilirsin; uygulama güncellemesi gerekmez.
 

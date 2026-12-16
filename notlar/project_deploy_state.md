@@ -1,6 +1,6 @@
 ---
 name: project-deploy-state
-description: "Benim Masalım backend'in canlı durumu (Firebase projesi, hesap, bölge, resim kapalı) ve bekleyen kurulum adımları"
+description: "Senin Masalın backend'in canlı durumu (Firebase projesi, hesap, bölge, resim kapalı) ve bekleyen kurulum adımları"
 metadata:
   node_type: memory
   type: project
@@ -154,3 +154,5 @@ karakter/nesne her sahnede aynı İngilizce ifadeyle" kuralı eklendi. Gerçek f
 adresiyle döndü, filtreye takılan yok); yeni sunucu kodu canlıda henüz denenmedi. Yapılacak: functions deploy (+ hosting:
 gizlilik cümlesi) → emülatörde resimli masal + PDF denemesi → yeni AAB. Deploy sonrası testçilerin sürümünde de resim
 çıkar. App Check hâlâ kapalı: fal otomatik bakiye yükleme kapalı kalmalı.
+
+AD DEĞİŞTİ (2026-12-16): uygulama adı "Senin Masalın". Paket adı com.albatixsoft.benimmasalim, klasör/depo adı ve Firebase projesi aynı. Yeni hosting sitesi seninmasalin henüz açılmadı/yayınlanmadı; eski benimmasalim.web.app canlıda. Kalanlar: docs/yapilmasi-gerekenler.md bölüm 1.

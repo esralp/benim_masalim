@@ -143,6 +143,9 @@ function createLedger({
     if (!snap?.exists) return null;
     const prior = snap.data();
     if (prior.status === "refunded" || nowMs - prior.startedAtMs >= REQUEST_RETENTION_DAYS * DAY_MS) return null;
+    // Resim istenmişse masal telefona ulaşmıştır (resim bileti yalnızca masal cevabında gelir): aynı
+    // numarayla yeni bir masal yeni hak ister.
+    if (prior.pages) return null;
     if (prior.status === "running" && nowMs - prior.startedAtMs < REQUEST_STALE_MS) {
       throw new HttpsError("aborted", "Masalınız hâlâ hazırlanıyor. Biraz bekleyip tekrar deneyin.", { reason: "in-progress" });
     }
@@ -242,9 +245,6 @@ function createLedger({
         ledgerEntry(nowMs, reuse ? { type: "redeliver", kind, delta: 0 } : { type: "consume", kind, delta: -1 })
       );
       if (requestKey) {
-        // Bu hakla daha önce bir resim telefona gönderildiyse, sonraki teslimde eksik resim için hak
-        // geri verilmez (yoksa aynı numarayla hem resimli masal hem hak alınabilirdi).
-        const priorServed = reuse?.served === true || reuse?.priorServed === true;
         tx.set(requestRef(requestKey), {
           accountId,
           status: "running",
@@ -252,7 +252,6 @@ function createLedger({
           startedAtMs: nowMs,
           redeliveries: reuse ? (reuse.redeliveries || 0) + 1 : 0,
           expireAt: expireIn(nowMs, REQUEST_RETENTION_DAYS),
-          ...(priorServed ? { priorServed } : {}),
         });
       }
       tx.set(deviceDayRef(day, accountId), { count: deviceCount + 1, expireAt: usageExpire }, { merge: true });
@@ -319,7 +318,9 @@ function createLedger({
       if ((page > 1 || referenceHash) && (!data.referenceHash || data.referenceHash !== referenceHash)) {
         throw new HttpsError("failed-precondition", "İlk resim doğrulanamadı.", { reason: "reference-mismatch" });
       }
-      const next = { status: "drawing", calls: (state?.calls || 0) + 1, startedAtMs: nowMs };
+      // `served`: bu sayfanın resmi telefona daha önce gönderildi; yeniden çizim başarısız olsa da iade yok.
+      const served = state?.served === true || state?.status === "done";
+      const next = { status: "drawing", calls: (state?.calls || 0) + 1, startedAtMs: nowMs, ...(served ? { served } : {}) };
       tx.set(requestRef(requestKey), { pages: { ...data.pages, [page]: next } }, { merge: true });
       return { action: "draw" };
     });
@@ -328,6 +329,8 @@ function createLedger({
   /**
    * Çizim bitti. [reason] null ise resim gönderiliyor. İlk KESİN başarısızlıkta masal hakkı aynı
    * transaction'da BİR kez geri verilir (günlük sayaç denemeyi saymaya devam eder: ücret oluştu).
+   * Telefona daha önce gönderilmiş bir resmin yeniden çizimi başarısız olursa iade YOKTUR (yoksa
+   * resimlerin hepsini alıp birini yeniden isteyerek hak geri kazanılabilirdi).
    * [imageHash]: sonraki sayfaların referansı olacak resmin parmak izi.
    */
   async function finishPageDraw({ accountId, requestKey, delivery, page, reason = null, imageHash = null }) {
@@ -350,7 +353,9 @@ function createLedger({
       let creditRefunded = data.imagesRefunded === true;
       let credit = null;
       const account = readAccount(accountSnap, nowMs);
-      if (reason && !creditRefunded && !data.priorServed && account) {
+      // Karakter kartı masalın resmi sayılmaz: hiçbir sayfa gitmediyse kart için iade sürer.
+      const delivered = page === 0 ? data.served === true : data.pages?.[page]?.served === true;
+      if (reason && !creditRefunded && !delivered && account) {
         const accountUpdate = credits.refundCredit(account, data.claim);
         const after = { ...account, ...accountUpdate };
         tx.set(accountRef(accountId), { ...accountUpdate, ...accountMeta(after, nowMs) }, { merge: true });

@@ -1,4 +1,4 @@
-import 'package:benim_masalim/presentation/screens/story_request.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -28,7 +28,7 @@ typedef StoryPdfSource = ({String text, String imagePath});
 /// Hiçbir şey sunucuya gitmez; depolama izni istenmez (belgeyi kullanıcı kendisi kaydeder).
 /// Paylaşma yoktur: uygulama yalnızca kaydeder.
 abstract final class StoryPdfExporter {
-  static const _channel = MethodChannel('benim_masalim/files');
+  static const _channel = MethodChannel('senin_masalin/files');
 
   /// Kaydetme penceresi Android'in belge seçicisidir; başka platformda düğme gösterilmez.
   static bool get isSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

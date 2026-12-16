@@ -2,71 +2,59 @@
 
 Yazıldığı tarih: 8 Aralık 2026.
 
-**Durum (9 Aralık 2026):** Fiyat paketleri Play Console'da ve kodda hazır; functions deploy'u ve yeni AAB bekliyor
-(bölüm 2). Ad değişikliği (bölüm 1) henüz başlamadı.
+**Durum (16 Aralık 2026):** Yeni ad **Senin Masalın**; koddaki ve belgelerdeki değişiklik yapıldı (bölüm 1'de kalanlar).
+Fiyat paketleri Play Console'da ve kodda hazır (bölüm 2).
 
 ---
 
-## 1. Her şeyin adını değiştirmek
+## Üretime başvururken hatırlatılacaklar
 
-**Karar:** Yalnızca uygulamanın görünen adı değil, "Benim Masalım" geçen her şey değişecek.
+Not alındı: 16 Aralık 2026. Bu maddeler üretime başvuru sırasında hatırlatılacak; yeni bir AAB daha önce
+derlenecekse **ondan önce** de geçerli.
 
-**Neden:** [benimmasalim.com.tr](https://www.benimmasalim.com.tr/) aynı adla kişiye özel çocuk kitabı satıyor.
-Marka tescili olup olmadığına henüz bakılmadı.
+`backend` klasöründe, cmd ile (güvenlik düzeltmeleri de bu deploy ile canlıya çıkar):
 
-**Yeni ad:** _(henüz seçilmedi)_
+```
+firebase login --reauth
+set FUNCTIONS_DISCOVERY_TIMEOUT=60
+firebase deploy --only functions
+firebase hosting:sites:create seninmasalin
+firebase deploy --only hosting
+```
 
-### Dikkat: paket adı değişirse Play'de yeni uygulama açılır
+- [ ] Yukarıdaki komutları çalıştır. Hosting yayınlanmadan yeni sürüm çıkarsa uygulamadaki gizlilik ve koşullar
+      bağlantıları açılmaz. Deploy anında resmi yarım kalmış bir test masalı varsa kalan resimleri gelmez.
+- [ ] Play Console'da mağaza adını, açıklamayı ve gizlilik adresini değiştir.
+- [ ] 1.0.9 (+10) Play'e yüklendiyse yeni AAB'den önce sürüm numarasını artır.
 
-Google Play'de paket adı (`com.albatixsoft.benimmasalim`) sonradan değiştirilemez. Değiştirilecekse:
+---
 
-- Play Console'da yeni uygulama açılır; mağaza girişi ve formlar baştan doldurulur.
-- Kapalı test (12 kişi, 14 gün) yeni uygulama için baştan başlar.
-- Uygulama içi ürünler yeni uygulamada yeniden oluşturulur.
+## 1. Ad değişikliği: "Benim Masalım" → "Senin Masalın"
 
-Yalnızca görünen ad değişseydi bunların hiçbiri gerekmezdi.
+**Neden:** [benimmasalim.com.tr](https://www.benimmasalim.com.tr/) eski adla kişiye özel çocuk kitabı satıyor.
 
-### Adımlar
+**Karar (16 Aralık 2026):** Görünen ad ve iç adlar değişti. **Paket adı `com.albatixsoft.benimmasalim` kalıyor**
+(değişseydi Play'de yeni uygulama açılır, 14 günlük kapalı test ve 4 ürün baştan başlardı). Klasör ve depo adı
+(`benim_masalim`) ile Firebase proje kimliği de aynı kaldı.
 
-**Önce ad seçimi**
-- [ ] Yeni adı seç.
-- [ ] TÜRKPATENT marka araştırmasından kontrol et (9, 16 ve 41. sınıflar).
-- [ ] Play Store'da ve internette aynı adda uygulama ya da işletme var mı bak.
-- [ ] Web adresi (`yeniad.web.app`) boşta mı bak.
+### Yapılanlar
+- [x] Uygulama adı (Android, iOS), uygulama içi metinler, PDF bilgileri, lisans sayfası.
+- [x] Yasal sayfalar ve ana sayfa (`backend/hosting/*.html`), web adresi kodda `seninmasalin.web.app`.
+- [x] İç adlar: Dart paketi `senin_masalin`, `SeninMasalinApp`, platform kanalları, resim bileti anahtar bağlamı.
+- [x] Testler ve belgeler.
 
-**Kullanıcının gördüğü yerler**
-- [ ] Uygulama adı: `AndroidManifest.xml`, `ios/Runner/Info.plist`, `lib/main.dart`.
-- [ ] Logo: `frontend/assets/images/logo.webp` (ad görselin içinde yazılı, yeniden çizilecek).
-- [ ] Uygulama içi metinler: Hakkında ekranı, ebeveyn bilgilendirmesi, lisans sayfası.
-- [ ] PDF bilgileri: `lib/services/story_pdf.dart`.
-- [ ] Mağaza görselleri: `frontend/tool/store_graphics/make_store_graphics.py` ile yeniden üret.
-- [ ] Mağaza adı ve açıklaması (Play Console); dört uygulama içi ürünün adı ve açıklaması da (uygulama adı geçiyorsa değiştir).
-- [ ] Gizlilik, kullanım koşulları, veri silme ve ana sayfa: `backend/hosting/*.html`.
-- [ ] Tanıtım görselleri: `videolar/` klasörü.
-
-**Web adresi**
-- [ ] Yeni Firebase Hosting sitesi aç, `backend/firebase.json` → `site` değerini değiştir, yayınla.
-- [ ] Adresleri güncelle: `about_screen.dart` (gizlilik, koşullar, veri silme) ve Play Console.
-- [ ] Eski `benimmasalim.web.app` sitesini ve eski claude.ai sayfalarını kaldır (yenileri çalışınca).
-
-**Paket adı ve Firebase**
-- [ ] `android/app/build.gradle.kts` (`namespace`, `applicationId`) ve Kotlin klasörü
-      `kotlin/com/albatixsoft/benimmasalim/`.
-- [ ] iOS paket kimliği: `ios/Runner.xcodeproj/project.pbxproj`.
-- [ ] `backend/functions/play.js` → `PACKAGE_NAME`, sonra functions deploy.
-- [ ] Firebase'de yeni Android uygulaması: `google-services.json`, `firebase_options.dart`, App Check kaydı.
-- [ ] Play Console'da sunucunun servis hesabına yeni uygulama için izin ver.
-
-**İç adlar (kullanıcı görmez)**
-- [ ] Dart paket adı `benim_masalim` (`pubspec.yaml` ve bütün `package:` içe aktarmaları).
-- [ ] `BenimMasalimApp` sınıfı.
-- [ ] `benim_masalim/device` ve `benim_masalim/files` kanalları (Dart ve Kotlin birlikte değişmeli).
-- [ ] `backend/functions/tickets.js` → `KEY_CONTEXT`.
-- [ ] Testlerdeki ad beklentileri.
-- [ ] README'ler, `docs/`, `notlar/`.
-- [ ] Klasör adı ve git deposunun adı.
-
-Firebase proje kimliği (`masal-app-35811`) değiştirilemez; eski adı içermediği için sorun değil.
+### Kalanlar (sırayla)
+- [ ] Logo: `frontend/assets/images/logo.webp` üzerinde "Senin Masalım" yazıyor; "Senin Masalın" olmalı.
+- [ ] Mağaza tanıtım görseli (logodan üretilir): `frontend/tool/store_graphics/make_store_graphics.py`.
+- [ ] TÜRKPATENT marka araştırması (9, 16 ve 41. sınıflar).
+- [ ] Yeni web sitesini aç ve yayınla (**yeni AAB'den önce**, yoksa uygulamadaki yasal bağlantılar açılmaz).
+      `backend` klasöründe: `firebase hosting:sites:create seninmasalin`, sonra `firebase deploy --only hosting`.
+      Ad alınmışsa `backend/firebase.json`, `about_screen.dart`, yasal sayfalar ve testlerdeki adres birlikte değişir.
+- [ ] Play Console: mağaza adı ve açıklaması, gizlilik politikası ve veri silme adresleri, dört ürünün adı/açıklaması
+      (uygulama adı geçiyorsa).
+- [ ] Eski `benimmasalim.web.app` sitesi, yeni adresler Play Console'a girildikten ve testçiler güncelledikten sonra
+      kaldırılabilir.
+- [ ] `videolar/` içindeki eski logo çalışmaları (`benim_masalim_3d*`) uygulamada kullanılmıyor; istenirse silinir.
 
 ---
 
@@ -137,8 +125,7 @@ Tam liste, bulgular ve adımlar: [canliya-cikis-guvenlik.md](canliya-cikis-guven
 
 ## Önerilen sıra
 
-1. Yeni adı seç ve kontrol et.
-2. Paket adının da değişeceğini kesinleştir.
-3. Ad değişikliği.
-4. Fiyat paketleri.
-5. Yeni sürüm ve kapalı test.
+1. Logo ve tanıtım görseli.
+2. Yeni web sitesi (hosting), sonra functions deploy.
+3. Yeni sürüm (AAB) ve kapalı test.
+4. Play Console'da ad ve adresler.

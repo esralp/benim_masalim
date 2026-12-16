@@ -8,18 +8,18 @@ import '../widgets/magic_snack.dart';
 /// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Boşken (ya da https değilken)
 /// ekranda hiçbir bağlantı gösterilmez. Play Console'daki gizlilik politikası alanıyla AYNI olmalı.
 ///
-/// Sayfa kendi Firebase projemizde (Firebase Hosting, "benimmasalim" sitesi) yayınlanır:
+/// Sayfa kendi Firebase projemizde (Firebase Hosting, "seninmasalin" sitesi) yayınlanır:
 /// kaynak metin backend/hosting/gizlilik.html, yayınlamak için backend klasöründe
 /// `firebase deploy --only hosting`.
-const String kPrivacyPolicyUrl = 'https://benimmasalim.web.app/gizlilik';
+const String kPrivacyPolicyUrl = 'https://seninmasalin.web.app/gizlilik';
 
 /// Kullanım koşullarının adresi (Firebase Hosting; kaynak: backend/hosting/kullanim-kosullari.html).
 /// Boşken bağlantı gösterilmez.
-const String kTermsUrl = 'https://benimmasalim.web.app/kullanim-kosullari';
+const String kTermsUrl = 'https://seninmasalin.web.app/kullanim-kosullari';
 
 /// Verilerin silinmesini isteme adımlarını anlatan sayfa (Play Veri güvenliği formundaki "veri silme
 /// URL'si" ile AYNI; kaynak: backend/hosting/veri-silme.html). Boşken bağlantı gösterilmez.
-const String kDataDeletionUrl = 'https://benimmasalim.web.app/veri-silme';
+const String kDataDeletionUrl = 'https://seninmasalin.web.app/veri-silme';
 
 /// Verilerin silinmesini istemek ve sorular için iletişim e-postası (gizlilik politikasıyla aynı).
 const String kContactEmail = 'developer@albatixsoft.com';
@@ -127,7 +127,7 @@ class AboutScreen extends StatelessWidget {
                       const _Section(
                         icon: Icons.auto_awesome_rounded,
                         title: 'Masallar yapay zekâ ile yazılır',
-                        body: 'Benim Masalım, masalları bir yapay zekâ ile yazar; resimli masallarda resimleri de yapay '
+                        body: 'Senin Masalın, masalları bir yapay zekâ ile yazar; resimli masallarda resimleri de yapay '
                             'zekâ çizer. Yapay zekâ bazen beklenmedik ya da yanlış şeyler üretebilir. Çocuğunuzla birlikte '
                             'okumanızı öneririz.',
                       ),
@@ -271,7 +271,7 @@ class AboutScreen extends StatelessWidget {
                           ),
                           icon: const Icon(Icons.description_outlined),
                           label: const Text('Açık kaynak ve yazı tipi lisansları'),
-                          onPressed: () => showLicensePage(context: context, applicationName: 'Benim Masalım'),
+                          onPressed: () => showLicensePage(context: context, applicationName: 'Senin Masalın'),
                         ),
                       ),
                     ],

@@ -65,6 +65,21 @@ const MAX_IMAGE_CHARS = 4_000_000;
 const IMAGE_DATA_URI = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /**
+ * Uygulamadan gelen resmi BAYTLARINDAN yeniden kurar; JPEG ya da PNG değilse null.
+ *
+ * Referans resmin parmak izi baytlar üzerinden karşılaştırılır, base64 yazımı ise istemcinin elindedir:
+ * sona eklenen fazladan bir karakter baytları değiştirmez ama resim modelini hataya düşürebilir, hata da
+ * hak iadesi demektir. Modele bu yüzden istemcinin yazdığı metin değil, bu metin gider.
+ */
+function canonicalImage(dataUri) {
+  const bytes = Buffer.from(dataUri.slice(dataUri.indexOf(",") + 1), "base64");
+  let type = null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) type = "jpeg";
+  else if (bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) type = "png";
+  return type ? `data:image/${type};base64,${bytes.toString("base64")}` : null;
+}
+
+/**
  * Bir sayfanın resminin neden olmadığı. Uygulama bu kodlara göre açıklama gösterir
  * (frontend/lib/services/image_notice.dart, ImageIssue).
  */
@@ -206,6 +221,7 @@ module.exports = {
   PAGE_BUDGET_MS,
   MAX_IMAGE_CHARS,
   IMAGE_DATA_URI,
+  canonicalImage,
   drawPageImage,
   cardPrompt,
   referencedPagePrompt,

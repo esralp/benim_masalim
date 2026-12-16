@@ -9,8 +9,8 @@ const hosting = path.join(__dirname, "..", "..", "hosting");
 const terms = fs.readFileSync(path.join(hosting, "kullanim-kosullari.html"), "utf8");
 const policy = fs.readFileSync(path.join(hosting, "gizlilik.html"), "utf8");
 
-const PRIVACY_URL = "https://benimmasalim.web.app/gizlilik";
-const TERMS_URL = "https://benimmasalim.web.app/kullanim-kosullari";
+const PRIVACY_URL = "https://seninmasalin.web.app/gizlilik";
+const TERMS_URL = "https://seninmasalin.web.app/kullanim-kosullari";
 const ADDRESS = "Orhan Gazi Mahallesi 1683. Sokak No:14A D:22";
 
 test("koşullar masal hakkı kurallarını backend ile aynı anlatır", () => {
@@ -116,9 +116,9 @@ test("Firebase Hosting klasöründe yalnızca yayınlanacak HTML sayfaları var 
   assert.deepEqual(files.filter((f) => !f.endsWith(".html")), []);
 });
 
-test("adresler tek yerden: uygulama, metinler ve Firebase Hosting aynı 'benimmasalim' sitesini gösterir", () => {
+test("adresler tek yerden: uygulama, metinler ve Firebase Hosting aynı 'seninmasalin' sitesini gösterir", () => {
   const firebase = JSON.parse(fs.readFileSync(path.join(hosting, "..", "firebase.json"), "utf8"));
-  assert.equal(firebase.hosting.site, "benimmasalim");
+  assert.equal(firebase.hosting.site, "seninmasalin");
   assert.equal(firebase.hosting.public, "hosting");
   assert.equal(firebase.hosting.cleanUrls, true, "/gizlilik adresi gizlilik.html'i açar");
   for (const url of [PRIVACY_URL, TERMS_URL]) {
@@ -131,7 +131,7 @@ test("adresler tek yerden: uygulama, metinler ve Firebase Hosting aynı 'benimma
   assert.ok(about.includes(`kPrivacyPolicyUrl = '${PRIVACY_URL}'`), "uygulamadaki gizlilik adresi");
   assert.ok(about.includes(`kTermsUrl = '${TERMS_URL}'`), "uygulamadaki koşullar adresi");
 
-  const deletionUrl = "https://benimmasalim.web.app/veri-silme";
+  const deletionUrl = "https://seninmasalin.web.app/veri-silme";
   assert.ok(about.includes(`kDataDeletionUrl = '${deletionUrl}'`), "uygulamadaki veri silme adresi");
   assert.ok(fs.existsSync(path.join(hosting, "veri-silme.html")));
 
@@ -144,7 +144,7 @@ test("adresler tek yerden: uygulama, metinler ve Firebase Hosting aynı 'benimma
 
 test("veri silme sayfası (Play Veri güvenliği şartı): uygulama ve geliştirici adı, adımlar, süreler politikayla AYNI", () => {
   const page = fs.readFileSync(path.join(hosting, "veri-silme.html"), "utf8");
-  for (const must of ["Benim Masalım", "Albatix Software", "developer@albatixsoft.com", "uzun basın", "Veri silme talebi", "30 gün içinde"]) {
+  for (const must of ["Senin Masalın", "Albatix Software", "developer@albatixsoft.com", "uzun basın", "Veri silme talebi", "30 gün içinde"]) {
     assert.ok(page.includes(must), must);
   }
   const ledger = fs.readFileSync(path.join(__dirname, "..", "ledger.js"), "utf8");
@@ -158,5 +158,5 @@ test("veri silme sayfası (Play Veri güvenliği şartı): uygulama ve geliştir
   assert.match(page, new RegExp(`${days(index, "USAGE_TTL_DAYS")} gün sonra silinir`));
   assert.match(page, new RegExp(`${days(index, "REPORT_TTL_DAYS")} gün sonra silinir`));
   assert.match(page, new RegExp(`Masal isteği kaydı[^\n]*${days(ledger, "REQUEST_RETENTION_DAYS")} gün sonra silinir`));
-  assert.ok(policy.includes("https://benimmasalim.web.app/veri-silme"), "gizlilik politikası veri silme sayfasına bağlanır");
+  assert.ok(policy.includes("https://seninmasalin.web.app/veri-silme"), "gizlilik politikası veri silme sayfasına bağlanır");
 });

@@ -1,5 +1,5 @@
-import 'package:benim_masalim/services/billing_service.dart';
-import 'package:benim_masalim/services/credits_service.dart';
+import 'package:senin_masalin/services/billing_service.dart';
+import 'package:senin_masalin/services/credits_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

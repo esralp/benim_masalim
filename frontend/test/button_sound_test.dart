@@ -1,13 +1,13 @@
-import 'package:benim_masalim/presentation/screens/global_state.dart';
-import 'package:benim_masalim/presentation/screens/splash_screen.dart';
-import 'package:benim_masalim/presentation/screens/story_request.dart';
-import 'package:benim_masalim/presentation/screens/story_selection_screen.dart';
-import 'package:benim_masalim/presentation/widgets/bouncing_button.dart';
-import 'package:benim_masalim/presentation/widgets/home_assets.dart';
-import 'package:benim_masalim/presentation/widgets/magic_dialog.dart';
-import 'package:benim_masalim/presentation/widgets/plank_button.dart';
-import 'package:benim_masalim/presentation/widgets/sign_button.dart';
-import 'package:benim_masalim/utils/sound_helper.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/splash_screen.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
+import 'package:senin_masalin/presentation/screens/story_selection_screen.dart';
+import 'package:senin_masalin/presentation/widgets/bouncing_button.dart';
+import 'package:senin_masalin/presentation/widgets/home_assets.dart';
+import 'package:senin_masalin/presentation/widgets/magic_dialog.dart';
+import 'package:senin_masalin/presentation/widgets/plank_button.dart';
+import 'package:senin_masalin/presentation/widgets/sign_button.dart';
+import 'package:senin_masalin/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

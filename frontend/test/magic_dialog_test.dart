@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/widgets/magic_dialog.dart';
-import 'package:benim_masalim/presentation/widgets/magic_icon_button.dart';
-import 'package:benim_masalim/presentation/widgets/magic_snack.dart';
+import 'package:senin_masalin/presentation/widgets/magic_dialog.dart';
+import 'package:senin_masalin/presentation/widgets/magic_icon_button.dart';
+import 'package:senin_masalin/presentation/widgets/magic_snack.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

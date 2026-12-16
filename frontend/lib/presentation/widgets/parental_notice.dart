@@ -36,7 +36,7 @@ class ParentalNotice {
         icon: Icons.family_restroom_rounded,
         title: 'Ebeveyn bilgilendirmesi',
         content: Text(
-          'Benim Masalım, masalları yapay zekâ ile yazar; resimli masallarda resimleri de yapay zekâ çizer. '
+          'Senin Masalın, masalları yapay zekâ ile yazar; resimli masallarda resimleri de yapay zekâ çizer. '
           'Yapay zekâ bazen beklenmedik şeyler üretebilir; masalları çocuğunuzla birlikte okumanızı öneririz.\n\n'
           '• Çocuğunuzun adı bize ve yapay zekâ hizmetine gönderilmez. Masal yazılırken masalı yazan yapay '
           'zekâ hizmetine (Anthropic) yalnızca yaşı, cinsiyeti ve seçtiği masal öğeleri gönderilir; ad, '

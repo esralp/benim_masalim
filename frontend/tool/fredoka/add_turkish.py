@@ -105,7 +105,7 @@ for lookup in f["GPOS"].table.LookupList.Lookup:
 # Sürüm adına not düş (OFL: değiştirilmiş sürüm olduğu belli olsun).
 for rec in f["name"].names:
     if rec.nameID == 5:
-        rec.string = rec.toUnicode() + "; Turkish letters added (Benim Masalim)"
+        rec.string = rec.toUnicode() + "; Turkish letters added (Senin Masalin)"
 f.save(dst)
 
 check = TTFont(dst).getBestCmap()

@@ -141,8 +141,8 @@ firebase deploy --only functions,firestore
 ```
 firebase deploy --only hosting
 ```
-Site: `benimmasalim` (ilk kez: `firebase hosting:sites:create benimmasalim`). Adresler:
-`https://benimmasalim.web.app/gizlilik` ve `/kullanim-kosullari` (uygulamadaki `kPrivacyPolicyUrl` / `kTermsUrl` ve Play Console ile
+Site: `seninmasalin` (ilk kez: `firebase hosting:sites:create seninmasalin`). Adresler:
+`https://seninmasalin.web.app/gizlilik` ve `/kullanim-kosullari` (uygulamadaki `kPrivacyPolicyUrl` / `kTermsUrl` ve Play Console ile
 aynı olmalı). Sayfadaki saklama süreleri ve bölge backend ile aynı olmalı;
 `functions/test/privacy-policy.test.js` denetler.
 

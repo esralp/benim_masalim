@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:benim_masalim/presentation/screens/generating_story_screen.dart';
-import 'package:benim_masalim/presentation/screens/global_state.dart';
-import 'package:benim_masalim/presentation/screens/story_reading_screen.dart';
-import 'package:benim_masalim/presentation/screens/story_request.dart';
-import 'package:benim_masalim/services/billing_service.dart';
-import 'package:benim_masalim/services/credits_service.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/utils/sound_helper.dart';
+import 'package:senin_masalin/presentation/screens/generating_story_screen.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/story_reading_screen.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
+import 'package:senin_masalin/services/billing_service.dart';
+import 'package:senin_masalin/services/credits_service.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
+import 'package:senin_masalin/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

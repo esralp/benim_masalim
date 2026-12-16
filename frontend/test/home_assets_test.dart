@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/widgets/home_assets.dart';
+import 'package:senin_masalin/presentation/widgets/home_assets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

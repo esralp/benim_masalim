@@ -3,23 +3,23 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/screens/global_state.dart';
-import 'package:benim_masalim/presentation/screens/library_screen.dart';
-import 'package:benim_masalim/presentation/screens/saved_stories.dart';
-import 'package:benim_masalim/presentation/screens/story_request.dart';
-import 'package:benim_masalim/presentation/screens/story_save_screen.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/services/story_illustrator.dart';
-import 'package:benim_masalim/services/story_pdf.dart';
-import 'package:benim_masalim/services/story_pdf_export.dart';
-import 'package:benim_masalim/utils/sound_helper.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/library_screen.dart';
+import 'package:senin_masalin/presentation/screens/saved_stories.dart';
+import 'package:senin_masalin/presentation/screens/story_request.dart';
+import 'package:senin_masalin/presentation/screens/story_save_screen.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
+import 'package:senin_masalin/services/story_illustrator.dart';
+import 'package:senin_masalin/services/story_pdf.dart';
+import 'package:senin_masalin/services/story_pdf_export.dart';
+import 'package:senin_masalin/utils/sound_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _request = StoryRequest(childId: 'ela', name: 'Ela', age: 6, gender: 'kız', mekan: 'Kamp');
-const _channel = MethodChannel('benim_masalim/files');
+const _channel = MethodChannel('senin_masalin/files');
 
 List<Map<String, dynamic>> _pages() => [
       for (var i = 1; i <= 4; i++) {'page': i, 'text': 'Sayfa $i metni', 'imagePath': ''},

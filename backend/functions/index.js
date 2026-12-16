@@ -11,7 +11,7 @@ const { validateStoryInput, validateRequestId, validateReportImages } = require(
 const { dayKey } = require("./time");
 const { IMAGES_ENABLED, appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
 const { shapeOf } = require("./logsafe");
-const { IMAGE_DATA_URI, MAX_IMAGE_CHARS, drawPageImage } = require("./images");
+const { IMAGE_DATA_URI, MAX_IMAGE_CHARS, canonicalImage, drawPageImage } = require("./images");
 const { sealTicket, openTicket } = require("./tickets");
 const { PRODUCTS } = require("./credits");
 const { validateDeviceId, accountIdFor, purchaseDocId } = require("./identity");
@@ -68,6 +68,10 @@ const GLOBAL_DAILY_FREE_STORY_LIMIT = 100;
 const GLOBAL_DAILY_PAID_STORY_LIMIT = 3000;
 // Bir kullanıcının günde en fazla kaç masalı bildirebileceği (spam koruması).
 const DAILY_REPORT_LIMIT_PER_USER = 10;
+// Oturum başına sınır tek başına yetmez (yeni anonim oturum bedava): tüm uygulama için de günlük tavan var.
+const GLOBAL_DAILY_REPORT_LIMIT = 500;
+// Resimler büyük (bildirim başına ~4 MB'a kadar): bu tavan dolunca bildirim yine kabul edilir, resimsiz.
+const GLOBAL_DAILY_REPORT_IMAGE_LIMIT = 50;
 // Kota belgeleri bu kadar gün sonra silinebilir (Firestore TTL ilkesi açılırsa).
 const USAGE_TTL_DAYS = 8;
 // Bildirilen masallar (içinde çocuğun adı geçebilir) incelenmek üzere bu kadar gün saklanır,
@@ -176,16 +180,34 @@ async function reserveStory(accountId, uid, requestId) {
   };
 }
 
-/** Rapor spam'ini önlemek için günlük rapor hakkından 1 düşer. */
-async function reserveReportQuota(uid) {
-  const ref = db.doc(`usage/${dayKey()}/reportUsers/${uid}`);
-  await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
+/**
+ * Rapor spam'ini önlemek için günlük rapor haklarından 1 düşer (oturum ve tüm uygulama). Dönen değer:
+ * bildirimin resimleri saklanacak mı (resimli bildirimlerin günlük tavanı ayrıdır).
+ */
+async function reserveReportQuota(uid, hasImages) {
+  const day = dayKey();
+  const ref = db.doc(`usage/${day}/reportUsers/${uid}`);
+  const totalRef = db.doc(`usage/${day}`);
+  return db.runTransaction(async (tx) => {
+    const [snap, totalSnap] = await Promise.all([tx.get(ref), tx.get(totalRef)]);
     const count = snap.exists ? snap.get("count") || 0 : 0;
     if (count >= DAILY_REPORT_LIMIT_PER_USER) {
       throw new HttpsError("resource-exhausted", "Bugün çok fazla bildirim gönderdiniz. Yarın tekrar deneyebilirsiniz.");
     }
+    const total = (totalSnap.exists && totalSnap.get("reportCount")) || 0;
+    if (total >= GLOBAL_DAILY_REPORT_LIMIT) {
+      logger.error("Günlük genel bildirim sınırı doldu");
+      throw new HttpsError("resource-exhausted", "Bugün çok fazla bildirim geldi. Lütfen yarın tekrar deneyin.");
+    }
+    const imageReports = (totalSnap.exists && totalSnap.get("imageReportCount")) || 0;
+    const keepImages = hasImages && imageReports < GLOBAL_DAILY_REPORT_IMAGE_LIMIT;
     tx.set(ref, { count: count + 1, expireAt: expireAtTimestamp() }, { merge: true });
+    tx.set(
+      totalRef,
+      { reportCount: total + 1, imageReportCount: imageReports + (keepImages ? 1 : 0), expireAt: expireAtTimestamp() },
+      { merge: true }
+    );
+    return keepImages;
   });
 }
 
@@ -432,7 +454,9 @@ exports.drawStoryPage = onCall(
     ) {
       throw new HttpsError("invalid-argument", "İlk resim eksik.");
     }
-    const referenceImage = sendsReference ? reference : null;
+    // Resim modeline istemcinin yazdığı metin değil, baytlardan yeniden kurulan resim gider (images.js).
+    const referenceImage = sendsReference ? canonicalImage(reference) : null;
+    if (sendsReference && !referenceImage) throw new HttpsError("invalid-argument", "İlk resim eksik.");
     const draw = { accountId, requestKey: ticket.k, delivery: ticket.d, page };
 
     const begin = await ledger.beginPageDraw({ ...draw, referenceHash: referenceImage ? imageHash(referenceImage) : null });
@@ -528,7 +552,7 @@ exports.redeemPurchase = onCall(
       });
     }
 
-    const evaluation = evaluatePurchase(purchase, { accountId });
+    const evaluation = evaluatePurchase(purchase, { accountId, productId });
     if (evaluation.status === "pending") return { status: "pending" };
     if (evaluation.status === "wrong-account") {
       throw new HttpsError("permission-denied", "Bu satın alma başka bir cihaza ait.", { reason: "wrong-account" });
@@ -611,9 +635,8 @@ exports.reportStory = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (requ
     throw new HttpsError("invalid-argument", "Bildirilecek masal bulunamadı.");
   }
 
-  const images = validateReportImages(data.images);
-
-  await reserveReportQuota(uid);
+  const sent = validateReportImages(data.images);
+  const images = (await reserveReportQuota(uid, sent.length > 0)) ? sent : [];
 
   const report = await db.collection("reports").add({
     uid,
@@ -640,6 +663,6 @@ exports.reportStory = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (requ
   }
 
   // Başlık çocuğun adını içerebilir: günlüğe yazılmaz.
-  logger.warn("Masal bildirildi", { uid, imageCount: images.length });
+  logger.warn("Masal bildirildi", { uid, imageCount: images.length, imagesDropped: sent.length - images.length });
   return { ok: true };
 });

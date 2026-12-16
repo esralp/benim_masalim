@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/screens/about_screen.dart';
-import 'package:benim_masalim/presentation/widgets/parental_notice.dart';
+import 'package:senin_masalin/presentation/screens/about_screen.dart';
+import 'package:senin_masalin/presentation/widgets/parental_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

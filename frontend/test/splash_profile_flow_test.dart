@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benim_masalim/main.dart';
-import 'package:benim_masalim/presentation/screens/global_state.dart';
-import 'package:benim_masalim/presentation/screens/loading_animation_screen.dart';
-import 'package:benim_masalim/presentation/screens/profile_screen.dart';
-import 'package:benim_masalim/presentation/screens/saved_stories.dart';
-import 'package:benim_masalim/presentation/screens/splash_screen.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
-import 'package:benim_masalim/utils/sound_helper.dart';
+import 'package:senin_masalin/main.dart';
+import 'package:senin_masalin/presentation/screens/global_state.dart';
+import 'package:senin_masalin/presentation/screens/loading_animation_screen.dart';
+import 'package:senin_masalin/presentation/screens/profile_screen.dart';
+import 'package:senin_masalin/presentation/screens/saved_stories.dart';
+import 'package:senin_masalin/presentation/screens/splash_screen.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
+import 'package:senin_masalin/utils/sound_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -75,7 +75,7 @@ void main() {
   group('ilk kurulum', () {
     testWidgets('form gönderilince yığından kalkar: geri tuşu forma dönmez, tek profil oluşur', (tester) async {
       phoneSize(tester);
-      await tester.pumpWidget(const BenimMasalimApp(hasExistingProfile: false));
+      await tester.pumpWidget(const SeninMasalinApp(hasExistingProfile: false));
       expect(find.byType(SplashScreen), findsOneWidget);
 
       // Küçük harfle yazılan ad baş harfi büyük kaydedilir (masala da öyle girer).
@@ -100,7 +100,7 @@ void main() {
 
     testWidgets('isim boşken profil eklenmez; ilk kurulumda vazgeç oku görünmez', (tester) async {
       phoneSize(tester);
-      await tester.pumpWidget(const BenimMasalimApp(hasExistingProfile: false));
+      await tester.pumpWidget(const SeninMasalinApp(hasExistingProfile: false));
 
       expect(find.byTooltip('Vazgeç'), findsNothing);
 
@@ -114,7 +114,7 @@ void main() {
 
     testWidgets('uygunsuz isim (küfür) eklenmez, uyarı çıkar; düzeltilince eklenir', (tester) async {
       phoneSize(tester);
-      await tester.pumpWidget(const BenimMasalimApp(hasExistingProfile: false));
+      await tester.pumpWidget(const SeninMasalinApp(hasExistingProfile: false));
 
       await tester.enterText(find.byType(TextFormField), 'Piçler');
       await tester.tap(find.text('Kahraman Ekle'));

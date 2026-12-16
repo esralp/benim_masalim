@@ -1,4 +1,4 @@
-# Benim Masalım (Flutter uygulaması)
+# Senin Masalın (Flutter uygulaması)
 
 Çocuğun seçtiği öğelerle (tema, mekan, görev, ders, ton, mevsim, yoldaş) yapay zekâ ile
 kişiselleştirilmiş masal yazan uygulama. Backend için `../backend/README.md`'ye bak.
@@ -25,7 +25,7 @@ Adım adım yayın listesi ve Play Console formlarının cevapları: `../docs/pl
 Gizlilik politikası taslağı: `../backend/hosting/gizlilik.html` (Firebase Hosting ile yayınlanır).
 
 - **Gizlilik politikası adresi:** `lib/presentation/screens/about_screen.dart` içindeki
-  `kPrivacyPolicyUrl` = https://benimmasalim.web.app/gizlilik (Firebase Hosting; kaynak `backend/hosting`).
+  `kPrivacyPolicyUrl` = https://seninmasalin.web.app/gizlilik (Firebase Hosting; kaynak `backend/hosting`).
   Play Console'daki adresle AYNI olmalı. Hakkında ekranında
   "Gizlilik politikasını aç" düğmesi çıkar ve sayfayı tarayıcıda açar.
 - **İletişim e-postası:** aynı dosyadaki `kContactEmail` = developer@albatixsoft.com (veri silme talepleri).

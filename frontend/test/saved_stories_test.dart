@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benim_masalim/presentation/screens/saved_stories.dart';
-import 'package:benim_masalim/services/flutter_story_service.dart';
+import 'package:senin_masalin/presentation/screens/saved_stories.dart';
+import 'package:senin_masalin/services/flutter_story_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

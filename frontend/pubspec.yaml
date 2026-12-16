@@ -1,5 +1,5 @@
-name: benim_masalim
-description: "Benim Masalım - Çocuklar için kişiselleştirilmiş masal uygulaması"
+name: senin_masalin
+description: "Senin Masalın - Çocuklar için kişiselleştirilmiş masal uygulaması"
 publish_to: 'none'
 
 version: 1.0.9+10

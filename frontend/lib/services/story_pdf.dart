@@ -164,8 +164,8 @@ class _StoryPdfBuilder {
 
   late final pw.Document _doc = pw.Document(
     title: input.title,
-    creator: 'Benim Masalım',
-    producer: 'Benim Masalım',
+    creator: 'Senin Masalın',
+    producer: 'Senin Masalın',
     subject: _illustrated ? StoryPdf.aiNoteIllustrated : StoryPdf.aiNote,
     keywords: 'masal, yapay zekâ',
     theme: pw.ThemeData.withFont(base: _textFont, bold: _titleFont),

@@ -1,10 +1,10 @@
-# Benim Masalım – Hukuki inceleme notları
+# Senin Masalın – Hukuki inceleme notları
 
 Bu not, uygulamayı inceleyecek hukukçu için hazırlandı: uygulamanın kişisel veriyi nasıl işlediğini
 ve karar verilmesi gereken soruları özetler. Teknik ayrıntılar kaynak koddan doğrulanmıştır; hukuki
 değerlendirme içermez.
 
-- **Uygulama:** Benim Masalım (Android). Çocuklar için, yapay zekâ ile kişiselleştirilmiş masal yazar.
+- **Uygulama:** Senin Masalın (Android). Çocuklar için, yapay zekâ ile kişiselleştirilmiş masal yazar.
 - **Veri sorumlusu:** Albatix Software · iletişim: developer@albatixsoft.com
 - **Yayın:** Google Play, **yalnızca Türkiye**. Ücretsiz, reklamsız, uygulama içi satın alma yok.
 - **Yayındaki gizlilik politikası:** https://benimmasalim.web.app/gizlilik (Firebase Hosting; 25 Kasım 2026'ya kadar Claude sayfasındaydı)
@@ -148,7 +148,7 @@ Resimli masal AÇIK (8 Aralık 2026; `backend/functions/config.js` → `IMAGES_E
 - Kabul Edilebilir Kullanım (https://fal.ai/legal/acceptable-use-policy): 18 yaş altı hizmeti kullanamaz; son
   kullanıcılar için yasal olarak gereken yaş doğrulamasının yapılmaması ihlal sayılıyor. İhlalde hesap askıya
   alınabilir ya da kapatılabilir.
-- Benim Masalım çocuklar için bir uygulama (sözleşmenin tarafı ebeveyn olsa da) ve uygulamada yetişkin kapısı yok.
+- Senin Masalın çocuklar için bir uygulama (sözleşmenin tarafı ebeveyn olsa da) ve uygulamada yetişkin kapısı yok.
   Ebeveyni tek "son kullanıcı" saymanın yeterli olup olmadığı belirsiz.
 - **Kullanıcı kararı (2 Aralık 2026): fal.ai'dan yazılı onay istenmeyecek.** Gerekçe: uygulamanın hitap ettiği kişi
   (çocuk) ile uygulamayı kullanan kişi farklı. Masalı ve resmi ebeveyn ister, satın almayı ebeveyn yapar; kullanım

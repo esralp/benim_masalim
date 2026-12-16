@@ -74,7 +74,7 @@ void main() async {
     _safely('Firebase', () async {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-      // App Check: backend'e giden her isteğe "bu istek gerçek Benim Masalım
+      // App Check: backend'e giden her isteğe "bu istek gerçek Senin Masalın
       // uygulamasından geliyor" diyen bir jeton ekler. Release'te Google Play
       // Integrity kullanılır; debug'da ise konsola yazılan debug jetonu
       // (Firebase Console > App Check'e eklenmesi gerekir) kullanılır.
@@ -113,7 +113,7 @@ void main() async {
   // birkaç saniye beklenir). İlk kurulumda tanışma ekranı beklemeden açılır, menü görselleri bu sırada hazırlanır.
   if (hasExistingProfile) await homeReady;
 
-  runApp(BenimMasalimApp(hasExistingProfile: hasExistingProfile));
+  runApp(SeninMasalinApp(hasExistingProfile: hasExistingProfile));
 
   // Uygulama kapalıyken tamamlanmış ya da yarım kalmış satın almaları tamamla (hak ekletilir).
   if (Firebase.apps.isNotEmpty) {
@@ -134,15 +134,15 @@ void main() async {
   unawaited(SavedStoriesStore.cleanupOrphanImages());
 }
 
-class BenimMasalimApp extends StatelessWidget {
+class SeninMasalinApp extends StatelessWidget {
   final bool hasExistingProfile;
 
-  const BenimMasalimApp({super.key, required this.hasExistingProfile});
+  const SeninMasalinApp({super.key, required this.hasExistingProfile});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Benim Masalım',
+      title: 'Senin Masalın',
       scaffoldMessengerKey: rootMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

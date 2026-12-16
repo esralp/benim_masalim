@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:benim_masalim/presentation/screens/credits_screen.dart';
-import 'package:benim_masalim/presentation/screens/loading_animation_screen.dart';
-import 'package:benim_masalim/presentation/widgets/credits_badge.dart';
-import 'package:benim_masalim/presentation/widgets/credits_paywall.dart';
-import 'package:benim_masalim/services/billing_service.dart';
-import 'package:benim_masalim/services/credits_service.dart';
-import 'package:benim_masalim/services/device_identity.dart';
-import 'package:benim_masalim/utils/turkish_date.dart';
+import 'package:senin_masalin/presentation/screens/credits_screen.dart';
+import 'package:senin_masalin/presentation/screens/loading_animation_screen.dart';
+import 'package:senin_masalin/presentation/widgets/credits_badge.dart';
+import 'package:senin_masalin/presentation/widgets/credits_paywall.dart';
+import 'package:senin_masalin/services/billing_service.dart';
+import 'package:senin_masalin/services/credits_service.dart';
+import 'package:senin_masalin/services/device_identity.dart';
+import 'package:senin_masalin/utils/turkish_date.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

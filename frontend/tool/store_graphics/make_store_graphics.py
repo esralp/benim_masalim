@@ -1,4 +1,4 @@
-"""Benim Masalım: Play Store simgesi (512x512) ve tanıtım görseli (1024x500), gece mavisi ve hilal teması.
+"""Senin Masalın: Play Store simgesi (512x512) ve tanıtım görseli (1024x500), gece mavisi ve hilal teması.
 
 Uygulamanın kendi çizimleri kullanılır (ayıcık, masal kitabı, logo). Netlik için:
   - zemin (gök, hilal, yıldızlar, ışık) 2 kat büyük çizilip küçültülür (pürüzsüz kenarlar),

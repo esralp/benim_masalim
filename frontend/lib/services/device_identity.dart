@@ -20,7 +20,7 @@ class DeviceIdentityUnavailable implements Exception {
 class DeviceIdentity {
   DeviceIdentity._();
 
-  static const _channel = MethodChannel('benim_masalim/device');
+  static const _channel = MethodChannel('senin_masalin/device');
   static String? _cached;
 
   /// Testlerde gerçek platform kanalı yerine kullanılacak değer.
