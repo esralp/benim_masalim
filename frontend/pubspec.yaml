@@ -2,7 +2,7 @@ name: senin_masalin
 description: "Senin Masalın - Çocuklar için kişiselleştirilmiş masal uygulaması"
 publish_to: 'none'
 
-version: 1.0.9+10
+version: 1.0.10+11
 
 environment:
   sdk: ^3.10.1

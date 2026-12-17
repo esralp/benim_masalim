@@ -22,10 +22,10 @@ firebase hosting:sites:create seninmasalin
 firebase deploy --only hosting
 ```
 
-- [ ] Yukarıdaki komutları çalıştır. Hosting yayınlanmadan yeni sürüm çıkarsa uygulamadaki gizlilik ve koşullar
+- [x] Yukarıdaki komutları çalıştır (16 Aralık 2026, fonksiyonlar ve yeni site yayında doğrulandı). Hosting yayınlanmadan yeni sürüm çıkarsa uygulamadaki gizlilik ve koşullar
       bağlantıları açılmaz. Deploy anında resmi yarım kalmış bir test masalı varsa kalan resimleri gelmez.
 - [ ] Play Console'da mağaza adını, açıklamayı ve gizlilik adresini değiştir.
-- [ ] 1.0.9 (+10) Play'e yüklendiyse yeni AAB'den önce sürüm numarasını artır.
+- [x] Sürüm numarası 1.0.10 (+11) yapıldı (17 Aralık 2026). 1.0.9 (+10) yüklenmiş olsa da olmasa da güvenli.
 
 ---
 
@@ -44,10 +44,10 @@ firebase deploy --only hosting
 - [x] Testler ve belgeler.
 
 ### Kalanlar (sırayla)
-- [ ] Logo: `frontend/assets/images/logo.webp` üzerinde "Senin Masalım" yazıyor; "Senin Masalın" olmalı.
-- [ ] Mağaza tanıtım görseli (logodan üretilir): `frontend/tool/store_graphics/make_store_graphics.py`.
+- [x] Logo: `frontend/assets/images/logo.webp` "Senin Masalın" olarak düzeltildi (17 Aralık 2026; son harf n, S'nin üst kıvrımı ve kenarları pürüzsüzleştirildi).
+- [x] Mağaza tanıtım görseli yeniden üretildi (`frontend/tool/store_graphics/make_store_graphics.py`; yalnızca `tanitim-1024x500.png` değişti, simgelerde yazı yok). Play Console'a yüklenecek.
 - [ ] TÜRKPATENT marka araştırması (9, 16 ve 41. sınıflar).
-- [ ] Yeni web sitesini aç ve yayınla (**yeni AAB'den önce**, yoksa uygulamadaki yasal bağlantılar açılmaz).
+- [x] Yeni web sitesini aç ve yayınla (**yeni AAB'den önce**, yoksa uygulamadaki yasal bağlantılar açılmaz).
       `backend` klasöründe: `firebase hosting:sites:create seninmasalin`, sonra `firebase deploy --only hosting`.
       Ad alınmışsa `backend/firebase.json`, `about_screen.dart`, yasal sayfalar ve testlerdeki adres birlikte değişir.
 - [ ] Play Console: mağaza adı ve açıklaması, gizlilik politikası ve veri silme adresleri, dört ürünün adı/açıklaması
@@ -88,7 +88,8 @@ Paket adı değişecekse önce yeni uygulama açılmalı; ürünler orada oluşt
 - [x] Sunucu yayınlandı (9 Aralık 2026, fiyat paketleri ve yeni masal promptuyla birlikte). Commit henüz yapılmadı.
 - [x] Uygulama: hak alma penceresi ve "Masal Haklarım" ekranında 4 paket, fiyatlar Play'den, "tanesi X" altta (`StoryPackList`). Play'de bulunmayan paket gizlenir.
 - [x] Testler (uygulama 382, sunucu 174) ve `docs/odeme-sistemi.md` güncellendi. Kullanım koşulları ve gizlilik metni "her masal için 1 hak" dediği için değişmedi.
-- [ ] Yeni AAB'yi derle ve kapalı teste yükle; lisans test hesabıyla dört paketi de dene (satın al, hak eklendi mi, iade → kullanılmamış hak geri alındı mı).
+- [x] Yeni AAB derlendi (17 Aralık 2026, 1.0.10 (+11), "Senin Masalın", 74,5 MB): `frontend/build/app/outputs/bundle/release/app-release.aab`.
+- [ ] AAB'yi kapalı teste yükle (Play Console, en sona bırakıldı); lisans test hesabıyla dört paketi de dene (satın al, hak eklendi mi, iade → kullanılmamış hak geri alındı mı).
 
 ---
 
@@ -125,7 +126,7 @@ Tam liste, bulgular ve adımlar: [canliya-cikis-guvenlik.md](canliya-cikis-guven
 
 ## Önerilen sıra
 
-1. Logo ve tanıtım görseli.
-2. Yeni web sitesi (hosting), sonra functions deploy.
-3. Yeni sürüm (AAB) ve kapalı test.
-4. Play Console'da ad ve adresler.
+1. ~~Logo ve tanıtım görseli~~ (17 Aralık 2026'da bitti).
+2. ~~Yeni web sitesi (hosting), sonra functions deploy~~ (16 Aralık 2026'da bitti).
+3. Sürüm numarasını belirle, yeni sürüm (AAB) ve kapalı test.
+4. Play Console'da ad, adresler ve yeni tanıtım görseli.
