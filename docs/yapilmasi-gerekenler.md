@@ -24,7 +24,7 @@ firebase deploy --only hosting
 
 - [x] Yukarıdaki komutları çalıştır (16 Aralık 2026, fonksiyonlar ve yeni site yayında doğrulandı). Hosting yayınlanmadan yeni sürüm çıkarsa uygulamadaki gizlilik ve koşullar
       bağlantıları açılmaz. Deploy anında resmi yarım kalmış bir test masalı varsa kalan resimleri gelmez.
-- [ ] Play Console'da mağaza adını, açıklamayı ve gizlilik adresini değiştir.
+- [x] Play Console'da mağaza adı, açıklama, görseller, gizlilik/veri silme/kullanım koşulları adresleri, web sitesi ve veri güvenliği güncellendi (18 Aralık 2026).
 - [x] Sürüm numarası 1.0.10 (+11) yapıldı (17 Aralık 2026). 1.0.9 (+10) yüklenmiş olsa da olmasa da güvenli.
 
 ---
@@ -50,10 +50,9 @@ firebase deploy --only hosting
 - [x] Yeni web sitesini aç ve yayınla (**yeni AAB'den önce**, yoksa uygulamadaki yasal bağlantılar açılmaz).
       `backend` klasöründe: `firebase hosting:sites:create seninmasalin`, sonra `firebase deploy --only hosting`.
       Ad alınmışsa `backend/firebase.json`, `about_screen.dart`, yasal sayfalar ve testlerdeki adres birlikte değişir.
-- [ ] Play Console: mağaza adı ve açıklaması, gizlilik politikası ve veri silme adresleri, dört ürünün adı/açıklaması
-      (uygulama adı geçiyorsa).
-- [ ] Eski `benimmasalim.web.app` sitesi, yeni adresler Play Console'a girildikten ve testçiler güncelledikten sonra
-      kaldırılabilir.
+- [x] Play Console: mağaza adı ve açıklaması, gizlilik politikası ve veri silme adresleri, dört ürünün adı/açıklaması
+      (ürünlerde uygulama adı geçmiyor, değişmedi). 18 Aralık 2026'da bitti; Yayın özeti'nden incelemeye gönderildi.
+- [x] Eski `benimmasalim.web.app` sitesi silindi (18 Aralık 2026, kullanıcı isteğiyle; geri alınamaz). 1.0.9 ve öncesi sürümlerdeki gizlilik/koşul bağlantıları artık açılmaz, yeni sürümde adresler yeni siteyi gösteriyor.
 - [ ] `videolar/` içindeki eski logo çalışmaları (`benim_masalim_3d*`) uygulamada kullanılmıyor; istenirse silinir.
 
 ---
@@ -89,7 +88,9 @@ Paket adı değişecekse önce yeni uygulama açılmalı; ürünler orada oluşt
 - [x] Uygulama: hak alma penceresi ve "Masal Haklarım" ekranında 4 paket, fiyatlar Play'den, "tanesi X" altta (`StoryPackList`). Play'de bulunmayan paket gizlenir.
 - [x] Testler (uygulama 382, sunucu 174) ve `docs/odeme-sistemi.md` güncellendi. Kullanım koşulları ve gizlilik metni "her masal için 1 hak" dediği için değişmedi.
 - [x] Yeni AAB derlendi (17 Aralık 2026, 1.0.10 (+11), "Senin Masalın", 74,5 MB): `frontend/build/app/outputs/bundle/release/app-release.aab`.
-- [ ] AAB'yi kapalı teste yükle (Play Console, en sona bırakıldı); lisans test hesabıyla dört paketi de dene (satın al, hak eklendi mi, iade → kullanılmamış hak geri alındı mı).
+- [x] AAB kapalı teste yüklendi (18 Aralık 2026, 1.0.10 (11), inceleme bekliyor).
+- [x] Üretim erişimi için başvuruldu (18 Aralık 2026 16:02; Google genellikle 7 gün içinde e-postayla yanıtlar).
+- [ ] İnceleme bitince Play'den kurulu sürümle telefonda dene: resimli masal, App Check (Play Integrity) geçiyor mu; lisans test hesabıyla dört paketi de dene (satın al, hak eklendi mi, iade → kullanılmamış hak geri alındı mı).
 
 ---
 
