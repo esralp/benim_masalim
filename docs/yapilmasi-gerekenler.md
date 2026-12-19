@@ -89,7 +89,7 @@ Paket adı değişecekse önce yeni uygulama açılmalı; ürünler orada oluşt
 - [x] Testler (uygulama 382, sunucu 174) ve `docs/odeme-sistemi.md` güncellendi. Kullanım koşulları ve gizlilik metni "her masal için 1 hak" dediği için değişmedi.
 - [x] Yeni AAB derlendi (17 Aralık 2026, 1.0.10 (+11), "Senin Masalın", 74,5 MB): `frontend/build/app/outputs/bundle/release/app-release.aab`.
 - [x] AAB kapalı teste yüklendi (18 Aralık 2026, 1.0.10 (11), inceleme bekliyor).
-- [x] Üretim erişimi için başvuruldu (18 Aralık 2026 16:02; Google genellikle 7 gün içinde e-postayla yanıtlar).
+- [x] Üretim erişimi için başvuruldu (18 Aralık 2026 16:02) ve ONAYLANDI (19 Aralık 2026). Sırada: ülke seçimi, üretim sürümü taslağı, telefon testi, gönderme.
 - [ ] İnceleme bitince Play'den kurulu sürümle telefonda dene: resimli masal, App Check (Play Integrity) geçiyor mu; lisans test hesabıyla dört paketi de dene (satın al, hak eklendi mi, iade → kullanılmamış hak geri alındı mı).
 
 ---
@@ -121,7 +121,7 @@ Tam liste, bulgular ve adımlar: [canliya-cikis-guvenlik.md](canliya-cikis-guven
 - [ ] Bütçe uyarıları, hesap güvenliği (2 adımlı doğrulama, eski hesabı projeden çıkarma), yükleme anahtarı yedeği.
 - [ ] Firestore yedeği, TTL ilkeleri, bildirilen masalları kimin okuyacağı.
 - [ ] `npm audit fix` (8 uyarı, dolaylı paketler), `test_backend.js`'i gerçek App Check testine çevirme.
-- [ ] Hukuk: Google Turkish SCC + KVKK bildirimi kaydı, yasal metin tarihleri.
+- [ ] Hukuk: Google Turkish SCC + KVKK bildirimi kaydı. (Yasal metin tarihleri 19 Aralık 2026 yapıldı ve site yayınlandı.)
 
 ---
 
