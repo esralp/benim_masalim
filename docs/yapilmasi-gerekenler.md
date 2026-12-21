@@ -121,7 +121,7 @@ Tam liste, bulgular ve adımlar: [canliya-cikis-guvenlik.md](canliya-cikis-guven
 - [ ] Bütçe uyarıları, hesap güvenliği (2 adımlı doğrulama, eski hesabı projeden çıkarma), yükleme anahtarı yedeği.
 - [ ] Firestore yedeği, TTL ilkeleri, bildirilen masalları kimin okuyacağı.
 - [ ] `npm audit fix` (8 uyarı, dolaylı paketler), `test_backend.js`'i gerçek App Check testine çevirme.
-- [ ] Hukuk: Google Turkish SCC + KVKK bildirimi kaydı. (Yasal metin tarihleri 19 Aralık 2026 yapıldı ve site yayınlandı.)
+- [ ] Hukuk: Google Turkish SCC + KVKK bildirimi kaydı. (Yasal metin tarihleri 19 Aralık 2026 yapıldı ve site yayınlandı; iPhone ekleriyle 21 Aralık 2026 güncellendi.)
 
 ---
 
