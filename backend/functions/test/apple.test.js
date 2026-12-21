@@ -99,8 +99,9 @@ test("hata türleri: 404/400 = geçersiz işlem, 401/403 = kurulum eksik, 5xx ve
   const cases = [
     [[{ status: 404 }, { status: 404 }], "not-found"],
     [[{ status: 400 }, { status: 400 }], "not-found"],
-    [[{ status: 401 }], "auth"],
-    [[{ status: 403 }], "auth"],
+    [[{ status: 401 }, { status: 401 }], "auth"],
+    [[{ status: 403 }, { status: 403 }], "auth"],
+    [[{ status: 401 }, { status: 404 }], "auth"],
     [[{ status: 500 }], "transient"],
     [[{ status: 429 }], "transient"],
     [[new Error("ECONNRESET")], "transient"],
@@ -109,6 +110,18 @@ test("hata türleri: 404/400 = geçersiz işlem, 401/403 = kurulum eksik, 5xx ve
     const f = fakeFetch(responses);
     await assert.rejects(client(f.impl).getTransaction("1"), (e) => e instanceof AppStoreApiError && e.kind === kind, kind);
   }
+});
+
+test("gerçek mağaza 401 dönerse (uygulama henüz yayında değil) sandbox'a bakılır; sandbox kapalıysa 'auth'", async () => {
+  const f = fakeFetch([{ status: 401 }, { status: 200, body: { signedTransactionInfo: jws(tx({ environment: "Sandbox" })) } }]);
+  const r = await client(f.impl).getTransaction("2000000123");
+  assert.equal(r.environment, "Sandbox");
+  assert.equal(f.calls.length, 2);
+  assert.ok(f.calls[1].url.startsWith("https://api.storekit-sandbox.itunes.apple.com/"));
+
+  const g = fakeFetch([{ status: 401 }]);
+  await assert.rejects(client(g.impl, { allowSandbox: false }).getTransaction("1"), (e) => e.kind === "auth");
+  assert.equal(g.calls.length, 1);
 });
 
 test("anahtar tanımlı değilse Apple'a hiç gidilmez: 'auth' (ödeme kaybolmaz, uygulama sonra tekrar dener)", async () => {
@@ -136,7 +149,7 @@ test("iade bildirimi geçmişi: iki ortam, sayfalı; yalnızca REFUND istenir", 
     { status: 200, body: { notificationHistory: [{ signedPayload: "c" }, { bozuk: 1 }], hasMore: false } },
   ]);
   const list = await client(f.impl, { now: () => 5000 }).listRefundNotifications(1000);
-  assert.deepEqual(list, ["a", "b", "c"]);
+  assert.deepEqual(list, { signedPayloads: ["a", "b", "c"], unauthorized: [] });
   assert.equal(f.calls[0].method, "POST");
   assert.deepEqual(JSON.parse(f.calls[0].body), { startDate: 1000, endDate: 5000, notificationType: "REFUND" });
   assert.ok(f.calls[1].url.endsWith("/inApps/v1/notifications/history?paginationToken=p2"));
@@ -189,4 +202,15 @@ test("bildirimden iade edilen işlem: yalnızca REFUND ve bu uygulama; numara bi
   assert.equal(refundedTransactionIdFrom(note("REFUND", { bundleId: BUNDLE_ID, signedTransactionInfo: jws(tx({ transactionId: "../x" })) })), null);
   assert.equal(refundedTransactionIdFrom(note("REFUND", { bundleId: BUNDLE_ID })), null);
   assert.equal(refundedTransactionIdFrom("bozuk"), null);
+});
+
+test("iade geçmişi: gerçek mağaza yetki vermezse sandbox yine taranır; hiçbiri vermezse 'auth'", async () => {
+  const f = fakeFetch([{ status: 401 }, { status: 200, body: { notificationHistory: [{ signedPayload: "s" }], hasMore: false } }]);
+  assert.deepEqual(await client(f.impl).listRefundNotifications(0), { signedPayloads: ["s"], unauthorized: ["Production"] });
+
+  const g = fakeFetch([{ status: 401 }, { status: 403 }]);
+  await assert.rejects(client(g.impl).listRefundNotifications(0), (e) => e.kind === "auth");
+
+  const h = fakeFetch([{ status: 500 }]);
+  await assert.rejects(client(h.impl).listRefundNotifications(0), (e) => e.kind === "transient");
 });

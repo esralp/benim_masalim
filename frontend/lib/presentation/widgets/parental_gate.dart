@@ -106,6 +106,15 @@ class _ParentalGateDialogState extends State<ParentalGateDialog> {
             textAlign: TextAlign.center,
             style: text,
           ),
+          // Uyarı sorunun üstünde: alttaki alan telefonda klavyenin arkasında kalıyor.
+          if (_wrong) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Cevap yanlış. Yeni soruyu deneyin.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.fredoka(fontSize: 15, fontWeight: FontWeight.w700, color: _error),
+            ),
+          ],
           const SizedBox(height: 14),
           Semantics(
             label: '$_a çarpı $_b kaçtır?',
@@ -128,14 +137,6 @@ class _ParentalGateDialogState extends State<ParentalGateDialog> {
             decoration: magicInputDecoration(hint: 'Cevap'),
             onSubmitted: (_) => _submit(),
           ),
-          if (_wrong) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Cevap yanlış. Yeni soruyu deneyin.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.fredoka(fontSize: 14, fontWeight: FontWeight.w600, color: _error),
-            ),
-          ],
         ],
       ),
       actions: [

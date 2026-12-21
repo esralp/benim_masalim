@@ -144,7 +144,9 @@ function createAppStoreClient({
      */
     async getTransaction(transactionId) {
       let notFound = null;
-      for (const [environment, base] of environments()) {
+      let unauthorized = null;
+      const envs = environments();
+      for (const [i, [environment, base]] of envs.entries()) {
         try {
           const data = await call("GET", base, `/inApps/v1/transactions/${encodeURIComponent(transactionId)}`);
           const transaction = decodeJwsPayload(data.signedTransactionInfo);
@@ -155,36 +157,54 @@ function createAppStoreClient({
             notFound = e;
             continue;
           }
+          // Gerçek mağaza, henüz yayınlanmamış bir uygulama için anahtar doğru olsa da 401 döner
+          // (21 Aralık 2026'da görüldü). Bu yüzden sandbox'a da bakılır; o da yetki vermezse ya da işlem
+          // orada da yoksa "auth" kalır: doğrulanamadı, ödeme kaybolmaz, uygulama sonra tekrar dener.
+          if (e instanceof AppStoreApiError && e.kind === "auth" && i < envs.length - 1) {
+            unauthorized = e;
+            continue;
+          }
           throw e;
         }
       }
-      throw notFound || new AppStoreApiError("not-found", "İşlem bulunamadı");
+      throw unauthorized || notFound || new AppStoreApiError("not-found", "İşlem bulunamadı");
     },
 
     /**
      * Son [sinceMs]'den bu yana gönderilen İADE bildirimleri (her iki ortam). Bildirim adresine
-     * ulaşamayan bildirimler de burada görünür. Döner: imzalı bildirimlerin (signedPayload) listesi.
+     * ulaşamayan bildirimler de burada görünür.
+     * Döner: { signedPayloads: imzalı bildirimler, unauthorized: yetki vermeyen ortamlar }. Bir ortam
+     * 401/403 dönerse (gerçek mağaza, uygulama yayınlanana kadar böyle) diğeri yine taranır; hiçbiri
+     * yetki vermezse "auth" hatası fırlatılır.
      */
     async listRefundNotifications(sinceMs) {
       const all = [];
+      const unauthorized = [];
       const endDate = now();
-      for (const [, base] of environments()) {
+      const envs = environments();
+      for (const [environment, base] of envs) {
         let paginationToken;
-        for (let page = 0; page < 50; page++) {
-          const query = paginationToken ? `?paginationToken=${encodeURIComponent(paginationToken)}` : "";
-          const data = await call("POST", base, `/inApps/v1/notifications/history${query}`, {
-            startDate: sinceMs,
-            endDate,
-            notificationType: "REFUND",
-          });
-          for (const item of data.notificationHistory || []) {
-            if (typeof item?.signedPayload === "string") all.push(item.signedPayload);
+        try {
+          for (let page = 0; page < 50; page++) {
+            const query = paginationToken ? `?paginationToken=${encodeURIComponent(paginationToken)}` : "";
+            const data = await call("POST", base, `/inApps/v1/notifications/history${query}`, {
+              startDate: sinceMs,
+              endDate,
+              notificationType: "REFUND",
+            });
+            for (const item of data.notificationHistory || []) {
+              if (typeof item?.signedPayload === "string") all.push(item.signedPayload);
+            }
+            if (!data.hasMore || !data.paginationToken) break;
+            paginationToken = data.paginationToken;
           }
-          if (!data.hasMore || !data.paginationToken) break;
-          paginationToken = data.paginationToken;
+        } catch (e) {
+          if (!(e instanceof AppStoreApiError && e.kind === "auth")) throw e;
+          unauthorized.push(environment);
+          if (unauthorized.length === envs.length) throw e;
         }
       }
-      return all;
+      return { signedPayloads: all, unauthorized };
     },
   };
 }

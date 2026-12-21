@@ -787,8 +787,12 @@ exports.syncAppleRefunds = onSchedule(
     }
     const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
     try {
-      const notifications = await appStore.listRefundNotifications(since);
-      const ids = new Set(notifications.map((n) => refundedTransactionIdFrom(n)).filter(Boolean));
+      const { signedPayloads, unauthorized } = await appStore.listRefundNotifications(since);
+      if (unauthorized.length) {
+        // Uygulama yayınlanana kadar gerçek mağaza 401 döner (normal). Yayından sonra hâlâ görünüyorsa anahtar sorunlu.
+        logger.warn("App Store iade geçmişi bir ortamda okunamadı (yetki yok)", { environments: unauthorized });
+      }
+      const ids = new Set(signedPayloads.map((n) => refundedTransactionIdFrom(n)).filter(Boolean));
       let applied = 0;
       for (const id of ids) {
         try {
