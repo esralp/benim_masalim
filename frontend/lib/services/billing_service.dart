@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 
 import 'credits_service.dart';
+import 'store_platform.dart';
 
-/// Mağazadaki bir ürün: fiyat Google Play'den, kullanıcının para biriminde gelir (ör. "₺99,99").
+/// Mağazadaki bir ürün: fiyat mağazadan (Google Play / App Store), kullanıcının para biriminde gelir
+/// (ör. "₺99,99").
 @immutable
 class StoreProduct {
   final String id;
@@ -62,7 +65,7 @@ abstract class BillingGateway {
   /// Mağaza kullanılamıyorsa liste boştur.
   Future<List<StoreProduct>> loadProducts(Iterable<String> ids);
 
-  /// Google Play ödeme ekranını açar; ödeme olursa sunucuya doğrulatıp hakkı ekletir.
+  /// Mağazanın ödeme ekranını açar; ödeme olursa sunucuya doğrulatıp hakkı ekletir.
   Future<PurchaseResult> buy(StoreProduct product);
 
   /// Tamamlanmış ama henüz hak olarak eklenmemiş satın almaları (ağ kopması, bekleyen ödeme...)
@@ -70,15 +73,32 @@ abstract class BillingGateway {
   Future<int> restore();
 }
 
-/// Google Play Faturalandırma ile [BillingGateway].
+/// Mağazadan bir satın alma: sunucuya gönderilecek bilgi ve hak eklendikten sonra mağaza tarafında
+/// bitirme (Google'da tüketme, App Store'da işlemi bitirme).
+class _StorePurchase {
+  final String productId;
+
+  /// Google Play'de satın alma jetonu, App Store'da işlem numarası. Aynı anda tek istek için de anahtardır.
+  final String key;
+  final Future<void> Function() finish;
+
+  const _StorePurchase(this.productId, this.key, this.finish);
+}
+
+/// Google Play Faturalandırma (Android) ve App Store (iOS, StoreKit 2) ile [BillingGateway].
 ///
-/// Güvenlik: ödemenin gerçekliğine uygulama KARAR VERMEZ. Satın alma jetonu sunucuya gönderilir;
-/// sunucu Google'a sorar, hakkı ekler ve ürünü tüketir (bkz. backend redeemPurchase). Sunucu tüketemezse
-/// uygulama kendi tarafında tüketir: hak zaten eklendiği ve jeton sunucuda kayıtlı olduğu için ikinci
-/// kez hak eklenmez.
+/// Güvenlik (iki mağazada aynı): ödemenin gerçekliğine uygulama KARAR VERMEZ.
+/// - Android: satın alma jetonu sunucuya gönderilir; sunucu Google'a sorar, hakkı ekler ve ürünü tüketir
+///   (bkz. backend redeemPurchase). Sunucu tüketemezse uygulama kendi tarafında tüketir.
+/// - iOS: işlem numarası sunucuya gönderilir; sunucu Apple'a sorar ve hakkı ekler (bkz. backend
+///   redeemAppStorePurchase). İşlemi ancak bundan SONRA uygulama bitirir; bitirilmemiş işlem her açılışta
+///   tekrar gönderilir.
+/// Her iki durumda hak zaten eklendiği ve jeton/işlem sunucuda kayıtlı olduğu için ikinci kez hak eklenmez.
+/// Satın alma mağazaya bu cihazın hesap bağıyla yapılır; sunucu başka cihazın satın almasını reddeder.
 ///
-/// Uygulama açıkken tamamlanan ödemeler (ör. onay bekleyen bir ödeme sonradan onaylanınca) satın alma
-/// akışından yakalanır; uygulama kapalıyken tamamlananlar bir sonraki açılışta [restore] ile eklenir.
+/// Uygulama açıkken tamamlanan ödemeler (ör. onay bekleyen bir ödeme, iOS'ta "Satın Almak İçin Sor"
+/// onaylanınca) satın alma akışından yakalanır; uygulama kapalıyken tamamlananlar bir sonraki açılışta
+/// [restore] ile eklenir.
 class PlayBilling implements BillingGateway {
   PlayBilling._();
 
@@ -101,7 +121,11 @@ class PlayBilling implements BillingGateway {
   String? _waitingProductId;
   Timer? _retryTimer;
 
-  bool get _supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _ios => StorePlatform.isApple;
+  bool get _supported => _android || _ios;
+
+  static final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
   /// Uygulama açılışında bir kez: satın alma akışını dinlemeye başlar.
   void start() {
@@ -112,7 +136,7 @@ class PlayBilling implements BillingGateway {
         onError: (Object e) => debugPrint('Satın alma akışı hatası: $e'),
       );
     } catch (e) {
-      debugPrint('Google Play ödeme başlatılamadı: $e');
+      debugPrint('Mağaza ödemesi başlatılamadı: $e');
     }
   }
 
@@ -140,7 +164,7 @@ class PlayBilling implements BillingGateway {
             );
           }
           if (response.notFoundIDs.isNotEmpty) {
-            debugPrint('Ürün mağazada bulunamadı: ${response.notFoundIDs} (${response.error?.message ?? 'Play Console\'da tanımlı ve etkin mi?'})');
+            debugPrint('Ürün mağazada bulunamadı: ${response.notFoundIDs} (${response.error?.message ?? 'Play Console / App Store Connect\'te tanımlı ve etkin mi?'})');
           }
         }
       } catch (e) {
@@ -164,6 +188,8 @@ class PlayBilling implements BillingGateway {
       await CreditsService.instance.refresh();
       tag = CreditsService.instance.accountTag;
     }
+    // App Store hesap bağını yalnızca UUID olarak kabul eder; değilse sessizce yok sayardı.
+    if (tag != null && _ios && !_uuid.hasMatch(tag)) tag = null;
     if (tag == null) {
       return const PurchaseResult(
         PurchaseOutcome.failed,
@@ -177,10 +203,15 @@ class PlayBilling implements BillingGateway {
     _waitingProductId = product.id;
     try {
       final started = await InAppPurchase.instance.buyConsumable(
-        // Hesap numarası Google'a verilir; sunucu satın almanın bu cihaza ait olduğunu doğrular.
-        purchaseParam: GooglePlayPurchaseParam(productDetails: details, applicationUserName: tag),
-        // Tüketmeyi sunucu yapar (hak eklendikten SONRA); uygulama kendiliğinden tüketmez.
-        autoConsume: false,
+        // Hesap bağı mağazaya verilir (Google: obfuscatedAccountId, Apple: appAccountToken); sunucu
+        // satın almanın bu cihaza ait olduğunu doğrular.
+        purchaseParam: _ios
+            ? PurchaseParam(productDetails: details, applicationUserName: tag)
+            : GooglePlayPurchaseParam(productDetails: details, applicationUserName: tag),
+        // Android: tüketmeyi sunucu yapar (hak eklendikten SONRA); uygulama kendiliğinden tüketmez.
+        // iOS: eklenti bu değerin true olmasını şart koşar ama işlemi kendiliğinden BİTİRMEZ; işlem, hak
+        // eklendikten sonra [_finishLocally] ile bitirilir.
+        autoConsume: _ios,
       );
       if (!started && !completer.isCompleted) {
         // En sık sebep: önceki bir satın alma yarım kalmış (ürün "zaten sahip olunan" görünür).
@@ -195,7 +226,25 @@ class PlayBilling implements BillingGateway {
       }
     } on PlatformException catch (e) {
       debugPrint('Satın alma başlatılamadı: ${e.code} ${e.message}');
-      _complete(completer, const PurchaseResult(PurchaseOutcome.failed, 'Google Play\'e şu an ulaşılamıyor. Lütfen tekrar deneyin.'));
+      if (_ios && e.code == 'storekit_duplicate_product_object') {
+        // Bu paketin bitirilmemiş bir işlemi var (ör. ödeme alındı ama hak eklenmeden uygulama kapandı).
+        // App Store o paketi yeniden sattırmaz; önce onu tamamla.
+        final restored = await restore();
+        _complete(
+          completer,
+          restored > 0
+              ? const PurchaseResult(PurchaseOutcome.credited)
+              : const PurchaseResult(
+                  PurchaseOutcome.pending,
+                  'Önceki bir satın almanız tamamlanmayı bekliyor. Birazdan otomatik eklenecek.',
+                ),
+        );
+      } else {
+        _complete(
+          completer,
+          PurchaseResult(PurchaseOutcome.failed, '${StorePlatform.storeName}\'a şu an ulaşılamıyor. Lütfen tekrar deneyin.'),
+        );
+      }
     } catch (e) {
       debugPrint('Satın alma başlatılamadı: $e');
       _complete(completer, const PurchaseResult(PurchaseOutcome.failed, 'Satın alma başlatılamadı. Lütfen tekrar deneyin.'));
@@ -218,13 +267,24 @@ class PlayBilling implements BillingGateway {
     if (!_supported) return 0;
     try {
       if (!await InAppPurchase.instance.isAvailable()) return 0;
+      var credited = 0;
+      if (_ios) {
+        // Bitirilmemiş işlemler: ödemesi alınmış ama hakkı henüz eklenmemiş (ya da eklenmiş ama uygulama
+        // işlemi bitiremeden kapanmış) satın almalar.
+        for (final t in await SK2Transaction.unfinishedTransactions()) {
+          final id = int.tryParse(t.id);
+          if (id == null) continue;
+          final result = await _redeem(_StorePurchase(t.productId, t.id, () => SK2Transaction.finish(id)));
+          if (result.outcome == PurchaseOutcome.credited) credited++;
+        }
+        return credited;
+      }
       final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
       final response = await addition.queryPastPurchases();
-      var credited = 0;
       for (final purchase in response.pastPurchases) {
         // Yalnızca tüketilmemiş satın almalar döner, yani hepsi henüz işlenmemiş ödemelerdir.
         if (purchase.status != PurchaseStatus.purchased && purchase.status != PurchaseStatus.restored) continue;
-        final result = await _redeem(purchase);
+        final result = await _redeem(_fromDetails(purchase));
         if (result.outcome == PurchaseOutcome.credited) credited++;
       }
       return credited;
@@ -232,6 +292,12 @@ class PlayBilling implements BillingGateway {
       debugPrint('Satın almalar kontrol edilemedi: $e');
       return 0;
     }
+  }
+
+  /// Satın alma akışından gelen kaydı sunucuya gönderilecek biçime çevirir.
+  _StorePurchase _fromDetails(PurchaseDetails p) {
+    if (_ios) return _StorePurchase(p.productID, p.purchaseID ?? '', () => _finishLocally(p));
+    return _StorePurchase(p.productID, p.verificationData.serverVerificationData, () => _finishLocally(p));
   }
 
   Future<void> _onPurchases(List<PurchaseDetails> purchases) async {
@@ -247,8 +313,9 @@ class PlayBilling implements BillingGateway {
           if (waiting != null) _complete(waiting, _resultForError(p.error));
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
-          if (p.verificationData.serverVerificationData.isEmpty) continue;
-          final result = await _redeem(p);
+          final purchase = _fromDetails(p);
+          if (purchase.key.isEmpty) continue;
+          final result = await _redeem(purchase);
           if (waiting != null) {
             _complete(waiting, result);
           } else if (result.outcome == PurchaseOutcome.credited) {
@@ -258,18 +325,20 @@ class PlayBilling implements BillingGateway {
     }
   }
 
-  /// Satın almayı sunucuya doğrulatır. Aynı jeton için aynı anda tek istek gider.
-  Future<PurchaseResult> _redeem(PurchaseDetails p) async {
-    if (!isStoryPackId(p.productID)) {
+  /// Satın almayı sunucuya doğrulatır. Aynı jeton/işlem için aynı anda tek istek gider.
+  Future<PurchaseResult> _redeem(_StorePurchase p) async {
+    if (!isStoryPackId(p.productId)) {
       return const PurchaseResult(PurchaseOutcome.failed, 'Bilinmeyen ürün.');
     }
-    final token = p.verificationData.serverVerificationData;
-    if (!_redeeming.add(token)) return const PurchaseResult(PurchaseOutcome.pending);
+    final key = p.key;
+    if (!_redeeming.add(key)) return const PurchaseResult(PurchaseOutcome.pending);
     try {
-      final r = await CreditsService.instance.redeem(productId: p.productID, purchaseToken: token);
+      final r = _ios
+          ? await CreditsService.instance.redeemAppStore(productId: p.productId, transactionId: key)
+          : await CreditsService.instance.redeem(productId: p.productId, purchaseToken: key);
       switch (r.status) {
         case RedeemStatus.credited:
-          if (!r.consumed) await _consumeLocally(p);
+          if (!r.consumed) await p.finish();
           return const PurchaseResult(PurchaseOutcome.credited);
         case RedeemStatus.pending:
           return const PurchaseResult(PurchaseOutcome.pending);
@@ -280,20 +349,29 @@ class PlayBilling implements BillingGateway {
             'Ödemeniz alındı. Masal hakkınız birazdan otomatik eklenecek; eklenmezse uygulamayı yeniden açın.',
           );
         case RedeemStatus.rejected:
+          // iOS: Apple'ın iade ettiği işlemden hiçbir zaman hak gelmez; bitirilmezse her açılışta tekrar
+          // gelir ve aynı paketin yeniden satın alınmasını engeller. Diğer retlerde (ör. başka cihazın
+          // satın alması) işlem bitirilmez: sahibi olan cihaz onu hâlâ tamamlayabilmeli.
+          if (_ios && r.reason == 'canceled') await p.finish();
           return PurchaseResult(PurchaseOutcome.failed, r.message);
       }
     } finally {
-      _redeeming.remove(token);
+      _redeeming.remove(key);
     }
   }
 
-  /// Sunucu tüketemediyse ürünü uygulama tarafında tüketir (hak zaten eklendi).
-  Future<void> _consumeLocally(PurchaseDetails p) async {
+  /// Hak eklendikten sonra satın almayı mağaza tarafında kapatır: Android'de sunucu tüketemediyse ürünü
+  /// tüketir, iOS'ta işlemi bitirir. Olmazsa bir sonraki açılışta tekrar denenir (hak ikinci kez eklenmez).
+  Future<void> _finishLocally(PurchaseDetails p) async {
     try {
-      final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
-      await addition.consumePurchase(p);
+      if (_ios) {
+        await InAppPurchase.instance.completePurchase(p);
+      } else {
+        final addition = InAppPurchase.instance.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+        await addition.consumePurchase(p);
+      }
     } catch (e) {
-      debugPrint('Satın alma tüketilemedi (bir sonraki açılışta tekrar denenecek): $e');
+      debugPrint('Satın alma kapatılamadı (bir sonraki açılışta tekrar denenecek): $e');
     }
   }
 
@@ -320,9 +398,11 @@ class PlayBilling implements BillingGateway {
       );
     }
     if (code.contains('billingUnavailable') || code.contains('serviceUnavailable') || code.contains('serviceDisconnected')) {
-      return const PurchaseResult(
+      return PurchaseResult(
         PurchaseOutcome.failed,
-        'Google Play\'e şu an ulaşılamıyor. İnternet bağlantınızı ve Play Store\'u kontrol edip tekrar deneyin.',
+        StorePlatform.isApple
+            ? 'App Store\'a şu an ulaşılamıyor. İnternet bağlantınızı kontrol edip tekrar deneyin.'
+            : 'Google Play\'e şu an ulaşılamıyor. İnternet bağlantınızı ve Play Store\'u kontrol edip tekrar deneyin.',
       );
     }
     return const PurchaseResult(PurchaseOutcome.failed, 'Satın alma tamamlanamadı. Ücret alınmadı; lütfen tekrar deneyin.');

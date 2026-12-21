@@ -47,6 +47,7 @@ function fakeDb() {
   const ref = (path) => ({
     path,
     set: async (data) => store.set(path, data),
+    get: async () => ({ exists: store.has(path), data: () => structuredClone(store.get(path)) }),
   });
   return {
     store,
@@ -80,11 +81,20 @@ function fakeDb() {
   };
 }
 
-/** index.js'i sahtelerle yükler. [claude] her çağrıda cevabı döner ya da hata fırlatır. */
-function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk() } = {}) {
+// App Store testleri için gerçek bir EC anahtarı (imza üretilebilsin; Apple'a hiç gidilmez).
+const APPLE_TEST_KEY = require("node:crypto")
+  .generateKeyPairSync("ec", { namedCurve: "P-256" })
+  .privateKey.export({ type: "pkcs8", format: "pem" });
+
+/**
+ * index.js'i sahtelerle yükler. [claude] her çağrıda cevabı döner ya da hata fırlatır. [apple] App Store
+ * API'sine giden her isteğe (url, init) cevap verir; verilmezse App Store'a istek gitmesi hatadır.
+ */
+function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk(), apple = null } = {}) {
   const db = fakeDb();
   const logs = [];
   const falCalls = [];
+  const appleCalls = [];
   let claudeCalls = 0;
   const claudeRequests = [];
   const log = (...args) => logs.push(JSON.stringify(args));
@@ -104,9 +114,15 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
   Anthropic.APIError = FakeApiError;
   const realConfig = require("../config");
   const fakes = {
-    "firebase-functions/v2/https": { onCall: (opts, handler) => handler ?? opts, HttpsError: FakeHttpsError },
+    "firebase-functions/v2/https": {
+      onCall: (opts, handler) => handler ?? opts,
+      onRequest: (opts, handler) => handler ?? opts,
+      HttpsError: FakeHttpsError,
+    },
     "firebase-functions/v2/scheduler": { onSchedule: (opts, handler) => handler ?? opts },
-    "firebase-functions/params": { defineSecret: (name) => ({ name, value: () => "test-gizli-anahtar-0123456789" }) },
+    "firebase-functions/params": {
+      defineSecret: (name) => ({ name, value: () => (name === "APPLE_IAP_PRIVATE_KEY" ? APPLE_TEST_KEY : "test-gizli-anahtar-0123456789") }),
+    },
     "firebase-functions/v2": { setGlobalOptions: () => {} },
     "firebase-functions/logger": { info: log, warn: log, error: log },
     "firebase-admin/app": { initializeApp: () => {} },
@@ -116,7 +132,7 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
       FieldValue: { serverTimestamp: () => "SUNUCU_ZAMANI" },
     },
     "@anthropic-ai/sdk": { Anthropic },
-    "./config": { ...realConfig, IMAGES_ENABLED: imagesEnabled },
+    "./config": { ...realConfig, IMAGES_ENABLED: imagesEnabled, APPLE_IAP_KEY_ID: "TESTKEY123", APPLE_IAP_ISSUER_ID: "issuer-0000" },
   };
   const originalLoad = Module._load;
   Module._load = function (request, ...rest) {
@@ -134,6 +150,11 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
   }
   const originalFetch = global.fetch;
   global.fetch = async (url, options) => {
+    if (String(url).includes("api.storekit")) {
+      appleCalls.push({ url: String(url), method: options.method });
+      if (!apple) throw new Error("App Store'a beklenmeyen istek");
+      return apple(String(url), options);
+    }
     falCalls.push({ url, body: JSON.parse(options.body) });
     return fal(falCalls.length, url, options);
   };
@@ -161,6 +182,7 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
     db,
     logs,
     falCalls,
+    appleCalls,
     claudeRequests,
     claudeCalls: () => claudeCalls,
     request,
@@ -512,7 +534,7 @@ test("bildirim seli: yeni oturumlar açılsa da resim saklama ve toplam bildirim
 
 test("daha önce kullanılmış (yeniden gönderilen) App Check jetonu reddedilir: hak düşmez, Claude çağrılmaz", async () => {
   const s = load();
-  const replay = (req) => ({ ...req, app: { appId: "app", alreadyConsumed: true } });
+  const replay = (req) => ({ ...req, app: { appId: "1:123:android:abc", alreadyConsumed: true } });
   await assert.rejects(
     () => s.index.generateStory(replay(s.request())),
     (e) => e.code === "unauthenticated" && e.details?.reason === "replayed-token"
@@ -527,9 +549,18 @@ test("daha önce kullanılmış (yeniden gönderilen) App Check jetonu reddedili
       name
     );
   }
+  await assert.rejects(
+    () =>
+      s.index.redeemAppStorePurchase({
+        ...s.request({ platform: "ios", deviceId: "ab".repeat(16), productId: "masal_1", transactionId: "2000000123" }),
+        app: { appId: "1:123:ios:abc", alreadyConsumed: true },
+      }),
+    (e) => e.code === "unauthenticated" && e.details?.reason === "replayed-token",
+    "redeemAppStorePurchase"
+  );
 
   // İlk kez kullanılan jeton geçer.
-  const ok = await s.index.generateStory({ ...s.request(), app: { appId: "app", alreadyConsumed: false } });
+  const ok = await s.index.generateStory({ ...s.request(), app: { appId: "1:123:android:abc", alreadyConsumed: false } });
   assert.equal(ok.pages.length, 4);
 });
 
@@ -650,4 +681,171 @@ test("dost adı: aynı çocuk ve aynı dost türüyle art arda masallarda adlar 
     seen.add(sentFriend(s));
   }
   assert.ok(seen.size >= 5, `6 masalda ${seen.size} farklı ad`);
+});
+
+// ─── iPhone: cihaz hesabı ve App Store satın alması ───
+
+const IOS_DEVICE = "0123456789abcdef0123456789abcdef";
+const IOS_APP = { appId: "1:123:ios:abc", alreadyConsumed: false };
+const appleJws = (payload) =>
+  `${Buffer.from("{}").toString("base64url")}.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.imza`;
+const appleOk = (payload) => ({ ok: true, status: 200, text: async () => JSON.stringify({ signedTransactionInfo: appleJws(payload) }) });
+const appleStatus = (status) => ({ ok: false, status, text: async () => "" });
+
+/** iPhone'dan gelen istek (App Check jetonu iOS uygulamasından). */
+const iosRequest = (s, data = {}) => ({ ...s.request({ platform: "ios", deviceId: IOS_DEVICE, ...data }), app: IOS_APP });
+
+async function iosToken(s) {
+  const r = await s.index.getCredits(iosRequest(s));
+  return r.accountTag;
+}
+
+const appleTx = (token, extra = {}) => ({
+  transactionId: "2000000123",
+  bundleId: "com.albatixsoft.benimmasalim",
+  productId: "masal_5",
+  type: "Consumable",
+  quantity: 1,
+  appAccountToken: token,
+  purchaseDate: 1766300000000,
+  environment: "Production",
+  ...extra,
+});
+
+test("iPhone: hesap açılır (3 hediye); hesap bağı UUID; aynı kimlik Android'deki hesapla karışmaz", async () => {
+  const s = load();
+  const r = await s.index.getCredits(iosRequest(s));
+  assert.equal(r.credits.total, 3);
+  assert.match(r.accountTag, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  const android = await s.index.getCredits({ ...s.request(), auth: { uid: "uid-2" } });
+  assert.match(android.accountTag, /^[0-9a-f]{40}$/);
+  assert.equal([...s.db.store.keys()].filter((k) => /^accounts\/[^/]+$/.test(k)).length, 2);
+});
+
+test("iPhone: platform ile App Check uygulaması uyuşmazsa ya da kimlik biçimi yanlışsa hesap açılmaz", async () => {
+  const s = load();
+  await assert.rejects(
+    () => s.index.getCredits({ ...s.request({ platform: "ios", deviceId: IOS_DEVICE }), app: { appId: "1:123:android:abc" } }),
+    (e) => e.code === "invalid-argument"
+  );
+  await assert.rejects(
+    () => s.index.getCredits({ ...s.request(), app: IOS_APP }),
+    (e) => e.code === "invalid-argument",
+    "Android kimliğiyle iOS uygulamasından"
+  );
+  await assert.rejects(() => s.index.getCredits(iosRequest(s, { deviceId: "a1b2c3d4e5f60718" })), (e) => e.code === "invalid-argument");
+  assert.equal(s.account(), undefined);
+});
+
+test("App Store satın alması: Apple'a sorulur, hak bir kez eklenir; tekrar gelirse eklenmez; uygulama işlemi bitirir", async () => {
+  let token;
+  const s = load({ apple: () => appleOk(appleTx(token)) });
+  token = await iosToken(s);
+  const first = await s.index.redeemAppStorePurchase(iosRequest(s, { productId: "masal_5", transactionId: "2000000123" }));
+  assert.equal(first.status, "credited");
+  assert.equal(first.consumed, false, "App Store'da işlemi uygulama bitirir");
+  assert.equal(first.credits.paidCredits, 5);
+  assert.equal(s.appleCalls.length, 1);
+  assert.equal(s.appleCalls[0].url, "https://api.storekit.itunes.apple.com/inApps/v1/transactions/2000000123");
+
+  const again = await s.index.redeemAppStorePurchase(iosRequest(s, { productId: "masal_5", transactionId: "2000000123" }));
+  assert.equal(again.status, "already");
+  assert.equal(s.account().paidCredits, 5);
+  const purchase = [...s.db.store.entries()].find(([k]) => k.startsWith("purchases/"))[1];
+  assert.equal(purchase.store, "apple");
+  assert.equal(purchase.orderId, "2000000123");
+  assert.equal(purchase.test, false);
+  assert.ok(!s.logs.join("\n").includes("2000000123"), "işlem numarası günlüğe yazılmaz");
+});
+
+test("App Store satın alması: başka cihazın, ucuz paketin, iade edilmişin işlemi hak vermez", async () => {
+  let token;
+  let response;
+  const s = load({ apple: () => appleOk(response()) });
+  token = await iosToken(s);
+  const redeem = (productId = "masal_5") => s.index.redeemAppStorePurchase(iosRequest(s, { productId, transactionId: "2000000123" }));
+
+  response = () => appleTx("ffffffff-0000-0000-0000-000000000000");
+  await assert.rejects(redeem, (e) => e.code === "permission-denied" && e.details?.reason === "wrong-account");
+  // masal_1 alınıp masal_30 istenemez.
+  response = () => appleTx(token, { productId: "masal_1" });
+  await assert.rejects(() => redeem("masal_30"), (e) => e.code === "failed-precondition");
+  response = () => appleTx(token, { revocationDate: 1766300100000 });
+  await assert.rejects(redeem, (e) => e.code === "failed-precondition" && e.details?.reason === "canceled");
+  response = () => appleTx(token, { bundleId: "com.baska.uygulama" });
+  await assert.rejects(redeem, (e) => e.code === "failed-precondition");
+  assert.equal(s.account().paidCredits, 0);
+});
+
+test("App Store satın alması: Apple'a ulaşılamazsa hak eklenmez, 'unavailable' (uygulama işlemi bitirmez, sonra dener)", async () => {
+  const s = load({ apple: () => appleStatus(503) });
+  await iosToken(s);
+  await assert.rejects(
+    () => s.index.redeemAppStorePurchase(iosRequest(s, { productId: "masal_5", transactionId: "2000000123" })),
+    (e) => e.code === "unavailable"
+  );
+  assert.equal(s.account().paidCredits, 0);
+});
+
+test("App Store satın alması: sandbox (App Review, TestFlight) işlemi test olarak kaydedilir", async () => {
+  let token;
+  const s = load({ apple: (url) => (url.includes("sandbox") ? appleOk(appleTx(token, { environment: "Sandbox" })) : appleStatus(404)) });
+  token = await iosToken(s);
+  const r = await s.index.redeemAppStorePurchase(iosRequest(s, { productId: "masal_5", transactionId: "2000000123" }));
+  assert.equal(r.status, "credited");
+  const purchase = [...s.db.store.entries()].find(([k]) => k.startsWith("purchases/"))[1];
+  assert.equal(purchase.test, true);
+});
+
+test("App Store satın alması: Android'den, bozuk numarayla ya da bilinmeyen ürünle istenemez; Apple'a gidilmez", async () => {
+  const s = load({ apple: () => appleStatus(500) });
+  await assert.rejects(
+    () => s.index.redeemAppStorePurchase(s.request({ productId: "masal_5", transactionId: "2000000123" })),
+    (e) => e.code === "invalid-argument"
+  );
+  await assert.rejects(
+    () => s.index.redeemAppStorePurchase(iosRequest(s, { productId: "masal_5", transactionId: "12a" })),
+    (e) => e.code === "invalid-argument"
+  );
+  await assert.rejects(
+    () => s.index.redeemAppStorePurchase(iosRequest(s, { productId: "bedava_100", transactionId: "2000000123" })),
+    (e) => e.code === "invalid-argument"
+  );
+  assert.equal(s.appleCalls.length, 0);
+});
+
+test("App Store iadesi: bildirim gelince Apple'a sorulur, kullanılmamış hak geri alınır; sahte bildirim bir şey yapmaz", async () => {
+  let token;
+  let revoked = false;
+  const s = load({ apple: () => appleOk(appleTx(token, revoked ? { revocationDate: 1766300200000 } : {})) });
+  token = await iosToken(s);
+  await s.index.redeemAppStorePurchase(iosRequest(s, { productId: "masal_5", transactionId: "2000000123" }));
+  assert.equal(s.account().paidCredits, 5);
+
+  const notify = async (tx) => {
+    let status;
+    const res = { status: (c) => ((status = c), res), send: () => res };
+    const signedPayload = appleJws({
+      notificationType: "REFUND",
+      data: { bundleId: "com.albatixsoft.benimmasalim", signedTransactionInfo: appleJws(tx) },
+    });
+    await s.index.appStoreNotifications({ method: "POST", body: { signedPayload } }, res);
+    return status;
+  };
+
+  // Sahte bildirim: Apple iade demiyorsa hak geri alınmaz.
+  assert.equal(await notify(appleTx(token)), 200);
+  assert.equal(s.account().paidCredits, 5);
+  // Bizde kaydı olmayan işlem için Apple'a hiç sorulmaz.
+  const before = s.appleCalls.length;
+  assert.equal(await notify(appleTx(token, { transactionId: "999" })), 200);
+  assert.equal(s.appleCalls.length, before);
+
+  revoked = true;
+  assert.equal(await notify(appleTx(token)), 200);
+  assert.equal(s.account().paidCredits, 0);
+  // Aynı iade ikinci kez uygulanmaz.
+  assert.equal(await notify(appleTx(token)), 200);
+  const voids = [...s.db.store.entries()].filter(([k, v]) => k.includes("/ledger/") && v.type === "void");
+  assert.equal(voids.length, 1);
 });

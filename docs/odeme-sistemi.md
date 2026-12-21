@@ -135,6 +135,81 @@ yapılan satın almalardan ücret alınmaz.
 Google Cloud Console → **IAM** → `PROJE_NUMARASI-compute@developer.gserviceaccount.com` → **Rol ekle** →
 **Firebase App Check Token Verifier**. Bu rol yoksa App Check açıkken masal yazma ve satın alma çalışmaz.
 
+## iPhone (App Store)
+
+Kurallar, paketler ve güvenlik Android'le **aynıdır**; aşağıda yalnızca farklar ve kurulum var (21 Aralık 2026).
+
+### Android'deki her önlemin iOS karşılığı
+
+| Android | iOS | Nerede |
+|---|---|---|
+| Play Integrity (App Check) | App Attest, eski cihazda DeviceCheck (App Check) | `main.dart`, `ios/Runner/Runner.entitlements` |
+| Tek kullanımlık App Check jetonu + `rejectReplayedAppCheckToken` | Aynısı (`redeemAppStorePurchase`) | `index.js` |
+| ANDROID_ID → HMAC hesap numarası | Anahtar Zinciri'nde "yalnızca bu cihaz" rastgele kimlik → HMAC (önek `ios:`; Android hesaplarıyla karışmaz) | `AppDelegate.swift`, `identity.js` |
+| — | App Check jetonu Android uygulamasındansa iOS kimliği (ve tersi) reddedilir | `identity.js` → `platformMatchesApp` |
+| Satın alma Google'a sorulur (Play Developer API) | Satın alma Apple'a sorulur (App Store Server API); uygulama yalnızca işlem numarasını gönderir | `apple.js`, `redeemAppStorePurchase` |
+| `obfuscatedAccountId` = hesap numarası | `appAccountToken` = hesap numarasından UUID | `identity.js` → `appAccountTokenFor` |
+| Ucuz paketin jetonuyla büyük paket istenemez | Aynısı (Apple'ın cevabındaki ürün kimliği); başka uygulamanın işlemi (bundle id) de reddedilir | `apple.js` → `evaluateTransaction` |
+| Aynı jeton ikinci kez hak eklemez | Aynı işlem numarası ikinci kez hak eklemez (`purchases/{sha256("apple:"+işlem)}`) | `ledger.js` |
+| Sunucu ürünü tüketir | Hak eklendikten SONRA uygulama işlemi bitirir; bitirilmeyen işlem her açılışta yeniden gönderilir | `billing_service.dart` |
+| İade listesi 6 saatte bir (`syncVoidedPurchases`) | Apple iade bildirimi anında (`appStoreNotifications`) + 6 saatte bir bildirim geçmişi (`syncAppleRefunds`). Bildirime güvenilmez, işlem Apple'a yeniden sorulur | `index.js` |
+| Yetişkin sorusu yok (kullanıcı kararı) | **Ebeveyn kapısı var**: App Store "Çocuklar" kategorisi satın almadan ve dış bağlantılardan önce şart koşar | `parental_gate.dart` |
+
+Bilinen sınırlar Android'dekiyle aynıdır: iPhone **sıfırlanırsa** ya da **yeni iPhone'a** geçilirse kimlik değişir (Anahtar Zinciri
+kaydı "yalnızca bu cihaz" olduğu için yedekle taşınmaz). Kullanılmamış satın alınmış haklar `purchases` kaydından (App Store işlem
+numarası) bulunup elle taşınır. Kullanıcı Apple makbuzundaki **sipariş numarasını** (Order ID) gönderirse işlem numaraları App Store
+Server API'nin "Look Up Order ID" uç noktasıyla bulunur.
+
+Sandbox (App Review, TestFlight, test hesapları) satın almaları da kabul edilir, çünkü Apple inceleme ekibi uygulamayı sandbox'ta dener;
+bunlar `test: true` kaydedilir. TestFlight'taki testçiler ücretsiz satın alabildiği için TestFlight'a yalnızca güvenilen kişiler eklenmeli.
+
+### iOS kurulumu (bir kez, sırasıyla)
+
+1. **App Store Connect → Uygulamalar → yeni uygulama.** Paket kimliği (Bundle ID): `com.albatixsoft.benimmasalim`. Kategori: **Çocuklar**
+   (yaş aralığı seçilir).
+2. **Sözleşmeler (Business):** "Ücretli Uygulamalar Sözleşmesi" (Paid Apps Agreement) imzalanmalı, banka ve vergi bilgileri girilmeli.
+   Bunlar olmadan uygulama içi satın alma hiç çalışmaz (ürünler uygulamada görünmez).
+3. **Küçük İşletme Programı** (App Store Small Business Program) başvurusu: Apple payı %30 yerine %15 olur. Yukarıdaki fiyat tablosu %15'le
+   hesaplandı.
+4. **Uygulama içi satın almalar → 4 ürün, tür "Tüketilebilir" (Consumable):** `masal_1`, `masal_5`, `masal_10`, `masal_30` (Play'dekiyle
+   birebir aynı kimlikler). Ad, açıklama, Türkiye fiyatı ve her ürün için inceleme ekran görüntüsü girilir.
+5. **Uygulama İçi Satın Alma anahtarı:** App Store Connect → Kullanıcılar ve Erişim → Entegrasyonlar → Uygulama İçi Satın Alma → anahtar
+   oluştur. `.p8` dosyası **yalnızca bir kez** indirilebilir; güvenli bir yerde sakla.
+   - Anahtar Kimliği (Key ID) ve sayfanın üstündeki Düzenleyen Kimliği (Issuer ID) → `backend/functions/config.js`
+     (`APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`).
+   - Anahtar dosyası Secret Manager'a (`backend` klasöründe):
+     ```
+     firebase functions:secrets:set APPLE_IAP_PRIVATE_KEY --data-file AuthKey_XXXXXXXXXX.p8
+     ```
+   Bu gizli değer tanımlanmadan **hiçbir functions deploy'u yapılamaz** (Firebase, fonksiyonun istediği gizli değer yoksa deploy'u reddeder).
+   Apple anahtarı hazır olmadan Android için deploy gerekirse geçici bir değer girilebilir:
+   `echo henuz-yok | firebase functions:secrets:set APPLE_IAP_PRIVATE_KEY --data-file -`. Bu durumda App Store satın almaları
+   "şu an doğrulanamadı" cevabı alır (ödeme kaybolmaz, uygulama sonra tekrar dener); Android hiç etkilenmez.
+6. **Firebase Console → Proje ayarları → Uygulama ekle → iOS**, Bundle ID `com.albatixsoft.benimmasalim`. Sonra `frontend` klasöründe
+   `flutterfire configure` (iOS'u seç): `lib/firebase_options.dart` güncellenir, `ios/Runner/GoogleService-Info.plist` eklenir.
+7. **App Check → iOS uygulaması → App Attest** (ve **DeviceCheck**) → kaydet. DeviceCheck için Apple Developer → Keys → DeviceCheck
+   anahtarı (.p8), Anahtar Kimliği ve Ekip Kimliği (Team ID) istenir. Simülatör ve `flutter run` için debug jetonu: uygulama
+   açılınca Xcode konsolunda yazan jetonu **App Check → Manage debug tokens**'a ekle (Android'deki gibi).
+8. **Google Cloud Console → Credentials → iOS API anahtarı → Application restrictions: iOS apps** → Bundle ID'yi ekle.
+9. **Xcode** (`ios/Runner.xcworkspace`) → Runner → Signing & Capabilities: Team'i seç, **In-App Purchase** ve **App Attest**
+   yeteneklerini ekle (izin dosyası `Runner.entitlements` hazır).
+10. **Deploy:** `firebase deploy --only functions,hosting`. Yeni fonksiyonlar: `redeemAppStorePurchase`, `appStoreNotifications`,
+    `syncAppleRefunds`.
+11. **App Store Connect → Uygulama → Uygulama Bilgileri → App Store Sunucu Bildirimleri**, sürüm 2, hem Üretim hem Sandbox adresi:
+    `https://europe-west1-masal-app-35811.cloudfunctions.net/appStoreNotifications`
+12. **Sandbox test hesabı:** App Store Connect → Kullanıcılar ve Erişim → Sandbox → Test hesabı. Gerçek iPhone'da Ayarlar → App Store →
+    Sandbox Hesabı ile giriş yapılır; satın almalardan ücret alınmaz.
+
+### iPhone test senaryoları (gerçek iPhone, sandbox hesabıyla)
+1. İlk açılış: **"3 masal hakkı"** rozeti.
+2. 3 masal yaz → "Maceramı Başlat"ta paketler (fiyatlar App Store'dan) → paket seç → **ebeveyn sorusu** → yanlış cevapta yeni soru,
+   doğru cevapta App Store ödeme ekranı → "5 masal hakkınız eklendi".
+3. Uygulamayı **sil, yeniden yükle** → hediye yenilenmez; satın alınıp kullanılmamış hak durur.
+4. Ödeme ekranı açıkken uçak moduna geç → ödeme tamamlanınca/uygulama yeniden açılınca hak eklenir.
+5. Ayarlar → Ekran Süresi → "Satın Almak İçin Sor" ile ödeme → onay bekliyor → onaylanınca hak eklenir.
+6. Hakkında → "Gizlilik politikasını aç" → ebeveyn sorusu çıkar.
+7. App Store Connect'te sandbox işlemini iade et (Sandbox → Test hesabı → işlemler) → kullanılmamış hak geri alınır.
+
 ## Test senaryoları (Dahili test sürümüyle)
 1. İlk açılış: menüde **"3 masal hakkı"** rozeti.
 2. 3 masal yaz → rozet 0 → "Maceramı Başlat"ta **hak alma penceresi** (4 paket, fiyatlar Play'den).

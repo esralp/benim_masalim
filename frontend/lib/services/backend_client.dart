@@ -45,7 +45,8 @@ class BackendClient {
     Duration timeout = const Duration(seconds: 30),
     bool limitedUseAppCheckToken = false,
   }) async {
-    final deviceId = await DeviceIdentity.androidId();
+    final deviceId = await DeviceIdentity.deviceId();
+    final platform = DeviceIdentity.platform;
     for (var attempt = 0;; attempt++) {
       await ensureSignedIn();
       try {
@@ -54,7 +55,7 @@ class BackendClient {
               name,
               options: HttpsCallableOptions(timeout: timeout, limitedUseAppCheckToken: limitedUseAppCheckToken),
             )
-            .call<Object?>({...data, 'deviceId': deviceId});
+            .call<Object?>({...data, 'deviceId': deviceId, 'platform': ?platform});
         final raw = result.data;
         return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
       } on FirebaseFunctionsException catch (e) {

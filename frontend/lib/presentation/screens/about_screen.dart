@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/store_platform.dart';
 import '../widgets/magic_icon_button.dart';
 import '../widgets/magic_snack.dart';
+import '../widgets/parental_gate.dart';
 
 /// Gizlilik politikasının tam metninin adresi (HTTPS olmalı). Boşken (ya da https değilken)
 /// ekranda hiçbir bağlantı gösterilmez. Play Console'daki gizlilik politikası alanıyla AYNI olmalı.
@@ -46,9 +48,11 @@ bool isHttpsLink(String url) {
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
 
-/// Bağlantıyı uygulama içi tarayıcıda açar; açılamazsa anlaşılır bir bildirim gösterir.
+/// Bağlantıyı uygulama içi tarayıcıda açar; açılamazsa anlaşılır bir bildirim gösterir. iPhone'da (App Store
+/// Çocuklar kategorisi) uygulama dışına çıkan her bağlantıdan önce ebeveyn onayı istenir ([ParentalGate]).
 Future<void> openExternalLink(BuildContext context, String url, {Future<bool> Function(Uri uri)? openUrl}) async {
   final messenger = ScaffoldMessenger.of(context);
+  if (!await ParentalGate.check(context)) return;
   var opened = false;
   try {
     opened = await (openUrl ?? _launchExternally)(Uri.parse(url));
@@ -87,9 +91,23 @@ class AboutScreen extends StatelessWidget {
   bool get _hasPrivacyPolicy => isHttpsLink(privacyPolicyUrl);
   bool get _hasTerms => isHttpsLink(termsUrl);
 
+  // Platforma göre değişen cümleler. İçerik iki platformda da aynı gerçeği söyler; yalnızca yedekleme
+  // hizmetinin ve cihaz kimliğinin adı farklıdır.
+  static const _backupGoogle = 'Telefonunuzda Google yedeklemesi açıksa Android profilleri, başarımları ve masalları sizin '
+      'Google hesabınızdaki telefon yedeğine de ekler; uygulamayı silip yeniden yüklediğinizde ya da '
+      'yeni telefona geçtiğinizde geri gelirler. Bu yedeğe biz erişemeyiz. Yedek genellikle günde '
+      'bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.';
+  static const _backupApple = 'iPhone\'unuzda iCloud Yedekleme açıksa iPhone profilleri, başarımları ve masalları sizin '
+      'iCloud hesabınızdaki telefon yedeğine de ekler; iPhone\'u bu yedekten geri yüklediğinizde ya da yeni '
+      'iPhone\'a geçtiğinizde geri gelirler (uygulamayı silip yeniden yüklemek onları geri getirmez). Bu yedeğe '
+      'biz erişemeyiz. Yedek genellikle günde bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.';
+  static const _deviceIdGoogle = 'telefonun uygulamaya özel kimliğinden';
+  static const _deviceIdApple = 'uygulamanın bu iPhone\'da oluşturup yalnızca bu cihazda sakladığı rastgele bir kimlikten';
+
   @override
   Widget build(BuildContext context) {
     final hasContact = contactEmail.trim().isNotEmpty;
+    final apple = StorePlatform.isApple;
     return Scaffold(
       body: Stack(
         children: [
@@ -133,7 +151,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       // Uzun metin: özet her zaman görünür, ayrıntı "Devamını oku" ile açılır.
                       // Metnin kendisi değişmedi; yalnızca özet öne alındı.
-                      const _Section(
+                      _Section(
                         icon: Icons.privacy_tip_outlined,
                         title: 'Verileriniz nerede?',
                         body: 'Çocuk profilleri (ad, yaş, cinsiyet), başarımlar ve kaydedilen masallar bu telefonda '
@@ -148,17 +166,15 @@ class AboutScreen extends StatelessWidget {
                         details: 'Telefonunuz resim hizmetine bağlanmaz; herkese açık bir resim bağlantısı oluşturulmaz '
                             've sunucumuz resimleri saklamaz. Resim hizmeti gönderilen istekleri varsayılan olarak 90 güne '
                             'kadar saklayabilir; saklamamasını her istekte ayrıca bildiririz.\n\n'
-                            'Telefonunuzda Google yedeklemesi açıksa Android profilleri, başarımları ve masalları sizin '
-                            'Google hesabınızdaki telefon yedeğine de ekler; uygulamayı silip yeniden yüklediğinizde ya da '
-                            'yeni telefona geçtiğinizde geri gelirler. Bu yedeğe biz erişemeyiz. Yedek genellikle günde '
-                            'bir kez alınır; son yedekten sonra kaydedilenler geri gelmeyebilir.\n\n'
+                            '${apple ? _backupApple : _backupGoogle}\n\n'
                             'Sunucumuzda şunlar tutulur:\n'
-                            '• Masal haklarını bu telefona bağlamak için: telefonun uygulamaya özel kimliğinden geri '
+                            '• Masal haklarını bu telefona bağlamak için: ${apple ? _deviceIdApple : _deviceIdGoogle} geri '
                             'döndürülemez biçimde türetilen bir hesap numarası, kalan ücretsiz ve satın alınmış masal '
                             'hakları ve hak hareketleri. Böylece uygulama silinip yeniden yüklense de haklar korunur. '
                             'Satın alınmış hakkı olmayan hesaplar 2 yıl kullanılmazsa otomatik silinir.\n'
-                            '• Satın alırsanız: Google Play sipariş numarası, ürün ve tarih. Ödeme ve kart bilgilerinizi '
-                            'Google işler; bize gelmez. 2 yıl sonra otomatik silinir.\n'
+                            '• Satın alırsanız: ${apple ? 'App Store işlem numarası' : 'Google Play sipariş numarası'}, ürün ve '
+                            'tarih. Ödeme ve kart bilgilerinizi ${StorePlatform.company} işler; bize gelmez. 2 yıl sonra '
+                            'otomatik silinir.\n'
                             '• Kötüye kullanımı önlemek için günlük masal sayacı. Yaklaşık 8 gün sonra otomatik silinir. '
                             'Telefona verilen rastgele oturum numarasının hesap numarasıyla eşleşmesi ise 400 gün sonra '
                             'otomatik silinir.\n'
@@ -170,13 +186,16 @@ class AboutScreen extends StatelessWidget {
                             '30 gün sonra otomatik silinir.\n\n'
                             'Teknik hata kayıtlarına masal metni ve başlığı yazılmaz. Ad ya da e-posta istenmez.',
                       ),
-                      const _Section(
+                      _Section(
                         icon: Icons.auto_stories_outlined,
                         title: 'Masal hakları',
                         body: 'Uygulamayı ilk kez yükleyen her cihaza 3 ücretsiz masal hediye edilir; uygulamayı ilk '
                             'kullandığınız günden 1 ay sonra başlayarak her ay 1 ücretsiz masal daha kazanılır. Daha fazlası '
-                            'için Google Play üzerinden masal hakkı satın alınabilir. Çocuğunuzun kendi başına satın '
-                            'almaması için Play Store ayarlarından her satın almada kimlik doğrulama isteyebilirsiniz. '
+                            'için ${StorePlatform.storeName} üzerinden masal hakkı satın alınabilir. '
+                            '${apple ? 'Her satın almadan ve uygulama dışına açılan bağlantılardan önce bir ebeveyn sorusu '
+                                'sorulur. Ayrıca çocuğunuzun kendi başına satın almaması için iPhone Ayarlar → Ekran Süresi '
+                                'bölümünden uygulama içi satın almaları kapatabilirsiniz. ' : 'Çocuğunuzun kendi başına satın '
+                                'almaması için Play Store ayarlarından her satın almada kimlik doğrulama isteyebilirsiniz. '}'
                             'Kalan haklar ana menüdeki masal hakkı rozetinde görünür. Resimli masalda resimlerden biri bile '
                             'çizilemezse masal metniyle verilir ve hakkınız geri verilir.',
                       ),
@@ -193,8 +212,10 @@ class AboutScreen extends StatelessWidget {
                         body: 'Bir masalı silmek için Kütüphane\'de masalın üzerine uzun basın. Bir çocuk profilini '
                             've masallarını silmek için Profiller ekranında profilin üzerine uzun basın. '
                             'Uygulamada en az bir profil kalmak zorundadır; her şeyi silmek için uygulamayı '
-                            'telefondan kaldırabilirsiniz. Google hesabınızdaki telefon yedeğini telefonunuzun Google '
-                            'yedekleme ayarlarından yönetebilir ya da silebilirsiniz.'
+                            'telefondan kaldırabilirsiniz. '
+                            '${apple ? 'iCloud\'daki iPhone yedeğini Ayarlar → [adınız] → iCloud → iCloud Yedekleme bölümünden '
+                                'yönetebilir ya da silebilirsiniz.' : 'Google hesabınızdaki telefon yedeğini telefonunuzun Google '
+                                'yedekleme ayarlarından yönetebilir ya da silebilirsiniz.'}'
                             '${hasContact ? '\n\nSunucumuzdaki kayıtların (masal hakları, sayaçlar, bildirimler) '
                                 'silinmesini istemek için bize yazın: $contactEmail' : ''}',
                         selectable: hasContact,

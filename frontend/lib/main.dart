@@ -68,15 +68,15 @@ void main() async {
 
   // Birbirinden bağımsız açılış adımları aynı anda yürür (Android'in açılış ekranı kısa sürsün).
   await Future.wait([
-    // Firebase yalnızca yapılandırılmış platformlarda (şu an Android) başlar.
-    // iOS/macOS için `flutterfire configure` çalıştırılana kadar
-    // DefaultFirebaseOptions hata fırlatır; bunu yakalayıp uygulamayı yine açıyoruz.
+    // Firebase yalnızca yapılandırılmış platformlarda (Android ve, `flutterfire configure` ile iOS
+    // eklendikten sonra, iOS) başlar. Yapılandırılmamış platformda DefaultFirebaseOptions hata
+    // fırlatır; bunu yakalayıp uygulamayı yine açıyoruz (masal üretimi ve masal hakları çalışmaz).
     _safely('Firebase', () async {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
       // App Check: backend'e giden her isteğe "bu istek gerçek Senin Masalın
-      // uygulamasından geliyor" diyen bir jeton ekler. Release'te Google Play
-      // Integrity kullanılır; debug'da ise konsola yazılan debug jetonu
+      // uygulamasından geliyor" diyen bir jeton ekler. Release'te Android'de Google Play
+      // Integrity, iOS'ta Apple App Attest kullanılır; debug'da ise konsola yazılan debug jetonu
       // (Firebase Console > App Check'e eklenmesi gerekir) kullanılır.
       await FirebaseAppCheck.instance.activate(
         androidProvider: kReleaseMode ? AndroidProvider.playIntegrity : AndroidProvider.debug,
@@ -99,8 +99,8 @@ void main() async {
     unawaited(CreditsService.instance.refresh());
   }
 
-  // Google Play ödemeleri: uygulama açıkken tamamlanan ödemeler (ör. onay bekleyen bir ödeme sonradan
-  // onaylanınca) yakalanıp sunucuya doğrulatılır.
+  // Mağaza ödemeleri (Android: Google Play, iOS: App Store): uygulama açıkken tamamlanan ödemeler (ör. onay
+  // bekleyen bir ödeme sonradan onaylanınca) yakalanıp sunucuya doğrulatılır.
   await _safely('ödeme', () async {
     PlayBilling.instance.onBackgroundMessage = (message) {
       final messenger = rootMessengerKey.currentState;

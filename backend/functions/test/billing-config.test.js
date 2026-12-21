@@ -15,7 +15,7 @@ function functionBlock(name) {
 }
 
 test("masal üretimi ve satın alma: App Check zorunlu ve jeton TEK KULLANIMLIK (replay koruması)", () => {
-  for (const name of ["generateStory", "drawStoryPage", "redeemPurchase"]) {
+  for (const name of ["generateStory", "drawStoryPage", "redeemPurchase", "redeemAppStorePurchase"]) {
     const block = functionBlock(name);
     assert.match(block, /enforceAppCheck: ENFORCE_APP_CHECK/, name);
     assert.match(block, /consumeAppCheckToken: ENFORCE_APP_CHECK/, name);
@@ -48,13 +48,36 @@ test("satın alma: uygulamanın sözüne değil Google'a sorulur; hak, doğrulam
   assert.match(block, /Object\.hasOwn\(PRODUCTS, productId\)/, "yalnızca bilinen ürünler");
 });
 
+test("App Store satın alması: uygulamanın sözüne değil Apple'a sorulur; hak, doğrulamadan SONRA eklenir", () => {
+  const block = functionBlock("redeemAppStorePurchase");
+  const verify = block.indexOf("appStore.getTransaction(");
+  const evaluate = block.indexOf("evaluateTransaction(found.transaction");
+  const record = block.indexOf("ledger.recordPurchase(");
+  assert.ok(verify >= 0 && evaluate > verify && record > evaluate, "sıra: Apple'a sor → değerlendir → kaydet");
+  assert.match(block, /accountToken: appAccountTokenFor\(accountId\)/, "satın alma bu cihaza bağlı olmalı");
+  assert.match(block, /Object\.hasOwn\(PRODUCTS, productId\)/, "yalnızca bilinen ürünler");
+  assert.match(block, /if \(platform !== "ios"\)/, "yalnızca iPhone'dan");
+  assert.match(block, /tokenHash: appStorePurchaseDocId\(transactionId\)/);
+});
+
+test("App Store iadesi: bildirime güvenilmez, Apple'a yeniden sorulur; iki yoldan da (bildirim + 6 saatlik tarama) gelir", () => {
+  const start = source.indexOf("async function applyAppStoreRefund(");
+  const fn = source.slice(start, source.indexOf("\n}\n", start));
+  const ask = fn.indexOf("appStore.getTransaction(");
+  const apply = fn.indexOf("ledger.applyVoidedPurchases(");
+  assert.ok(start >= 0 && ask >= 0 && apply > ask, "önce Apple'a sor, sonra hakkı geri al");
+  assert.match(fn, /revocationDate/);
+  assert.match(functionBlock("appStoreNotifications"), /applyAppStoreRefund\(transactionId\)/);
+  assert.match(source, /exports\.syncAppleRefunds = onSchedule\(/);
+});
+
 test("eski günlük kota fonksiyonu (getQuota) kaldırıldı; iadeler düzenli kontrol ediliyor", () => {
   assert.doesNotMatch(source, /exports\.getQuota/);
   assert.match(source, /exports\.syncVoidedPurchases = onSchedule\(/);
 });
 
-test("günlükler satın alma jetonunu ya da cihaz kimliğini yazmaz", () => {
+test("günlükler satın alma jetonunu, App Store işlem numarasını ya da cihaz kimliğini yazmaz", () => {
   for (const call of source.matchAll(/logger\.(info|warn|error)\(([^;]*?)\);/gs)) {
-    assert.doesNotMatch(call[2], /purchaseToken|deviceId|tokenHash/, call[0].slice(0, 120));
+    assert.doesNotMatch(call[2], /purchaseToken|deviceId|tokenHash|transactionId|accountToken/, call[0].slice(0, 120));
   }
 });

@@ -25,7 +25,11 @@ function loadIndex() {
     runTransaction: async (fn) => fn({ get: async () => ({ exists: false, get: () => 0 }), set: () => {} }),
   };
   const fakes = {
-    "firebase-functions/v2/https": { onCall: (opts, handler) => handler ?? opts, HttpsError: FakeHttpsError },
+    "firebase-functions/v2/https": {
+      onCall: (opts, handler) => handler ?? opts,
+      onRequest: (opts, handler) => handler ?? opts,
+      HttpsError: FakeHttpsError,
+    },
     "firebase-functions/v2/scheduler": { onSchedule: (opts, handler) => handler ?? opts },
     "firebase-functions/params": { defineSecret: (name) => ({ name, value: () => "test-gizli-anahtar-0123456789" }) },
     "firebase-functions/v2": { setGlobalOptions: () => {} },

@@ -14,7 +14,7 @@
  * korumayı AÇIK bırakır (hata durumunda güvenli taraf).
  *
  * Kapalıyken de kimlik doğrulama (anonim oturum), masal hakları, günlük frenler ve Anthropic
- * harcama limiti geçerlidir. Satın alma doğrulaması (Google Play) her zaman sunucuda yapılır.
+ * harcama limiti geçerlidir. Satın alma doğrulaması (Google Play, App Store) her zaman sunucuda yapılır.
  */
 function appCheckEnforced(env = process.env) {
   return env.APP_CHECK_ENFORCEMENT !== "off";
@@ -62,4 +62,26 @@ const IMAGES_ENABLED = true;
  */
 const IMAGE_MODEL = "flux3-klein";
 
-module.exports = { IMAGES_ENABLED, IMAGE_MODEL, appCheckEnforced, positiveIntFromEnv, dailyStoryLimitPerUser };
+/**
+ * App Store satın alma doğrulaması (apple.js) için anahtar bilgileri. GİZLİ DEĞİLDİR (anahtarın kendisi
+ * değil, adı); anahtar dosyası (.p8) Secret Manager'da APPLE_IAP_PRIVATE_KEY olarak durur.
+ *
+ * Nereden: App Store Connect → Kullanıcılar ve Erişim → Entegrasyonlar → Uygulama İçi Satın Alma.
+ * - APPLE_IAP_KEY_ID: anahtarın "Anahtar Kimliği" (10 karakter, ör. "2X9R4HXF34")
+ * - APPLE_IAP_ISSUER_ID: sayfanın üstündeki "Düzenleyen Kimliği" (UUID)
+ *
+ * Boşken App Store satın almaları "şu an doğrulanamadı" cevabı alır; ödeme kaybolmaz, uygulama
+ * daha sonra tekrar dener (Google Play'de servis hesabı izni eksikken olanla aynı).
+ */
+const APPLE_IAP_KEY_ID = "";
+const APPLE_IAP_ISSUER_ID = "";
+
+module.exports = {
+  IMAGES_ENABLED,
+  IMAGE_MODEL,
+  APPLE_IAP_KEY_ID,
+  APPLE_IAP_ISSUER_ID,
+  appCheckEnforced,
+  positiveIntFromEnv,
+  dailyStoryLimitPerUser,
+};

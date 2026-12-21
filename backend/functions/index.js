@@ -1,4 +1,4 @@
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const { setGlobalOptions } = require("firebase-functions/v2");
@@ -9,13 +9,22 @@ const { Anthropic } = require("@anthropic-ai/sdk");
 const crypto = require("node:crypto");
 const { validateStoryInput, validateRequestId, validateReportImages } = require("./validation");
 const { dayKey } = require("./time");
-const { IMAGES_ENABLED, appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
+const { IMAGES_ENABLED, APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID, appCheckEnforced, dailyStoryLimitPerUser } = require("./config");
 const { shapeOf } = require("./logsafe");
 const { IMAGE_DATA_URI, MAX_IMAGE_CHARS, canonicalImage, drawPageImage } = require("./images");
 const { sealTicket, openTicket } = require("./tickets");
 const { PRODUCTS } = require("./credits");
-const { validateDeviceId, accountIdFor, purchaseDocId } = require("./identity");
+const {
+  validatePlatform,
+  validateDeviceId,
+  platformMatchesApp,
+  accountIdFor,
+  appAccountTokenFor,
+  purchaseDocId,
+  appStorePurchaseDocId,
+} = require("./identity");
 const { createPlayClient, evaluatePurchase, PlayApiError } = require("./play");
+const { createAppStoreClient, evaluateTransaction, refundedTransactionIdFrom, AppStoreApiError } = require("./apple");
 const { createLedger, REQUEST_RETENTION_DAYS } = require("./ledger");
 const { PAGE_COUNT, SYSTEM_PROMPT, STORY_SCHEMA, pickArc, buildUserPrompt, balancePages, pageWordCounts } = require("./story");
 const { pickAppearance, resolveCharacterDescription } = require("./appearance");
@@ -32,6 +41,9 @@ const falApiKey = defineSecret("FAL_API_KEY");
 // Uzun, rastgele bir değer olmalı ve ASLA değiştirilmemeli: değişirse bütün hesaplar (haklar,
 // satın alınmış masallar) sıfırlanır.
 const accountIdSalt = defineSecret("ACCOUNT_ID_SALT");
+// App Store Server API anahtarı (.p8 dosyasının içeriği). Anahtar kimliği ve düzenleyen kimliği
+// config.js'te. Bkz. apple.js ve docs/odeme-sistemi.md.
+const appleIapPrivateKey = defineSecret("APPLE_IAP_PRIVATE_KEY");
 
 // Fonksiyonun Google tarafındaki zaman aşımı. Aşağıdaki REQUEST_DEADLINE_MS
 // bundan KÜÇÜK olmak zorunda (bkz. generateStory).
@@ -110,6 +122,10 @@ const ledger = createLedger({
 
 const play = createPlayClient();
 
+const appStore = createAppStoreClient({
+  getCredentials: () => ({ keyId: APPLE_IAP_KEY_ID, issuerId: APPLE_IAP_ISSUER_ID, privateKey: appleIapPrivateKey.value() }),
+});
+
 /**
  * Tek kullanımlık App Check jetonu daha önce kullanılmışsa (yakalanıp yeniden gönderilmişse) isteği
  * reddeder. Firebase kullanılmış jetonu kendisi REDDETMEZ; yalnızca `request.app.alreadyConsumed`
@@ -124,11 +140,21 @@ function rejectReplayedAppCheckToken(request) {
   }
 }
 
-/** İsteği yapan oturumu ve cihaz hesabını belirler (bkz. identity.js). */
+/**
+ * İsteği yapan oturumu ve cihaz hesabını belirler (bkz. identity.js). Android ve iOS kimlikleri ayrı
+ * hesaplara düşer. App Check jetonu hangi uygulamadan (Android/iOS) geldiğini söylüyorsa, isteğin
+ * söylediği platform onunla aynı olmalı: Android uygulamasından iPhone kimliğiyle (ya da tersi) hesap
+ * açılamaz.
+ */
 function resolveAccount(request) {
   const uid = requireUser(request);
-  const deviceId = validateDeviceId(request.data?.deviceId);
-  return { uid, accountId: accountIdFor(deviceId, accountIdSalt.value()) };
+  const platform = validatePlatform(request.data?.platform);
+  if (!platformMatchesApp(platform, request.app?.appId)) {
+    logger.warn("Platform uyuşmazlığı reddedildi", { uid, platform });
+    throw new HttpsError("invalid-argument", "Cihaz doğrulanamadı. Uygulamayı güncelleyip tekrar deneyin.");
+  }
+  const deviceId = validateDeviceId(request.data?.deviceId, platform);
+  return { uid, platform, accountId: accountIdFor(deviceId, accountIdSalt.value(), platform) };
 }
 
 /**
@@ -508,9 +534,11 @@ exports.drawStoryPage = onCall(
  * sunucu satın almayı doğrularken bunun bu cihaza ait olduğunu kontrol eder.
  */
 exports.getCredits = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, secrets: [accountIdSalt] }, async (request) => {
-  const { uid, accountId } = resolveAccount(request);
+  const { uid, platform, accountId } = resolveAccount(request);
   const credits = await ledger.getOrCreateAccount(accountId, uid);
-  return { credits, accountTag: accountId, products: Object.keys(PRODUCTS) };
+  // iOS'ta hesap bağı Apple'a UUID olarak verilir (appAccountToken); bkz. redeemAppStorePurchase.
+  const accountTag = platform === "ios" ? appAccountTokenFor(accountId) : accountId;
+  return { credits, accountTag, products: Object.keys(PRODUCTS) };
 });
 
 const PURCHASE_TOKEN = /^[A-Za-z0-9._:\-]{10,1000}$/;
@@ -611,6 +639,167 @@ exports.syncVoidedPurchases = onSchedule(
       logger.info("İadeler kontrol edildi", { seen: voided.length, applied });
     } catch (e) {
       logger.error("İadeler kontrol edilemedi", { kind: e.kind, status: e.status, message: e.message });
+    }
+  }
+);
+
+const APPLE_TRANSACTION_ID = /^[0-9]{1,20}$/;
+
+/**
+ * App Store satın almasını doğrular ve masal hakkı olarak ekler (redeemPurchase'ın iOS karşılığı;
+ * güvenlik kuralları aynı).
+ *
+ * Uygulama yalnızca işlem numarasını gönderir; sunucu işlemi Apple'a sorar (App Store Server API).
+ * Uygulama kimliği, ürün, hesap bağı (appAccountToken) ve iade durumu Apple'ın cevabından kontrol edilir.
+ * Aynı işlem numarası ikinci kez hak EKLEMEZ (ağ kopup uygulama tekrar denese de güvenli). App Store'da
+ * ürünü tüketmek uygulamanın işidir: cevap her zaman `consumed: false` döner, uygulama işlemi bitirir.
+ */
+exports.redeemAppStorePurchase = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    consumeAppCheckToken: ENFORCE_APP_CHECK,
+    secrets: [accountIdSalt, appleIapPrivateKey],
+  },
+  async (request) => {
+    rejectReplayedAppCheckToken(request);
+    const { uid, platform, accountId } = resolveAccount(request);
+    if (platform !== "ios") {
+      throw new HttpsError("invalid-argument", "Bu satın alma bu cihazda doğrulanamaz.");
+    }
+    const productId = request.data?.productId;
+    const transactionId = request.data?.transactionId;
+    if (typeof productId !== "string" || !Object.hasOwn(PRODUCTS, productId)) {
+      throw new HttpsError("invalid-argument", "Bilinmeyen ürün.");
+    }
+    if (typeof transactionId !== "string" || !APPLE_TRANSACTION_ID.test(transactionId)) {
+      throw new HttpsError("invalid-argument", "Satın alma bilgisi geçersiz.");
+    }
+
+    let found;
+    try {
+      found = await appStore.getTransaction(transactionId);
+    } catch (e) {
+      if (e instanceof AppStoreApiError && e.kind === "not-found") {
+        throw new HttpsError("not-found", "Satın alma bulunamadı.", { reason: "not-found" });
+      }
+      // Kurulum eksikse (anahtar tanımlı değil) ya da Apple'a ulaşılamıyorsa: ödeme Apple'da duruyor;
+      // uygulama işlemi bitirmez, daha sonra tekrar dener, hak kaybolmaz.
+      logger.error("App Store satın alması doğrulanamadı", { kind: e.kind, status: e.status, message: e.message });
+      throw new HttpsError("unavailable", "Ödemeniz şu an doğrulanamadı. Hakkınız birazdan otomatik eklenecek.", {
+        reason: "verify-unavailable",
+      });
+    }
+
+    const evaluation = evaluateTransaction(found.transaction, {
+      accountToken: appAccountTokenFor(accountId),
+      productId,
+      transactionId,
+      environment: found.environment,
+    });
+    if (evaluation.status === "wrong-account") {
+      throw new HttpsError("permission-denied", "Bu satın alma başka bir cihaza ait.", { reason: "wrong-account" });
+    }
+    if (evaluation.status !== "ok") {
+      throw new HttpsError("failed-precondition", "Ödeme tamamlanmamış görünüyor.", { reason: evaluation.status });
+    }
+
+    const result = await ledger.recordPurchase({
+      accountId,
+      uid,
+      productId,
+      tokenHash: appStorePurchaseDocId(transactionId),
+      evaluation,
+      allowCreate: true,
+      store: "apple",
+    });
+
+    logger.info("App Store satın alması işlendi", {
+      uid,
+      productId,
+      alreadyRedeemed: result.alreadyRedeemed,
+      test: evaluation.test,
+    });
+    return { status: result.alreadyRedeemed ? "already" : "credited", consumed: false, credits: result.credits };
+  }
+);
+
+/**
+ * Bildirimde adı geçen iade edilmiş App Store işlemini uygular. Bildirime GÜVENİLMEZ: işlem bizde kayıtlıysa
+ * Apple'a yeniden sorulur; Apple iade tarihini söylüyorsa kullanılmamış hak geri alınır (aynı iade iki kez
+ * uygulanmaz, bkz. ledger.applyVoidedPurchases). Uygulanırsa true.
+ */
+async function applyAppStoreRefund(transactionId) {
+  const hash = appStorePurchaseDocId(transactionId);
+  const snap = await db.doc(`purchases/${hash}`).get();
+  // Bizde kaydı olmayan ya da zaten uygulanmış iade için Apple'a hiç sorulmaz (sahte bildirimler maliyet çıkarmasın).
+  if (!snap.exists || snap.data().voided === true) return false;
+  const { transaction } = await appStore.getTransaction(transactionId);
+  const revokedAt = Number(transaction?.revocationDate);
+  if (String(transaction?.transactionId) !== transactionId || !revokedAt) return false;
+  const applied = await ledger.applyVoidedPurchases(
+    [{ purchaseToken: `apple:${transactionId}`, voidedTimeMillis: revokedAt }],
+    purchaseDocId
+  );
+  return applied > 0;
+}
+
+/**
+ * App Store Server Notifications (sürüm 2) adresi. App Store Connect → Uygulama → Uygulama Bilgileri →
+ * "App Store Sunucu Bildirimleri" alanına bu fonksiyonun adresi yazılır. Yalnızca iade bildirimleriyle
+ * ilgilenilir; iade Apple'a yeniden sorularak uygulanır (bkz. applyAppStoreRefund). Apple 200 dışındaki
+ * cevaplarda bildirimi bir süre sonra tekrar gönderir; geçici hatada 500 döner.
+ */
+exports.appStoreNotifications = onRequest(
+  { secrets: [appleIapPrivateKey], maxInstances: 2, timeoutSeconds: 60, memory: "256MiB" },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).send("");
+      return;
+    }
+    const signedPayload = req.body?.signedPayload;
+    const transactionId = refundedTransactionIdFrom(signedPayload);
+    if (!transactionId) {
+      // İade dışındaki bildirimler (ör. TEST, CONSUMPTION_REQUEST) ve okunamayanlar: alındı de, bir şey yapma.
+      res.status(200).send("");
+      return;
+    }
+    try {
+      const applied = await applyAppStoreRefund(transactionId);
+      logger.info("App Store iade bildirimi işlendi", { applied });
+      res.status(200).send("");
+    } catch (e) {
+      logger.error("App Store iade bildirimi işlenemedi", { kind: e.kind, status: e.status, message: e.message });
+      res.status(500).send("");
+    }
+  }
+);
+
+/**
+ * Bildirim adresine ulaşamamış iadeler için yedek: 6 saatte bir App Store'un iade bildirimi geçmişi
+ * taranır (Google'daki syncVoidedPurchases'ın karşılığı). Aynı iade iki kez uygulanmaz.
+ */
+exports.syncAppleRefunds = onSchedule(
+  { schedule: "every 6 hours", timeZone: "Europe/Istanbul", timeoutSeconds: 300, secrets: [appleIapPrivateKey] },
+  async () => {
+    if (!APPLE_IAP_KEY_ID || !APPLE_IAP_ISSUER_ID) {
+      logger.warn("App Store anahtarı tanımlı değil; iadeler kontrol edilmedi (config.js)");
+      return;
+    }
+    const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    try {
+      const notifications = await appStore.listRefundNotifications(since);
+      const ids = new Set(notifications.map((n) => refundedTransactionIdFrom(n)).filter(Boolean));
+      let applied = 0;
+      for (const id of ids) {
+        try {
+          if (await applyAppStoreRefund(id)) applied++;
+        } catch (e) {
+          logger.error("App Store iadesi uygulanamadı", { kind: e.kind, status: e.status, message: e.message });
+        }
+      }
+      logger.info("App Store iadeleri kontrol edildi", { seen: ids.size, applied });
+    } catch (e) {
+      logger.error("App Store iadeleri kontrol edilemedi", { kind: e.kind, status: e.status, message: e.message });
     }
   }
 );

@@ -282,4 +282,42 @@ void main() {
       expect(find.textContaining('$reportDays gün saklanır'), findsOneWidget);
     });
   });
+
+  group('iPhone', () {
+    final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    testWidgets('yedekleme iCloud, satın alma App Store; Google ve Play Store geçmez', (tester) async {
+      await _pumpAbout(tester, url: _policy, email: 'a@b.c');
+      await _expandData(tester);
+      final all = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? t.textSpan?.toPlainText() ?? '').join('\n');
+      final selectable = tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+          .join('\n');
+      final text = '$all\n$selectable';
+      expect(text, contains('iCloud'));
+      expect(text, contains('App Store işlem numarası'));
+      expect(text, contains('App Store üzerinden masal hakkı'));
+      expect(text, contains('ebeveyn sorusu'));
+      expect(text, isNot(contains('Google')));
+      expect(text, isNot(contains('Play Store')));
+      // Saklama süreleri platformdan bağımsız aynı kalır.
+      expect(text, contains('2 yıl sonra otomatik silinir'));
+    }, variant: ios);
+
+    testWidgets('gizlilik politikası bağlantısı ebeveyn sorusundan geçmeden AÇILMAZ', (tester) async {
+      final opened = <Uri>[];
+      await _pumpAbout(tester, url: _policy, open: (u) async {
+        opened.add(u);
+        return true;
+      });
+      await _scrollTo(tester, find.text('Gizlilik politikasını aç'));
+      await tester.tap(find.text('Gizlilik politikasını aç'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ebeveyn onayı'), findsOneWidget);
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+    }, variant: ios);
+  });
 }

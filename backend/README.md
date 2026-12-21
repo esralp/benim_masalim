@@ -10,13 +10,16 @@ Backend şu Cloud Function'lardan oluşur:
   (3 hoş geldin masalı).
 - `redeemPurchase`: Google Play satın almasını Google'a sorarak doğrular, hak ekler, ürünü tüketir.
 - `syncVoidedPurchases`: 6 saatte bir iade edilen satın almaları kontrol eder (kullanılmamış hak geri alınır).
+- `redeemAppStorePurchase`: App Store (iPhone) satın almasını Apple'a sorarak doğrular, hak ekler (`redeemPurchase`'ın iOS karşılığı).
+- `appStoreNotifications`: Apple'ın iade bildirimlerini alır (HTTP adresi; App Store Connect'e yazılır). İade Apple'a yeniden sorularak uygulanır.
+- `syncAppleRefunds`: 6 saatte bir App Store iade bildirimi geçmişini tarar (bildirim adresine ulaşamamış iadeler için yedek).
 - `reportStory`: Kullanıcının bildirdiği uygunsuz masalları Firestore'a kaydeder
   (kullanıcı başına günde en fazla 10 bildirim).
 
 Masal hakları ve ödeme sisteminin kuralları, güvenliği ve kurulumu: **`docs/odeme-sistemi.md`**.
 
 Hepsi sadece **giriş yapmış** (Firebase anonim giriş) ve **App Check'ten geçen**
-(yani Play Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder. Masal yazdırma ve satın
+(yani Play Store'daki ya da App Store'daki gerçek uygulamamızdan gelen) istekleri kabul eder. Masal yazdırma ve satın
 alma çağrılarında App Check jetonu tek kullanımlıktır. Firebase daha önce kullanılmış bir jetonu
 kendisi reddetmez, yalnızca `request.app.alreadyConsumed` ile işaretler; reddi
 `rejectReplayedAppCheckToken` (index.js) yapar. Yeni bir korumalı fonksiyon eklenirse ilk satırına bu

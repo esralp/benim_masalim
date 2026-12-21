@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/billing_service.dart';
 import '../../services/credits_service.dart';
+import '../../services/store_platform.dart';
 import '../../utils/turkish_date.dart';
 import '../../utils/turkish_number.dart';
 import '../widgets/credits_paywall.dart';
@@ -44,7 +45,7 @@ class CreditsScreen extends StatefulWidget {
 class _CreditsScreenState extends State<CreditsScreen> {
   bool _loading = true;
   bool _busy = false;
-  /// null: Google Play'den yükleniyor; boş: mağaza kullanılamıyor ya da paket yok.
+  /// null: mağazadan yükleniyor; boş: mağaza kullanılamıyor ya da paket yok.
   List<StoreProduct>? _products;
 
   BillingGateway get _billing => widget.billing ?? PlayBilling.gateway;
@@ -139,8 +140,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
                             '• Önce bu ayın ücretsiz masalı, sonra hediye masallar, en son satın aldığınız masallar '
                             'kullanılır.\n'
                             '• Masal yazılamazsa kullanılan hak otomatik olarak geri verilir.\n'
-                            '• Çocuğunuzun kendi başına satın almaması için Play Store → Ayarlar → Kimlik doğrulama '
-                            'bölümünden her satın almada parola ya da parmak izi istenmesini açabilirsiniz.\n'
+                            '• Çocuğunuzun kendi başına satın almaması için ${StorePlatform.purchaseProtectionHint}.'
+                            '${StorePlatform.isApple ? ' Ayrıca her satın almadan önce uygulama bir ebeveyn sorusu sorar.' : ''}\n'
                             '• Haklarınız bu telefona bağlıdır; uygulamayı silip yeniden yükleseniz de korunur. '
                             'Telefonu sıfırlarsanız ya da yeni telefona geçerseniz kullanılmamış satın alınmış '
                             'haklarınız için bize yazın: ${widget.contactEmail}',
@@ -233,7 +234,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _bodyText('Bir paket seçebilirsiniz; her masal için 1 hak kullanılır. Ödeme Google Play ile yapılır.'),
+          _bodyText('Bir paket seçebilirsiniz; her masal için 1 hak kullanılır. Ödeme ${StorePlatform.storeName} ile yapılır.'),
           const SizedBox(height: 14),
           if (products == null)
             const Padding(

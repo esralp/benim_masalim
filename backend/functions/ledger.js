@@ -5,7 +5,8 @@
 // Veri modeli
 //   accounts/{hesap}            Cihaz hesabı: hoş geldin hakkı, satın alınan haklar, aylık hak dönemi.
 //   accounts/{hesap}/ledger/{id} Hareket kaydı (hediye, harcama, iade, satın alma, geri alma). Destek için.
-//   purchases/{jeton-hash}      Google Play satın alması: bir jeton yalnızca BİR kez hak olarak eklenir.
+//   purchases/{jeton-hash}      Google Play ya da App Store satın alması: bir jeton/işlem numarası yalnızca
+//                               BİR kez hak olarak eklenir.
 //   uidBindings/{uid}           Anonim oturum → hesap bağı: tek bir oturum farklı cihaz kimlikleri
 //                               deneyerek yeni hesaplar açamaz.
 //   usage/{gün}, usage/{gün}/devices/{hesap}   Günlük sayaçlar (kötüye kullanım freni).
@@ -424,11 +425,11 @@ function createLedger({
   }
 
   /**
-   * Doğrulanmış bir Google Play satın almasını hak olarak ekler. Aynı jeton ikinci kez gelirse
+   * Doğrulanmış bir Google Play ya da App Store satın almasını hak olarak ekler. Aynı jeton ikinci kez gelirse
    * hak EKLENMEZ (alreadyRedeemed). [allowCreate] false ise (Google ürünü zaten tüketilmiş
    * gösteriyorsa) yalnızca daha önce bizde kaydı olan jeton kabul edilir.
    */
-  async function recordPurchase({ accountId, uid, productId, tokenHash, evaluation, allowCreate }) {
+  async function recordPurchase({ accountId, uid, productId, tokenHash, evaluation, allowCreate, store = "google" }) {
     const perUnit = credits.PRODUCTS[productId];
     if (!perUnit) throw new HttpsError("invalid-argument", "Bilinmeyen ürün.");
     return db.runTransaction(async (tx) => {
@@ -467,6 +468,8 @@ function createLedger({
 
       tx.set(purchaseRef(tokenHash), {
         accountId,
+        // Hangi mağaza: "google" (Play) ya da "apple" (App Store). orderId Apple'da işlem numarasıdır.
+        store: store === "apple" ? "apple" : "google",
         productId,
         orderId: evaluation.orderId || "",
         quantity: evaluation.quantity,

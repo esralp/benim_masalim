@@ -9,11 +9,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'backend_client.dart';
 import 'device_identity.dart';
 
-/// Google Play'deki tek masallık ürün (Play Console'da aynı kimlikle, "tek seferlik ürün" olarak
-/// oluşturulmalı; fiyatı Play Console'dan değiştirilir, uygulamada sabit fiyat YOKTUR).
+/// Tek masallık ürün. Google Play'de "tek seferlik ürün", App Store'da "tüketilebilir" (Consumable)
+/// olarak aynı kimlikle oluşturulmalı; fiyat mağazadan değiştirilir, uygulamada sabit fiyat YOKTUR.
 const String kStoryProductId = 'masal_1';
 
-/// Satın alınabilen bir masal paketi: Google Play ürün kimliği ve verdiği masal hakkı.
+/// Satın alınabilen bir masal paketi: mağazadaki ürün kimliği (Play ve App Store'da aynı) ve verdiği masal hakkı.
 @immutable
 class StoryPack {
   final String id;
@@ -23,8 +23,8 @@ class StoryPack {
 }
 
 /// Satın alma ekranındaki paketler, ekranda görünme sırasıyla. Kimlikler ve sayılar sunucudaki
-/// `PRODUCTS` (backend/functions/credits.js) ile aynı olmalı; fiyatlar yalnızca Play Console'dadır.
-/// Play'de bulunmayan ya da etkin olmayan paket ekranda gösterilmez.
+/// `PRODUCTS` (backend/functions/credits.js) ile aynı olmalı; fiyatlar yalnızca Play Console'da ve App Store
+/// Connect'tedir. Mağazada bulunmayan ya da etkin olmayan paket ekranda gösterilmez.
 const List<StoryPack> kStoryPacks = [
   StoryPack(kStoryProductId, 1),
   StoryPack('masal_5', 5),
@@ -116,7 +116,7 @@ enum RedeemStatus {
   /// Ödeme henüz tamamlanmadı (ör. nakit ödeme); tamamlanınca eklenecek.
   pending,
 
-  /// Geçici sorun (internet, sunucu): ödeme Google'da duruyor, daha sonra tekrar denenecek.
+  /// Geçici sorun (internet, sunucu): ödeme mağazada duruyor, daha sonra tekrar denenecek.
   retryLater,
 
   /// Kalıcı ret (geçersiz, iptal edilmiş, başka cihaza ait...): tekrar denemek işe yaramaz.
@@ -127,11 +127,15 @@ enum RedeemStatus {
 class RedeemResult {
   final RedeemStatus status;
 
-  /// Google tarafında tüketildi mi; false ise uygulama kendi tarafında tüketmeli.
+  /// Mağaza tarafında tüketildi mi; false ise uygulama kendi tarafında tüketmeli (App Store'da her zaman
+  /// false: işlemi uygulama bitirir).
   final bool consumed;
   final String? message;
 
-  const RedeemResult(this.status, {this.consumed = false, this.message});
+  /// Retlerde sunucunun söylediği sebep (ör. "wrong-account", "canceled").
+  final String? reason;
+
+  const RedeemResult(this.status, {this.consumed = false, this.message, this.reason});
 }
 
 /// Masal haklarının uygulamadaki tek kaynağı. Değer sunucudan gelir; menüdeki rozet, haklar ekranı ve
@@ -154,8 +158,8 @@ class CreditsService {
   /// "yükleniyor" görünümünde bekler.
   final ValueNotifier<bool> loading = ValueNotifier<bool>(false);
 
-  /// Google Play satın almasında hesap numarası olarak verilir (obfuscatedAccountId); sunucu satın
-  /// almanın bu cihaza ait olduğunu bununla doğrular.
+  /// Satın almada mağazaya verilen hesap bağı: Google Play'de hesap numarası (obfuscatedAccountId),
+  /// App Store'da UUID (appAccountToken). Sunucu satın almanın bu cihaza ait olduğunu bununla doğrular.
   String? accountTag;
 
   Future<CreditsState?>? _inFlight;
@@ -251,9 +255,17 @@ class CreditsService {
   }
 
   /// Google Play satın almasını sunucuya doğrulatır ve hak olarak ekletir.
-  Future<RedeemResult> redeem({required String productId, required String purchaseToken}) async {
+  Future<RedeemResult> redeem({required String productId, required String purchaseToken}) =>
+      _redeem('redeemPurchase', {'productId': productId, 'purchaseToken': purchaseToken});
+
+  /// App Store satın almasını sunucuya doğrulatır ve hak olarak ekletir. Uygulama yalnızca işlem
+  /// numarasını gönderir; sunucu işlemi Apple'a sorar.
+  Future<RedeemResult> redeemAppStore({required String productId, required String transactionId}) =>
+      _redeem('redeemAppStorePurchase', {'productId': productId, 'transactionId': transactionId});
+
+  Future<RedeemResult> _redeem(String function, Map<String, Object?> args) async {
     try {
-      final data = await _call('redeemPurchase', {'productId': productId, 'purchaseToken': purchaseToken}, limitedUse: true);
+      final data = await _call(function, args, limitedUse: true);
       apply(data['credits']);
       switch (data['status']) {
         case 'credited':
@@ -270,9 +282,11 @@ class CreditsService {
         case 'failed-precondition':
         case 'permission-denied':
         case 'invalid-argument':
+          final reason = BackendClient.reasonOf(e);
           return RedeemResult(
             RedeemStatus.rejected,
-            message: BackendClient.reasonOf(e) == 'wrong-account'
+            reason: reason,
+            message: reason == 'wrong-account'
                 ? 'Bu satın alma başka bir cihazda yapılmış. O cihazda uygulamayı açınca tamamlanır.'
                 : 'Bu satın alma doğrulanamadı. Ödeme tamamlanmadıysa ücret alınmaz; sorun sürerse bize yazın.',
           );

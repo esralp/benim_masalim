@@ -3,9 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/billing_service.dart';
 import '../../services/credits_service.dart';
+import '../../services/store_platform.dart';
 import '../../utils/turkish_date.dart';
 import 'magic_dialog.dart';
 import 'magic_snack.dart';
+import 'parental_gate.dart';
 import 'story_pack_list.dart';
 
 const _inkSoft = Color(0xFF6D4C41);
@@ -13,9 +15,13 @@ const _gold = Color(0xFFD9B45C);
 
 /// Masal hakkı bittiğinde gösterilen pencere ve satın alma akışı.
 ///
-/// Akış: paket seçme penceresi (paketler ve fiyatlar Google Play'den) → Google Play ödeme ekranı → sunucu
-/// doğrulaması → hak eklendi. (Yetişkin sorusu kullanıcının kararıyla kaldırıldı; ödemeyi Google Play'in
-/// kendi ekranı onaylatır. Ebeveynler Play Store ayarlarından her satın almada kimlik doğrulama isteyebilir.)
+/// Akış: paket seçme penceresi (paketler ve fiyatlar mağazadan) → [iPhone'da ebeveyn kapısı] → mağazanın
+/// ödeme ekranı → sunucu doğrulaması → hak eklendi.
+///
+/// Android: yetişkin sorusu kullanıcının kararıyla kaldırıldı; ödemeyi Google Play'in kendi ekranı
+/// onaylatır. Ebeveynler Play Store ayarlarından her satın almada kimlik doğrulama isteyebilir.
+/// iPhone: uygulama App Store "Çocuklar" kategorisinde; Apple satın almadan önce ebeveyn kapısını şart
+/// koşar ([ParentalGate]).
 class CreditsPaywall {
   CreditsPaywall._();
 
@@ -31,10 +37,14 @@ class CreditsPaywall {
     return buyPack(context, productId, billing: gateway);
   }
 
-  /// Seçilen paketin Google Play ödemesi → sunucu doğrulaması. Hak eklenirse true.
+  /// Seçilen paketin mağaza ödemesi → sunucu doğrulaması. Hak eklenirse true.
   static Future<bool> buyPack(BuildContext context, String productId, {BillingGateway? billing}) async {
     final gateway = billing ?? PlayBilling.gateway;
     final messenger = ScaffoldMessenger.maybeOf(context);
+
+    // iPhone (Çocuklar kategorisi): satın almadan önce ebeveyn onayı. Android'de hemen geçer.
+    if (!await ParentalGate.check(context)) return false;
+    if (!context.mounted) return false;
 
     final product = await _withProgress(context, 'Mağazaya bağlanılıyor', gateway.loadProduct(productId));
     if (!context.mounted) return false;
@@ -42,7 +52,10 @@ class CreditsPaywall {
       await _info(
         context,
         'Satın alma kullanılamıyor',
-        'Google Play şu an ödeme kabul edemiyor. İnternet bağlantınızı ve Play Store\'u kontrol edip tekrar deneyin.',
+        StorePlatform.isApple
+            ? 'App Store şu an ödeme kabul edemiyor. İnternet bağlantınızı ve uygulama içi satın almaların '
+                'açık olduğunu (Ayarlar → Ekran Süresi) kontrol edip tekrar deneyin.'
+            : 'Google Play şu an ödeme kabul edemiyor. İnternet bağlantınızı ve Play Store\'u kontrol edip tekrar deneyin.',
       );
       return false;
     }
@@ -136,13 +149,13 @@ class PaywallDialog extends StatefulWidget {
 }
 
 class _PaywallDialogState extends State<PaywallDialog> {
-  /// null: Google Play'den yükleniyor; boş: mağaza kullanılamıyor ya da paket yok.
+  /// null: mağazadan yükleniyor; boş: mağaza kullanılamıyor ya da paket yok.
   List<StoreProduct>? _products;
 
   @override
   void initState() {
     super.initState();
-    // Fiyatlar Google Play'den gelir (Play Console'da ayarlanır); uygulamada sabit fiyat yazmaz.
+    // Fiyatlar mağazadan gelir (Play Console / App Store Connect'te ayarlanır); uygulamada sabit fiyat yazmaz.
     widget.billing.loadProducts([for (final p in kStoryPacks) p.id]).then(
       (list) {
         if (mounted) setState(() => _products = list);
@@ -205,7 +218,7 @@ class _PaywallDialogState extends State<PaywallDialog> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Ödeme Google Play ile güvenle yapılır.',
+                    'Ödeme ${StorePlatform.storeName} ile güvenle yapılır.',
                     style: GoogleFonts.fredoka(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: _inkSoft),
                   ),
                 ),

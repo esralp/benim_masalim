@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:senin_masalin/presentation/screens/credits_screen.dart';
 import 'package:senin_masalin/presentation/screens/loading_animation_screen.dart';
 import 'package:senin_masalin/presentation/widgets/credits_badge.dart';
 import 'package:senin_masalin/presentation/widgets/credits_paywall.dart';
+import 'package:senin_masalin/presentation/widgets/parental_gate.dart';
 import 'package:senin_masalin/services/billing_service.dart';
 import 'package:senin_masalin/services/credits_service.dart';
 import 'package:senin_masalin/services/device_identity.dart';
@@ -481,6 +483,91 @@ void main() {
     });
   });
 
+  group('iPhone (App Store)', () {
+    final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    tearDown(() {
+      ParentalGate.debugRequiredOverride = null;
+      ParentalGate.random = Random();
+    });
+
+    test('redeemAppStore: tek kullanımlık jetonla, yalnızca işlem numarası gönderilir; iade sebebi korunur', () async {
+      Object? error;
+      CreditsService.instance.debugCall = (name, data, {limitedUse = false}) async {
+        expect(name, 'redeemAppStorePurchase');
+        expect(limitedUse, isTrue);
+        expect(data, {'productId': 'masal_5', 'transactionId': '2000000123'});
+        final e = error;
+        if (e != null) throw e;
+        return {'status': 'credited', 'consumed': false, 'credits': {'total': 8, 'paidCredits': 5}};
+      };
+      Future<RedeemResult> redeem() => CreditsService.instance.redeemAppStore(productId: 'masal_5', transactionId: '2000000123');
+
+      final r = await redeem();
+      expect(r.status, RedeemStatus.credited);
+      expect(r.consumed, isFalse, reason: 'App Store\'da işlemi uygulama bitirir');
+      expect(CreditsService.instance.state.value?.paidCredits, 5);
+
+      error = FirebaseFunctionsException(code: 'failed-precondition', message: 'x', details: {'reason': 'canceled'});
+      final rejected = await redeem();
+      expect(rejected.status, RedeemStatus.rejected);
+      expect(rejected.reason, 'canceled');
+      error = FirebaseFunctionsException(code: 'unavailable', message: 'x');
+      expect((await redeem()).status, RedeemStatus.retryLater, reason: 'Apple\'a ulaşılamazsa ödeme kaybolmaz');
+    });
+
+    testWidgets('cihaz kimliği iPhone\'da iOS kimliğidir ve sunucuya platform "ios" olarak gider', (tester) async {
+      expect(DeviceIdentity.platform, 'ios');
+      DeviceIdentity.debugOverride = '0123456789abcdef0123456789abcdef';
+      expect(await DeviceIdentity.deviceId(), '0123456789abcdef0123456789abcdef');
+      DeviceIdentity.debugReset();
+    }, variant: ios);
+
+    testWidgets('satın almadan önce ebeveyn sorusu: vazgeçilirse mağazaya hiç gidilmez', (tester) async {
+      _phone(tester);
+      final billing = FakeBilling();
+      final results = await _host(tester, (c) => CreditsPaywall.buyPack(c, kStoryProductId, billing: billing));
+      expect(find.text('Ebeveyn onayı'), findsOneWidget);
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(billing.bought, isEmpty);
+      expect(results, [false]);
+    }, variant: ios);
+
+    testWidgets('satın almadan önce ebeveyn sorusu: doğru cevapla App Store ödemesine geçilir', (tester) async {
+      _phone(tester);
+      ParentalGate.random = _FixedRandom(0); // 12 × 3
+      final billing = FakeBilling();
+      final results = await _host(tester, (c) => CreditsPaywall.buyPack(c, kStoryProductId, billing: billing));
+      await tester.enterText(find.byKey(const Key('parental-gate-answer')), '36');
+      await tester.tap(find.text('Devam'));
+      await tester.pumpAndSettle();
+      expect(billing.bought, [kStoryProductId]);
+      expect(find.text('Masal hakkınız eklendi ✨'), findsOneWidget);
+      expect(results, [true]);
+    }, variant: ios);
+
+    testWidgets('ödeme penceresi ve Masal Haklarım App Store\'u ve iPhone ayarını söyler; Google Play geçmez', (tester) async {
+      _phone(tester);
+      CreditsService.instance.state.value = _three;
+      await tester.pumpWidget(MaterialApp(
+        home: CreditsScreen(billing: FakeBilling(), loadCredits: () async => CreditsService.instance.state.value),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Ödeme App Store ile yapılır.'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Nasıl çalışır?'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Ekran Süresi'), findsWidgets);
+      expect(find.textContaining('ebeveyn sorusu'), findsWidgets);
+      expect(find.textContaining('Google Play'), findsNothing);
+      expect(find.textContaining('Play Store'), findsNothing);
+
+      await tester.pumpWidget(MaterialApp(home: PaywallDialog(credits: _three, billing: FakeBilling())));
+      await tester.pumpAndSettle();
+      expect(find.text('Ödeme App Store ile güvenle yapılır.'), findsOneWidget);
+    }, variant: ios);
+  });
+
   test('Türkçe tarih: bu yıl içindeyse yılsız, değilse yıllı', () {
     final now = DateTime(2026, 11, 22);
     expect(formatTurkishDate(DateTime(2026, 12, 22), now: now), '22 Aralık');
@@ -493,4 +580,20 @@ void main() {
     DeviceIdentity.debugOverride = 'a1b2c3d4e5f60718';
     expect(await DeviceIdentity.androidId(), 'a1b2c3d4e5f60718');
   });
+}
+
+/// Her zaman aynı sayıyı veren sahte rastgele üreteç (ebeveyn sorusunu sabitlemek için).
+class _FixedRandom implements Random {
+  final int value;
+
+  _FixedRandom(this.value);
+
+  @override
+  int nextInt(int max) => value % max;
+
+  @override
+  double nextDouble() => 0;
+
+  @override
+  bool nextBool() => false;
 }

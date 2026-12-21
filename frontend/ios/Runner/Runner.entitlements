@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Check (App Attest): istekler yalnızca App Store'daki gerçek uygulamamızdan kabul edilir.
+	     Google Play Integrity'nin iOS karşılığı. Bkz. lib/main.dart (AppleProvider.appAttestWithDeviceCheckFallback). -->
+	<key>com.apple.developer.devicecheck.appattest-environment</key>
+	<string>production</string>
+</dict>
+</plist>

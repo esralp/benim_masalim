@@ -36,6 +36,16 @@ test("koşullar hakların cihaza bağlı olduğunu ve her durumda ne olacağın�
   assert.match(terms, /Hoş geldin hediyesi ve aylık ücretsiz haklar cihaza özeldir, taşınmaz/);
 });
 
+test("iPhone: koşullar App Store'u, Apple iadesini ve hakların cihaza bağlı olduğunu söyler", () => {
+  // iOS'ta hesap = HMAC(Anahtar Zinciri'ndeki "yalnızca bu cihaz" kimliği): yeniden yükleme ve Apple hesabı
+  // değiştirme kimliği değiştirmez; iPhone'u sıfırlamak ve yeni iPhone değiştirir (identity.js, AppDelegate.swift).
+  assert.match(terms, /Google Play'de ve App Store'da Türkiye'de sunulan/);
+  assert.match(terms, /Apple\s+hesabınıza değil, cihaza bağlıdır/);
+  assert.match(terms, /Android ve iPhone hakları birbirinden ayrıdır/);
+  assert.match(terms, /App Store'da başka bir Apple hesabına geçmek haklarınızı değiştirmez/);
+  assert.match(terms, /reportaproblem\.apple\.com/);
+});
+
 test("Android yedeği: YALNIZCA masallar ve profiller yedeklenir; metinler bunu doğru anlatır", () => {
   const main = path.join(__dirname, "..", "..", "..", "frontend", "android", "app", "src", "main");
   const lib = path.join(__dirname, "..", "..", "..", "frontend", "lib");

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../services/store_platform.dart';
 import '../screens/about_screen.dart';
 import '../screens/global_state.dart';
 import 'magic_dialog.dart';
@@ -44,10 +45,12 @@ class ParentalNotice {
           '• Masal resimli hazırlanırken resimleri çizen yapay zekâ hizmetine (fal.ai) kahramanın uydurulan '
           'görünüşünün ve sahnelerin tarifi gönderilir. Resimler telefona bizim sunucumuz üzerinden gelir. '
           'Bu hizmet de verileri Türkiye dışında işler.\n'
-          '• Çocuk profilleri ve kaydedilen masallar telefonda saklanır, bize gönderilmez. Telefonun '
-          'Google yedeklemesi açıksa sizin Google hesabınızdaki yedeğe de eklenir; uygulamayı yeniden '
-          'yüklediğinizde geri gelir.\n'
-          '• İlk 3 masal ve her ay 1 masal ücretsizdir; daha fazlası Google Play üzerinden ücretlidir. '
+          '• Çocuk profilleri ve kaydedilen masallar telefonda saklanır, bize gönderilmez. '
+          '${StorePlatform.isApple ? 'iPhone\'un iCloud Yedekleme\'si açıksa sizin iCloud hesabınızdaki yedeğe de eklenir; '
+              'iPhone\'u bu yedekten geri yüklediğinizde geri gelir.' : 'Telefonun Google yedeklemesi açıksa sizin Google '
+              'hesabınızdaki yedeğe de eklenir; uygulamayı yeniden yüklediğinizde geri gelir.'}\n'
+          '• İlk 3 masal ve her ay 1 masal ücretsizdir; daha fazlası ${StorePlatform.storeName} üzerinden ücretlidir'
+          '${StorePlatform.isApple ? ' ve her satın almadan önce bir ebeveyn sorusu sorulur' : ''}. '
           'Haklar, telefonun kimliğinden geri döndürülemez biçimde türetilen bir numarayla bu cihaza '
           'bağlanır.\n'
           '• Uygunsuz bir içerik görürseniz masaldaki bayrak simgesiyle bildirebilirsiniz. '

@@ -15,10 +15,13 @@ Debug cihazda masal üretmek için App Check debug jetonunu Firebase Console'a e
 
 ## Platformlar
 - **Android:** hazır.
-- **iOS / macOS / web / Windows / Linux:** Firebase yapılandırılmadığı için masal ÜRETİMİ çalışmaz.
+- **iOS:** kod hazır (cihaz kimliği, App Store satın alma, ebeveyn kapısı, App Attest izin dosyası). Çalışması için
+  Firebase'e iOS uygulamasının eklenmesi (`flutterfire configure`) ve App Store Connect kurulumu gerekir; adımlar
+  `../docs/odeme-sistemi.md` → "iPhone (App Store)". O zamana kadar uygulama açılır ama masal üretimi ve masal hakları
+  çalışmaz. PDF olarak indirme yalnızca Android'de.
+- **macOS / web / Windows / Linux:** Firebase yapılandırılmadığı için masal ÜRETİMİ çalışmaz.
   Uygulama yine de açılır; kütüphane ve profil çalışır, masal üretimi "bu cihazda henüz
-  kullanılamıyor" der. iOS için: `flutterfire configure`, Firebase Console'da iOS uygulaması +
-  App Check (App Attest/DeviceCheck) kaydı ve `ios/Runner` için entitlements gerekir.
+  kullanılamıyor" der.
 
 ## Yayına çıkmadan önce doldurulacaklar
 Adım adım yayın listesi ve Play Console formlarının cevapları: `../docs/play-console-rehberi.md`.
