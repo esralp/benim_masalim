@@ -29,7 +29,7 @@ function code(fn) {
 const BUILT_IN_OPTIONS = [
   "Orman", "Uzay", "Zaman", "Sualtı", "Şato", "Bahçe", "Ejderha", "Kule", "Hayvanlar",
   "Büyük Şato", "Kamp", "Issız Ada", "Yüce Dağ", "Şehir", "Çöl", "Yanardağ", "Köy Evi", "Harabe",
-  "Kralı Kurtar", "Hazine Bul", "Ejderhayla Dost Ol", "Gizemi Çöz", "Kaçış", "Köyü Koru", "Sihri Bul", "Barış Yap", "Yolu Bul",
+  "Kralı Kurtar", "Hazine Bul", "Ejderha Dostu", "Gizemi Çöz", "Kaçış", "Köyü Koru", "Sihri Bul", "Barış Yap", "Yolu Bul",
   "Sevgi", "Dostluk", "Cesaret", "Adalet", "Akıl", "Sabır", "Yardımlaşma", "İyilik", "Azim",
   "Komik", "Duygusal", "Havalı", "Merak Dolu", "Heyecanlı", "Gizemli", "Sakin", "Büyülü", "Aksiyon",
   "Güneşli", "Yağmurlu", "Karlı", "Bulutlu", "Fırtınalı", "Rüzgarlı", "İlkbahar", "Sonbahar", "Sıcak",

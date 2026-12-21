@@ -75,7 +75,7 @@ final List<SelectionStep> storySteps = [
     options: const [
       SelectionOption('Kralı Kurtar', 'assets/images/gorev_krali_kurtar.webp'),
       SelectionOption('Hazine Bul', 'assets/images/gorev_hazine_bul.webp'),
-      SelectionOption('Ejderhayla Dost Ol', 'assets/images/tema_ejderha.webp'),
+      SelectionOption('Ejderha Dostu', 'assets/images/tema_ejderha.webp'),
       SelectionOption('Gizemi Çöz', 'assets/images/gorev_gizemi_coz.webp'),
       SelectionOption('Kaçış', 'assets/images/gorev_kacis.webp'),
       SelectionOption('Köyü Koru', 'assets/images/gorev_koyu_koru.webp'),

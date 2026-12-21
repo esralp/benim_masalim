@@ -262,9 +262,9 @@ void main() {
       expect(AchievementService.distinctDays([noon, noon, noon.add(const Duration(hours: 1))]), 1);
     });
 
-    test('maceralar: Ejderha teması ya da "Ejderhayla Dost Ol" görevi; Uzay teması', () async {
+    test('maceralar: Ejderha teması ya da "Ejderha Dostu" görevi; Uzay teması', () async {
       var r = await AchievementService.awardForSavedStory(
-          request: _request(tema: 'Orman', gorev: 'Ejderhayla Dost Ol'), childStories: [_story('1', noon)], now: noon);
+          request: _request(tema: 'Orman', gorev: 'Ejderha Dostu'), childStories: [_story('1', noon)], now: noon);
       expect(r, contains('dragon_friend'));
       r = await AchievementService.awardForSavedStory(request: _request(tema: 'Uzay'), childStories: [_story('2', noon)], now: noon);
       expect(r, contains('space_traveler'));

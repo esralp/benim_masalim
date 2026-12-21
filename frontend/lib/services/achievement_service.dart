@@ -155,7 +155,7 @@ class AchievementService {
     await checkGoal('story_fan');
     await checkGoal('story_month');
     // Maceralar
-    await check(request.tema == 'Ejderha' || request.gorev == 'Ejderhayla Dost Ol', 'dragon_friend');
+    await check(request.tema == 'Ejderha' || request.gorev == 'Ejderha Dostu', 'dragon_friend');
     await check(request.tema == 'Uzay', 'space_traveler');
     await check(request.tema == 'Sualtı' || request.mekan == 'Issız Ada', 'sea_explorer');
     await check(request.tema == 'Şato' || request.mekan == 'Büyük Şato', 'palace_guest');
