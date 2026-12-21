@@ -189,15 +189,15 @@ bunlar `test: true` kaydedilir. TestFlight'taki testçiler ücretsiz satın alab
    (App ID `1:559041433191:ios:ab64465e7fb82e7061cec2`, App Store kimliği 6850194157) ve ayarları elle
    `lib/firebase_options.dart` → `ios` bölümüne yazıldı. Uygulama Firebase'i bu ayarlarla başlattığı için
    `GoogleService-Info.plist` gerekmez. Firebase bu sırada iOS için yeni bir API anahtarı oluşturdu (adım 8'de kısıtlanacak).
-7. **App Check → iOS uygulaması → App Attest** (ve **DeviceCheck**) → kaydet. DeviceCheck için Apple Developer → Keys → DeviceCheck
+7. YAPILDI (21 Aralık 2026; App Attest + DeviceCheck, Team ID ZHVJG4758Y; simülatör debug jetonu "iPhone Simülatör" eklendi, testler bitince silinebilir). **App Check → iOS uygulaması → App Attest** (ve **DeviceCheck**) → kaydet. DeviceCheck için Apple Developer → Keys → DeviceCheck
    anahtarı (.p8), Anahtar Kimliği ve Ekip Kimliği (Team ID) istenir. Simülatör ve `flutter run` için debug jetonu: uygulama
    açılınca Xcode konsolunda yazan jetonu **App Check → Manage debug tokens**'a ekle (Android'deki gibi).
 8. **Google Cloud Console → Credentials → iOS API anahtarı → Application restrictions: iOS apps** → Bundle ID'yi ekle.
 9. **Xcode** (`ios/Runner.xcworkspace`) → Runner → Signing & Capabilities: Team'i seç, **In-App Purchase** ve **App Attest**
    yeteneklerini ekle (izin dosyası `Runner.entitlements` hazır).
-10. **Deploy:** `firebase deploy --only functions,hosting`. Yeni fonksiyonlar: `redeemAppStorePurchase`, `appStoreNotifications`,
+10. **Deploy:** functions YAPILDI (21 Aralık 2026); hosting, hukuki metinler okunduktan sonra. `firebase deploy --only functions,hosting`. Yeni fonksiyonlar: `redeemAppStorePurchase`, `appStoreNotifications`,
     `syncAppleRefunds`.
-11. **App Store Connect → Uygulama → Uygulama Bilgileri → App Store Sunucu Bildirimleri**, sürüm 2, hem Üretim hem Sandbox adresi:
+11. YAPILDI (21 Aralık 2026). **App Store Connect → Uygulama → Uygulama Bilgileri → App Store Sunucu Bildirimleri**, sürüm 2, hem Üretim hem Sandbox adresi:
     `https://europe-west1-masal-app-35811.cloudfunctions.net/appStoreNotifications`
 12. **Sandbox test hesabı:** App Store Connect → Kullanıcılar ve Erişim → Sandbox → Test hesabı. Gerçek iPhone'da Ayarlar → App Store →
     Sandbox Hesabı ile giriş yapılır; satın almalardan ücret alınmaz.
