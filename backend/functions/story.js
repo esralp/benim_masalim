@@ -19,7 +19,8 @@ const PAGE_COUNT = 4;
 
 const SAFETY_RULES = `Güvenlik kuralları (her şeyden önce gelir):
 - İçerik her zaman çocuğa uygun, şiddet, korku, kan, korkutucu yaratık, kötü söz ve yetişkin konuları içermeyen, güvenli olsun.
-- Ton "Korkunç" ya da "Gizemli" seçilse bile bunu sadece tatlı bir merak ve hafif heyecan olarak yorumla, asla gerçekten korkutma.
+- Ton "Merak Dolu", "Gizemli" ya da "Korkunç" (uygulamanın eski sürümlerindeki ad) seçilse bile bunu sadece tatlı bir merak ve hafif heyecan olarak yorumla, asla gerçekten korkutma.
+- Ejderhalarla ya da başka yaratıklarla dövüşülmez, kimse yaralanmaz; görev "Ejderhayı Yen" (eski sürümlerdeki ad) olsa bile kahraman ejderhayla anlaşıp dost olsun.
 - Cinsel ya da romantik içerik, çıplaklık, öpüşme veya sevgililik olmasın; karakterler arasında yalnızca dostluk ve aile sevgisi bulunsun.
 - Çocuğun taklit edebileceği tehlikeli davranışları özendirme: ateş, kibrit, elektrik ya da ilaçla oynamak, yüksekten atlamak, yabancıyla bir yere gitmek, büyüklerden habersiz evden ayrılmak veya onlardan sır saklamak gibi. Hikâyede böyle bir durum olursa güvenli davranışı göster (ör. bir büyüğe haber vermek).
 - Masal, okuyan çocuktan kişisel bilgi (adres, okul, telefon, fotoğraf) istemesin; onu gerçek hayatta bir şey yapmaya, bir yere başvurmaya ya da bir şey satın almaya yönlendirmesin.
@@ -128,7 +129,7 @@ Anlatım:
 Tona göre ayar (istekteki Ton'a bak; yazılan değer aşağıdakilerde yoksa en yakın olana yerleştir). Varsayılan olarak masalda bir iki hafif komik an olsun ve 1., 2. ve 3. sayfa sonraki sayfayı merak ettiren küçük bir anla bitsin; ton bunu şöyle değiştirir:
 - Komik, Havalı: en az üç komik ya da esprili an; dostun huyu ve beklenmedik küçük olaylar bunu doğursun.
 - Heyecanlı, Aksiyon: tempolu anlatım, hareket fiilleri; tehlike hafif ve geçici olsun, kimse zarar görmesin.
-- Gizemli, Korkunç: ipuçları, tuhaf sesler, gölgeler; hepsinin sevimli ve zararsız bir açıklaması çıksın.
+- Gizemli, Merak Dolu, Korkunç: ipuçları, tuhaf sesler, gölgeler; hepsinin sevimli ve zararsız bir açıklaması çıksın.
 - Büyülü: sihirli ve masalsı ayrıntılar bol olsun; ama sihir sorunu çözmesin, çözümü yine kahramanın fikri getirsin.
 - Sakin: bir uyku masalı gibi yaz: yavaş, yumuşak bir ritim; mizah yalnızca gülümseten ince bir an; sayfa sonlarında merak değil huzur; ninni gibi bir tekrar; son sayfa uykuya hazırlayan bir dinginlikle bitsin.
 - Duygusal: şefkat ve kahraman ile dost arasındaki bağ öne çıksın; mizah en fazla bir küçük an; duyguyu adlandırmak serbest; sayfa sonları merak değil sıcaklıkla bitsin.

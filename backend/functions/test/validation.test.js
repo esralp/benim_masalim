@@ -29,9 +29,9 @@ function code(fn) {
 const BUILT_IN_OPTIONS = [
   "Orman", "Uzay", "Zaman", "Sualtı", "Şato", "Bahçe", "Ejderha", "Kule", "Hayvanlar",
   "Büyük Şato", "Kamp", "Issız Ada", "Yüce Dağ", "Şehir", "Çöl", "Yanardağ", "Köy Evi", "Harabe",
-  "Kralı Kurtar", "Hazine Bul", "Ejderhayı Yen", "Gizemi Çöz", "Kaçış", "Köyü Koru", "Sihri Bul", "Barış Yap", "Yolu Bul",
+  "Kralı Kurtar", "Hazine Bul", "Ejderhayla Dost Ol", "Gizemi Çöz", "Kaçış", "Köyü Koru", "Sihri Bul", "Barış Yap", "Yolu Bul",
   "Sevgi", "Dostluk", "Cesaret", "Adalet", "Akıl", "Sabır", "Yardımlaşma", "İyilik", "Azim",
-  "Komik", "Duygusal", "Havalı", "Korkunç", "Heyecanlı", "Gizemli", "Sakin", "Büyülü", "Aksiyon",
+  "Komik", "Duygusal", "Havalı", "Merak Dolu", "Heyecanlı", "Gizemli", "Sakin", "Büyülü", "Aksiyon",
   "Güneşli", "Yağmurlu", "Karlı", "Bulutlu", "Fırtınalı", "Rüzgarlı", "İlkbahar", "Sonbahar", "Sıcak",
   "Köpek", "Kedi", "Tavşan", "Tilki", "Ayı", "Tekboynuz", "Robot", "Uzaylı", "Büyücü",
 ];
@@ -124,7 +124,7 @@ test("filtre: ad ve 'Kendi ... Yarat' alanlarında uygunsuz sözcük reddedilir"
 
 test("sistem komutu çocuk güvenliği kurallarını içerir (cinsel içerik, taklit edilebilecek tehlike, kişisel bilgi, marka/propaganda)", () => {
   const prompt = require("../story").SYSTEM_PROMPT;
-  for (const rule of ["Cinsel ya da romantik içerik", "taklit edebileceği tehlikeli davranışları", "kişisel bilgi", "Gerçek markalar", "asla gerçekten korkutma", "kesme işaretiyle ayır", "sevgi eki"]) {
+  for (const rule of ["Cinsel ya da romantik içerik", "taklit edebileceği tehlikeli davranışları", "kişisel bilgi", "Gerçek markalar", "asla gerçekten korkutma", "Merak Dolu", "yaratıklarla dövüşülmez", "ejderhayla anlaşıp dost olsun", "kesme işaretiyle ayır", "sevgi eki"]) {
     assert.ok(prompt.includes(rule), `sistem komutunda eksik kural: ${rule}`);
   }
 });

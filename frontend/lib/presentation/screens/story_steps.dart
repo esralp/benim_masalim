@@ -75,7 +75,7 @@ final List<SelectionStep> storySteps = [
     options: const [
       SelectionOption('Kralı Kurtar', 'assets/images/gorev_krali_kurtar.webp'),
       SelectionOption('Hazine Bul', 'assets/images/gorev_hazine_bul.webp'),
-      SelectionOption('Ejderhayı Yen', 'assets/images/gorev_ejderhayi_yen.webp'),
+      SelectionOption('Ejderhayla Dost Ol', 'assets/images/tema_ejderha.webp'),
       SelectionOption('Gizemi Çöz', 'assets/images/gorev_gizemi_coz.webp'),
       SelectionOption('Kaçış', 'assets/images/gorev_kacis.webp'),
       SelectionOption('Köyü Koru', 'assets/images/gorev_koyu_koru.webp'),
@@ -110,7 +110,7 @@ final List<SelectionStep> storySteps = [
       SelectionOption('Komik', 'assets/images/ton_komik.webp'),
       SelectionOption('Duygusal', 'assets/images/ton_duygusal.webp'),
       SelectionOption('Havalı', 'assets/images/ton_havali.webp'),
-      SelectionOption('Korkunç', 'assets/images/ton_korkunc.webp'),
+      SelectionOption('Merak Dolu', 'assets/images/ton_korkunc.webp'),
       SelectionOption('Heyecanlı', 'assets/images/ton_heyecanli.webp'),
       SelectionOption('Gizemli', 'assets/images/ton_gizemli.webp'),
       SelectionOption('Sakin', 'assets/images/ton_sakin.webp'),

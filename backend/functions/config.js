@@ -73,8 +73,8 @@ const IMAGE_MODEL = "flux3-klein";
  * Boşken App Store satın almaları "şu an doğrulanamadı" cevabı alır; ödeme kaybolmaz, uygulama
  * daha sonra tekrar dener (Google Play'de servis hesabı izni eksikken olanla aynı).
  */
-const APPLE_IAP_KEY_ID = "";
-const APPLE_IAP_ISSUER_ID = "";
+const APPLE_IAP_KEY_ID = "PY3W522QVU";
+const APPLE_IAP_ISSUER_ID = "4da6d416-d2d7-46e1-bb93-f3331b828ae9";
 
 module.exports = {
   IMAGES_ENABLED,

@@ -262,9 +262,9 @@ void main() {
       expect(AchievementService.distinctDays([noon, noon, noon.add(const Duration(hours: 1))]), 1);
     });
 
-    test('maceralar: Ejderha teması ya da "Ejderhayı Yen" görevi; Uzay teması', () async {
+    test('maceralar: Ejderha teması ya da "Ejderhayla Dost Ol" görevi; Uzay teması', () async {
       var r = await AchievementService.awardForSavedStory(
-          request: _request(tema: 'Orman', gorev: 'Ejderhayı Yen'), childStories: [_story('1', noon)], now: noon);
+          request: _request(tema: 'Orman', gorev: 'Ejderhayla Dost Ol'), childStories: [_story('1', noon)], now: noon);
       expect(r, contains('dragon_friend'));
       r = await AchievementService.awardForSavedStory(request: _request(tema: 'Uzay'), childStories: [_story('2', noon)], now: noon);
       expect(r, contains('space_traveler'));
@@ -354,7 +354,7 @@ void main() {
     test('"hepsini dene" kademesi: her türün 9 farklı seçeneği; 8 yetmez', () async {
       const themes = ['Orman', 'Uzay', 'Zaman', 'Sualtı', 'Şato', 'Bahçe', 'Ejderha', 'Kule', 'Hayvanlar'];
       const places = ['Büyük Şato', 'Kamp', 'Issız Ada', 'Yüce Dağ', 'Şehir', 'Çöl', 'Yanardağ', 'Köy Evi', 'Harabe'];
-      const tones = ['Komik', 'Duygusal', 'Havalı', 'Korkunç', 'Heyecanlı', 'Gizemli', 'Sakin', 'Büyülü', 'Aksiyon'];
+      const tones = ['Komik', 'Duygusal', 'Havalı', 'Merak Dolu', 'Heyecanlı', 'Gizemli', 'Sakin', 'Büyülü', 'Aksiyon'];
       const seasons = ['Güneşli', 'Yağmurlu', 'Karlı', 'Bulutlu', 'Fırtınalı', 'Rüzgarlı', 'İlkbahar', 'Sonbahar', 'Sıcak'];
       const friends = ['Köpek', 'Kedi', 'Tavşan', 'Tilki', 'Ayı', 'Tekboynuz', 'Robot', 'Uzaylı', 'Büyücü'];
       const lessons = ['Sevgi', 'Dostluk', 'Cesaret', 'Adalet', 'Akıl', 'Sabır', 'Yardımlaşma', 'İyilik', 'Azim'];

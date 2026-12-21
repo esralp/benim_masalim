@@ -93,7 +93,10 @@ Karar (2026-12-02): hedef yaş grupları **5 yaş ve altı, 6–8, 9–12** (uyg
   - Reklam yok; paylaşma ya da sosyal özellik yok.
   - Reklam kimliği (AD_ID) ve konum izni yok (release APK'nın izinleri kontrol edildi).
   - Android ID'den türetilen cihaz numarası gizlilik politikasında yazıyor.
-  - "Korkunç" tonu masal talimatında "asla gerçekten korkutma" diye yumuşatılıyor.
+  - Korku ve dövüş çağrıştıran seçenekler kaldırıldı (2026-12-21 kararı, App Store "Made for Kids" için iki mağazada
+    aynı): "Korkunç" tonu **"Merak Dolu"**, "Ejderhayı Yen" görevi **"Ejderhayla Dost Ol"** oldu. Masal talimatı
+    eski adlarla gelen istekleri de (eski uygulama sürümleri) "asla gerçekten korkutma" ve "yaratıklarla dövüşülmez"
+    diye yumuşatıyor.
   - Yetişkin kontrolü (ebeveyn kapısı) yalnızca çocukların kişisel bilgi paylaşabildiği sosyal özelliklerde
     gerekli; uygulamada böyle bir özellik ve ebeveyn kapısı yok.
 - Reklam, paylaşma, analitik ya da reklam SDK'sı, konum gibi bir şey eklenirse bu bölüm yeniden ele alınmalı.
@@ -110,8 +113,9 @@ Dürüst ve temkinli cevap ver:
   Aileler politikasının "sosyal özellik" şartları yeniden ele alınmalı.)
 - Konum paylaşımı? **Hayır.** Sınırsız internet erişimi (tarayıcı)? **Hayır.**
 - Dijital satın alma? **Evet** (uygulama içi masal hakkı, Google Play ödemesi).
-- Şiddet / korku: Masallar çocuğa uygun yazdırılır ama ton seçeneklerinde **"Korkunç"** var ve içerik
-  yapay zekâ ile üretiliyor. Hafif, fantastik gerilim olabileceğini dikkate alarak cevapla.
+- Şiddet / korku: Masallar çocuğa uygun yazdırılır; korku ve dövüş çağrıştıran seçenekler 2026-12-21'de kaldırıldı
+  ("Merak Dolu", "Ejderhayla Dost Ol"). App Store anketinde korku ve fantastik şiddet **NONE** cevaplandı (4+);
+  Play anketi de bununla tutarlı olmalı.
 
 ### Veri güvenliği (Data safety) formu
 Genel sorular:

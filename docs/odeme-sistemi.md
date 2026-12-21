@@ -185,8 +185,10 @@ bunlar `test: true` kaydedilir. TestFlight'taki testçiler ücretsiz satın alab
    Apple anahtarı hazır olmadan Android için deploy gerekirse geçici bir değer girilebilir:
    `echo henuz-yok | firebase functions:secrets:set APPLE_IAP_PRIVATE_KEY --data-file -`. Bu durumda App Store satın almaları
    "şu an doğrulanamadı" cevabı alır (ödeme kaybolmaz, uygulama sonra tekrar dener); Android hiç etkilenmez.
-6. **Firebase Console → Proje ayarları → Uygulama ekle → iOS**, Bundle ID `com.albatixsoft.benimmasalim`. Sonra `frontend` klasöründe
-   `flutterfire configure` (iOS'u seç): `lib/firebase_options.dart` güncellenir, `ios/Runner/GoogleService-Info.plist` eklenir.
+6. **Firebase'e iOS uygulaması** — YAPILDI (21 Aralık 2026): `firebase apps:create IOS` ile eklendi
+   (App ID `1:559041433191:ios:ab64465e7fb82e7061cec2`, App Store kimliği 6850194157) ve ayarları elle
+   `lib/firebase_options.dart` → `ios` bölümüne yazıldı. Uygulama Firebase'i bu ayarlarla başlattığı için
+   `GoogleService-Info.plist` gerekmez. Firebase bu sırada iOS için yeni bir API anahtarı oluşturdu (adım 8'de kısıtlanacak).
 7. **App Check → iOS uygulaması → App Attest** (ve **DeviceCheck**) → kaydet. DeviceCheck için Apple Developer → Keys → DeviceCheck
    anahtarı (.p8), Anahtar Kimliği ve Ekip Kimliği (Team ID) istenir. Simülatör ve `flutter run` için debug jetonu: uygulama
    açılınca Xcode konsolunda yazan jetonu **App Check → Manage debug tokens**'a ekle (Android'deki gibi).

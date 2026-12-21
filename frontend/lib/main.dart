@@ -68,9 +68,9 @@ void main() async {
 
   // Birbirinden bağımsız açılış adımları aynı anda yürür (Android'in açılış ekranı kısa sürsün).
   await Future.wait([
-    // Firebase yalnızca yapılandırılmış platformlarda (Android ve, `flutterfire configure` ile iOS
-    // eklendikten sonra, iOS) başlar. Yapılandırılmamış platformda DefaultFirebaseOptions hata
-    // fırlatır; bunu yakalayıp uygulamayı yine açıyoruz (masal üretimi ve masal hakları çalışmaz).
+    // Firebase yalnızca yapılandırılmış platformlarda (Android ve iOS) başlar. Yapılandırılmamış
+    // platformda DefaultFirebaseOptions hata fırlatır; bunu yakalayıp uygulamayı yine açıyoruz
+    // (masal üretimi ve masal hakları çalışmaz).
     _safely('Firebase', () async {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 

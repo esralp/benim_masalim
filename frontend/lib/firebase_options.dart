@@ -26,10 +26,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -59,5 +56,15 @@ class DefaultFirebaseOptions {
     messagingSenderId: '559041433191',
     projectId: 'masal-app-35811',
     storageBucket: 'masal-app-35811.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyBB-am0b7_1ofPNkt8KzIz5QY7Pu1517aY',
+    // com.albatixsoft.benimmasalim, App Store kimliği 6850194157 (21 Aralık 2026'da eklendi)
+    appId: '1:559041433191:ios:ab64465e7fb82e7061cec2',
+    messagingSenderId: '559041433191',
+    projectId: 'masal-app-35811',
+    storageBucket: 'masal-app-35811.firebasestorage.app',
+    iosBundleId: 'com.albatixsoft.benimmasalim',
   );
 }
