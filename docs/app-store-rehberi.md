@@ -4,11 +4,17 @@ App Store Connect → Apps → Senin Masalın. Play Store metninin aynısı; yal
 iPhone karşılığıyla değişti (Apple, başka bir platformdan söz eden metni reddeder, kural 2.3.10).
 Satın alma ve sunucu kurulumu: `docs/odeme-sistemi.md` → "iPhone (App Store)".
 
-## Durum (21 Aralık 2026)
+## Durum (22 Aralık 2026)
 
-- Uygulama yalnızca iPhone (iPad desteği kapalı). Kategori: Books + Education. Yaş: 4+, Made for Kids 6-8.
-- 4 paket (masal_1/5/10/30) oluşturuldu; ilk sürümle birlikte incelemeye gider.
+- **1.0.10 (build 11) ve 4 paket 22 Aralık 2026'da incelemeye gönderildi.** Sürüm yayını elle ("Manually release"):
+  onaydan sonra yayına alma düğmesine basılır.
+- Uygulama yalnızca iPhone (iPad, Mac ve Vision Pro kapalı). Kategori: Books + Education. Yaş: 4+, Made for Kids 6-8.
+- Yalnızca Türkiye; uygulama ücretsiz. App Privacy yayınlandı. Telif: `2026 Albatix Software`.
 - Sunucu bildirimleri adresi girildi; gizlilik politikası iPhone ekleriyle yayında (21 Aralık 2026).
+
+Yayından sonra yapılacaklar:
+- Firebase → App Check → Senin Masalın (iOS) → Manage debug tokens: iki simülatör token'ını sil.
+- Android'e "Merak Dolu" / "Ejderha Dostu" adlarını içeren yeni sürümü gönder.
 
 ## Sürüm sayfası (iOS App → 1.0)
 
@@ -50,8 +56,10 @@ Masal yazmak için internet bağlantısı gerekir; kaydedilen masallar internets
 **Pazarlama adresi (Marketing URL, isteğe bağlı):** boş
 **Telif (Copyright):** `2026 Albatix Software`
 
-**Ekran görüntüleri:** iPhone 6,5 inç (1284×2778) ya da 6,9 inç (1320×2868); 3-10 tane.
-Gerçek çocuk adı ve Android ekranı görünmemeli (`tanitim/` klasöründekiler Android'den alındı, kullanılmaz).
+**Ekran görüntüleri:** App Store Connect'te "iPhone with Dynamic Island (medium display)" kutusu; kabul edilen boyut
+1206×2622 ya da 1179×2556 (dikey), 3-10 tane. Simülatörde iPhone 17 Pro Max ile çekilip (1320×2868) 1206×2622'ye
+küçültüldü (`xcrun simctl io <cihaz> screenshot`, `sips -z 2622 1206`). Gerçek çocuk adı ve Android ekranı görünmemeli
+(`tanitim/` klasöründekiler Android'den alındı, kullanılmaz).
 
 ## Uygulama İnceleme bilgileri (App Review Information)
 
@@ -78,8 +86,11 @@ No ads, no analytics, no third-party tracking. The child's name never leaves the
 ## Paketler (In-App Purchases) — her biri için
 
 - Review Information → Screenshot: "Masal Haklarım" ekranının (paket listesi) görüntüsü; dördüne aynısı yüklenebilir.
+  PNG olmalı ve ekran görüntüsü boyutlarından biri olmalı (ör. 1284×2778); telefondan alınan 946×2048 kabul edilmedi.
 - Review Notes: `Story credit pack. Shown on the "Masal Haklarım" screen (credit badge on the main menu). One credit = one story.`
-- Uygulamanın ilk sürümünü gönderirken sürüm sayfasındaki **In-App Purchases** bölümünden dördü seçilir.
+- İlk paketler sürümle birlikte gönderilir. Yeni arayüzde sürüm sayfasında paket seçme bölümü yok: her paketin
+  sayfasında **Add for Review → Draft Submission** (paket taslağa eklenir, gönderilmez), sonra sürüm sayfasında da
+  **Add for Review → aynı Draft Submission**; taslakta "iOS App + In-App Purchases (4)" görününce **Submit for Review**.
 
 ## App Privacy (veri toplama)
 
@@ -102,6 +113,10 @@ geçmişi, reklam verisi, çökme raporu SDK'sı (yok).
 
 ## Gönderme
 
-1. `cd frontend && flutter build ipa` → Xcode Organizer ya da Transporter ile yükle (ya da `xcrun altool`).
-2. TestFlight'ta kendi iPhone'unda bir kez dene.
-3. Sürüm sayfasında Build'i ve 4 paketi seç → **Add for Review** → **Submit**.
+1. Yeni sürümde `pubspec.yaml`'daki build numarasını artır (aynı numara ikinci kez yüklenemez).
+2. `cd frontend && flutter build ipa --export-options-plist=<plist>`: plist'te `method=app-store-connect`,
+   `destination=upload`, `teamID=ZHVJG4758Y`, `signingStyle=automatic`. Xcode'da oturum açık hesapla doğrudan
+   yükler; sonda Flutter'ın "build/ios/ipa bulunamadı" hatası normaldir (dosya oluşmaz, yükleme yapılmıştır).
+   Sonuç: `$TMPDIR/Runner_*.xcdistributionlogs` içinde "Upload succeeded".
+3. 10-30 dakika sonra TestFlight'ta "Ready to Submit" görünür; istenirse kendi iPhone'unda dene.
+4. Sürüm sayfasında Build'i seç → (paket varsa yukarıdaki taslak adımı) → **Add for Review** → **Submit for Review**.
