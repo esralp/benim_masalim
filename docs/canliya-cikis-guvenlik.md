@@ -11,7 +11,7 @@ Kısaltma: **[Ben]** = repoda benim yapabileceğim, **[Siz]** = konsolda sizin y
 | Konu | Durum |
 |---|---|
 | **App Check** | **Canlıda KAPALI.** `backend/functions/.env` içinde `APP_CHECK_ENFORCEMENT=off` var. Bugünkü deploy bu dosyayla yapıldı. Kodun varsayılanı güvenli (açık), ama `.env` onu eziyor. |
-| **Günlük cihaz freni** | Kodda 30 masal/gün/cihaz (2026-12-09'da 20'den çıkarıldı, deploy bekliyor), ama `.env` içinde `DAILY_STORY_LIMIT_PER_USER=1000`. Yani **canlıda fiilen yok**. |
+| **Günlük cihaz freni** | Kodda ve `.env` içinde 20 masal/gün/cihaz (19 Aralık 2026'da 30'dan indirildi; deploy bekliyor). Canlıdaki değer, bu deploy'a kadar eski ayardır. |
 | **Genel ücretsiz tavan** | 100 masal/gün (kodda, her zaman geçerli; 2026-12-09'da 300'den indirildi, deploy bekliyor). En kötü gün maliyeti ≈ 100 × 4,5 TL ≈ **450 TL**. |
 | **Genel ücretli tavan** | 3.000 masal/gün (kodda). |
 | **Depoda sır** | **Yok.** `key.properties`, `.jks`, `.env`, `.pem` git'e girmemiş, geçmişte de Claude/fal anahtarı ya da özel anahtar deseni bulunmadı. |
@@ -55,7 +55,7 @@ Sıra önemli. 1-6. adımlar hazırlıktır: davranışı değiştirmez, testçi
 
 ### 1.2 Günlük masal sınırları
 
-Kodda hepsi var; ek kod gerekmiyor. `.env` silinince **cihaz başına günde 30 masal** geri gelir.
+Kodda hepsi var; ek kod gerekmiyor. `.env` silinince **cihaz başına günde 20 masal** sınırı (varsayılan) geri gelir.
 
 | Sınır | Değer | Not |
 |---|---|---|

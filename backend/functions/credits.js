@@ -71,6 +71,8 @@ function newAccount(nowMs) {
     monthlyClaimedPeriod: 0,
     generatedCount: 0,
     refundedCount: 0,
+    // Hakkı harcandıktan SONRA iade edilen satın almaların açığı (bkz. ledger.js, applyVoidedPurchases).
+    refundDebt: 0,
   };
 }
 

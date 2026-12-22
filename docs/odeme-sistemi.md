@@ -10,7 +10,7 @@
 | Harcama sırası | Önce bu ayın ücretsiz masalı, sonra hediye, en son satın alınan. Masal yazılamazsa hak geri verilir. | `credits.js` |
 | Eksik resim | Resimli masalda bir sayfanın resmi kesin olarak çizilemezse masal hakkı bir kez geri verilir (günlük sayaç denemeyi sayar). Telefona daha önce gönderilmiş bir resmin yeniden çizimi başarısız olursa iade yoktur. Yavaşlık ya da telefonun internetsiz kalması iade sebebi değildir. | `ledger.js` (`finishPageDraw`) |
 | Ulaşmayan masal | Aynı istek numarasıyla 2 gün içinde en çok 2 kez yeni hak düşmeden yeniden yazdırılır. O masal için resim istenmişse masal ulaşmış sayılır, yeniden yazdırmak yeni hak ister. | `ledger.js` |
-| Günlük fren | Bir cihaz günde en fazla 30 masal yazabilir (kötüye kullanım freni). Ücretsiz masallar için uygulama genelinde günde 100 sınırı. | `config.js`, `index.js` |
+| Günlük fren | Bir cihaz günde en fazla 20 masal yazabilir (kötüye kullanım freni; 19 Aralık 2026'da 30'dan 20'ye indirildi). Ücretsiz masallar için uygulama genelinde günde 100 sınırı. | `config.js`, `index.js` |
 
 ## Masal başı maliyet (8 Aralık 2026, kur ~51 TL)
 
@@ -64,8 +64,20 @@ içindedir, Google hizmet bedeli %15 (kademeye kayıt tamam) KDV'siz tutar üzer
 - **Yarım kalan ödemeler:** İnternet koparsa ya da ödeme "beklemede" kalırsa, uygulama her açılışta tamamlanmamış
   satın almaları tekrar sunucuya gönderir. "Masal Haklarım → Yarım kalan satın almayı tamamla" düğmesi de aynısını
   yapar.
-- **İadeler:** 6 saatte bir Google'ın iade listesi kontrol edilir. İade edilen ödemeden gelen hak henüz
-  kullanılmadıysa geri alınır (`syncVoidedPurchases`).
+- **İadeler** (üç katman, ayrıntı: `backend/functions/refunds.js`):
+  1. **15 dakikada bir** Google'ın iade listesi kontrol edilir (`syncVoidedPurchases`). İade edilen ödemeden gelen
+     hak henüz kullanılmadıysa geri alınır.
+  2. **Harcamadan hemen önce:** yakın zamanda (3 gün) satın alma yapmış bir hesap, satın alınmış hakkıyla masal
+     yazdırmak üzereyse, hak ayrılmadan önce liste hemen okunur. "Satın al, iade et, hakkı hemen harca" artık
+     zamanlayıcıyı beklemez; geriye yalnızca Google'ın iadeyi listeye düşürme gecikmesi kalır. Google'a
+     ulaşılamazsa masal engellenmez (hata günlüğe yazılır).
+  3. **Hak zaten harcandıysa:** masal geri alınamaz. Harcanan kısım satın alma kaydına (`creditsUnrecovered`) ve
+     iade hareketine yazılır, günlüğe UYARI düşer ("hakkı zaten harcanmıştı"). **Borç mantığı yazıldı ama KAPALI**
+     (`createLedger({ collectRefundDebt })`, varsayılan false): açılırsa harcanan kısım hesaba borç (`refundDebt`)
+     olur ve sonraki satın alma önce borcu kapatır. Google'ın kendi önerisi de bakiyeyi eksiye çekmek
+     ([Fight fraud and abuse](https://developer.android.com/google/play/billing/security)); ama bu, bir sonraki
+     alımdan kesinti demektir ve **Kullanım Koşulları'nda açıkça yazılmadan açılmamalı**. Açma ölçütü: bir ayda
+     3'ten fazla "hakkı zaten harcanmıştı" uyarısı ya da aynı hesapta tekrar. Lisans test siparişleri hiç sayılmaz.
 - **Çocuk güvenliği:** Uygulama içinde yetişkin sorusu yok (kullanıcı kararı, 23 Kasım 2026). Ödeme ekranı
   Google Play'indir; Play Store → Ayarlar → Kimlik doğrulama bölümünden her satın almada parola/parmak izi
   istenebilir. Uygulama ve gizlilik politikası ebeveynlere bunu söylüyor. Satın alma penceresi çocuğu
@@ -79,8 +91,11 @@ içindedir, Google hizmet bedeli %15 (kademeye kayıt tamam) KDV'siz tutar üzer
 - Haklar **telefona** bağlıdır. Yeni telefona geçen ya da telefonu sıfırlayan kullanıcının kullanılmamış
   satın alınmış hakları otomatik taşınmaz. Kullanıcı yazarsa Firestore'daki `purchases` kaydından (sipariş
   numarası) bulunup elle taşınabilir. Uygulama ve politika bunu kullanıcıya söylüyor.
-- Kullanılmış bir masalın parası iade edilirse masal geri alınamaz. Tekrarlayan iade kötüye kullanımını
-  Google Play kendisi sınırlar.
+- Kullanılmış bir masalın parası iade edilirse masal geri alınamaz; şimdilik yalnızca kaydedilir ve günlüğe
+  uyarı düşer (borç mantığı kapalı). Zararı, cihaz başına günde 20 masal sınırı, Google'ın 48 saatlik iade
+  kuralı ve Google'ın kötüye kullanımda iade vermemesi sınırlar. Borç mantığı açılsa bile yeni cihaz kimliğiyle
+  (fabrika ayarı) açılan hesap borçtan kurtulur; bu, hediye masal sınırıyla aynı zahmetli yoldur.
+- Google'ın iadeyi listeye düşürme gecikmesi bilinmiyor (canlıda ölçülür: günlükte "İadeler kontrol edildi").
 
 ## Kurulum (bir kez, sırasıyla)
 

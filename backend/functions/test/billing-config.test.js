@@ -76,7 +76,21 @@ test("eski günlük kota fonksiyonu (getQuota) kaldırıldı; iadeler düzenli k
   assert.match(source, /exports\.syncVoidedPurchases = onSchedule\(/);
 });
 
+test("iade koruması: zamanlayıcı 15 dakikada bir çalışır; masal hakkı ayrılmadan ÖNCE iade listesine bakılır", () => {
+  const scheduled = functionBlock("syncVoidedPurchases");
+  assert.match(scheduled, /schedule: "every 15 minutes"/);
+  assert.match(scheduled, /refunds\.runScheduled\(\)/);
+  const block = functionBlock("generateStory");
+  const gate = block.indexOf("refunds.beforeSpend(accountId)");
+  const reserve = block.indexOf("reserveStory(accountId, uid, requestId)");
+  assert.ok(gate >= 0 && reserve > gate, "önce iade kontrolü, sonra hak ayırma");
+});
+
 test("günlükler satın alma jetonunu, App Store işlem numarasını ya da cihaz kimliğini yazmaz", () => {
+  const refundsSource = fs.readFileSync(path.join(__dirname, "..", "refunds.js"), "utf8");
+  for (const call of refundsSource.matchAll(/logger\.(info|warn|error)\(([^;]*?)\);/gs)) {
+    assert.doesNotMatch(call[2], /purchaseToken|deviceId|tokenHash|accountId/, call[0].slice(0, 120));
+  }
   for (const call of source.matchAll(/logger\.(info|warn|error)\(([^;]*?)\);/gs)) {
     assert.doesNotMatch(call[2], /purchaseToken|deviceId|tokenHash|transactionId|accountToken/, call[0].slice(0, 120));
   }

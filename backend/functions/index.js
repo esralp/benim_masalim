@@ -26,6 +26,7 @@ const {
 const { createPlayClient, evaluatePurchase, PlayApiError } = require("./play");
 const { createAppStoreClient, evaluateTransaction, refundedTransactionIdFrom, AppStoreApiError } = require("./apple");
 const { createLedger, REQUEST_RETENTION_DAYS } = require("./ledger");
+const { createRefundSync } = require("./refunds");
 const { PAGE_COUNT, SYSTEM_PROMPT, STORY_SCHEMA, pickArc, buildUserPrompt, balancePages, pageWordCounts } = require("./story");
 const { pickAppearance, resolveCharacterDescription } = require("./appearance");
 const { pickCompanionName } = require("./companion");
@@ -71,7 +72,7 @@ const CLAUDE_MODEL = "claude-sonnet-5-5";
 // Aşağıdakiler yalnızca kötüye kullanım ve maliyet frenleridir.
 //
 // Bir cihaz, hakkı olsa bile günde en fazla kaç masal üretebilir (kötüye kullanım freni).
-const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 30; bkz. config.js
+const DAILY_STORY_LIMIT_PER_USER = dailyStoryLimitPerUser(); // varsayılan 20; bkz. config.js
 // Tüm uygulamada günde en fazla kaç ÜCRETSİZ masal üretilebilir. Bu bir "acil fren": bir şey ters
 // gitse bile ücretsiz masalların günlük faturasının üst sınırını belirler. Doldurulduğunda kimsenin
 // ücretsiz hakkı silinmez, ertesi gün kullanılır.
@@ -121,6 +122,8 @@ const ledger = createLedger({
 });
 
 const play = createPlayClient();
+// İade eşitleme: zamanlanmış kontrol ve masal hakkı harcanmadan hemen önceki kontrol (bkz. refunds.js).
+const refunds = createRefundSync({ ledger, play, hashToken: purchaseDocId, logger });
 
 const appStore = createAppStoreClient({
   getCredentials: () => ({ keyId: APPLE_IAP_KEY_ID, issuerId: APPLE_IAP_ISSUER_ID, privateKey: appleIapPrivateKey.value() }),
@@ -369,6 +372,10 @@ exports.generateStory = onCall(
     // Resim üretilip üretilmeyeceğine YALNIZCA sunucu karar verir; uygulama sadece resmi veri olarak
     // alabildiğini bildirir. Resimler istek numarasına bağlı olduğundan numarasız (eski) istek resimsizdir.
     const wantsImages = IMAGES_ENABLED && input.inlineImages && requestId !== null;
+
+    // Yakın zamanlı satın alınmış hakla yazılacaksa, hak ayrılmadan önce iade listesine bakılır: satın alıp hemen iade
+    // eden, sunucu iadeyi öğrenmeden o hakla masal yazdıramasın. Hata fırlatmaz (bkz. refunds.js).
+    await refunds.beforeSpend(accountId);
 
     const reservation = await reserveStory(accountId, uid, requestId);
     logger.info("Masal üretimi başladı", {
@@ -624,22 +631,15 @@ exports.redeemPurchase = onCall(
 );
 
 /**
- * İade edilen ya da iptal edilen satın almaları (Google'ın "voided purchases" listesi) düzenli olarak
- * uygular: o satın almadan gelen hak hâlâ kullanılmamışsa geri alınır. Aynı iade iki kez uygulanmaz.
+ * İade edilen ya da iptal edilen satın almaları (Google'ın "voided purchases" listesi) düzenli olarak uygular:
+ * o satın almadan gelen hak hâlâ kullanılmamışsa geri alınır, harcanmışsa hesaba borç yazılır. Aynı iade iki kez
+ * uygulanmaz. Her 15 dakikada bir çalışır; ayrıca satın alınmış hak harcanmadan hemen önce de çalışır
+ * (generateStory → refunds.beforeSpend). Ayrıntı: refunds.js.
  */
 exports.syncVoidedPurchases = onSchedule(
-  { schedule: "every 6 hours", timeZone: "Europe/Istanbul", timeoutSeconds: 300 },
+  { schedule: "every 15 minutes", timeZone: "Europe/Istanbul", timeoutSeconds: 300 },
   async () => {
-    // Google, kaydın "iade edildi olarak görüldüğü" zamana göre filtreler; çakışan pencereler
-    // zararsızdır (aynı iade ikinci kez uygulanmaz).
-    const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
-    try {
-      const voided = await play.listVoidedPurchases(since);
-      const applied = await ledger.applyVoidedPurchases(voided, purchaseDocId);
-      logger.info("İadeler kontrol edildi", { seen: voided.length, applied });
-    } catch (e) {
-      logger.error("İadeler kontrol edilemedi", { kind: e.kind, status: e.status, message: e.message });
-    }
+    await refunds.runScheduled();
   }
 );
 

@@ -32,11 +32,11 @@ function positiveIntFromEnv(name, fallback, env = process.env) {
 }
 
 /**
- * Bir cihazın günde en fazla kaç masal üretebileceği (hakkı olsa bile). Varsayılan 30.
+ * Bir cihazın günde en fazla kaç masal üretebileceği (hakkı olsa bile). Varsayılan 20.
  *
  * Bu bir KÖTÜYE KULLANIM FRENİDİR, masal hakkı değildir: haklar (3 hoş geldin hediyesi, aylık 1
- * ücretsiz masal, satın alınanlar) credits.js'te. Satın alan bir ebeveyni engellememek için yüksek
- * tutuldu. Geliştirme sırasında `functions/.env` dosyasında değiştirilebilir:
+ * ücretsiz masal, satın alınanlar) credits.js'te. Bir aile için günde 20 masal bol bol yeter; sınırın düşük
+ * olması, iade ve hesap kötüye kullanımında günlük zararı da sınırlar (2026-12-19'da 30'dan 20'ye indirildi). Geliştirme sırasında `functions/.env` dosyasında değiştirilebilir:
  *
  *     DAILY_STORY_LIMIT_PER_USER=1000
  *
@@ -44,7 +44,7 @@ function positiveIntFromEnv(name, fallback, env = process.env) {
  * ve her zaman geçerlidir: harcamanın acil freni odur.
  */
 function dailyStoryLimitPerUser(env = process.env) {
-  return positiveIntFromEnv("DAILY_STORY_LIMIT_PER_USER", 30, env);
+  return positiveIntFromEnv("DAILY_STORY_LIMIT_PER_USER", 20, env);
 }
 
 /**

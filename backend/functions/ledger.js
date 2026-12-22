@@ -42,6 +42,10 @@ const MAX_FREE_REDELIVERIES = 2;
 const MAX_PAGE_CALLS = 3;
 // "Çiziliyor" görünen sayfa bundan eskiyse yarıda kalmıştır (fonksiyon en çok 300 sn çalışır).
 const PAGE_STALE_MS = 6 * 60 * 1000;
+// Satın almadan sonra bu süre boyunca iade ihtimali yüksektir (Google kullanıcıya 48 saat iade süresi tanır; pay
+// bırakıldı). Bu süre içindeki bir satın alma yüzünden paralı hak harcanacaksa, hak ayrılmadan hemen önce Google'ın
+// iade listesine bakılır (needsRefundCheck ve refunds.js).
+const REFUND_WATCH_MS = 3 * DAY_MS;
 
 function createLedger({
   db,
@@ -51,6 +55,10 @@ function createLedger({
   dailyLimitPerDevice,
   globalFreeLimit,
   globalPaidLimit,
+  // Hakkı harcandıktan sonra iade edilen satın almanın harcanan kısmı hesaba BORÇ yazılsın mı (applyVoidedPurchases)?
+  // Varsayılan KAPALI: bu, bir sonraki satın almadan kesinti demektir ve Kullanım Koşulları'nda açıkça yazılı olmadan
+  // açılmamalı (bkz. docs/odeme-sistemi.md). Kapalıyken harcanan hak yine kaydedilir ve günlüğe uyarı düşer.
+  collectRefundDebt = false,
 }) {
   const accountRef = (id) => db.doc(`accounts/${id}`);
   const bindingRef = (uid) => db.doc(`uidBindings/${uid}`);
@@ -75,6 +83,8 @@ function createLedger({
       monthlyClaimedPeriod: Number.isInteger(d.monthlyClaimedPeriod) ? d.monthlyClaimedPeriod : 0,
       generatedCount: Number.isInteger(d.generatedCount) ? d.generatedCount : 0,
       refundedCount: Number.isInteger(d.refundedCount) ? d.refundedCount : 0,
+      refundDebt: Number.isInteger(d.refundDebt) && d.refundDebt > 0 ? d.refundDebt : 0,
+      lastPurchaseAtMs: Number.isFinite(d.lastPurchaseAtMs) ? d.lastPurchaseAtMs : 0,
       lastSeenAtMs: Number.isFinite(d.lastSeenAtMs) ? d.lastSeenAtMs : 0,
     };
   }
@@ -464,7 +474,14 @@ function createLedger({
         account = created.account;
       }
       const added = perUnit * evaluation.quantity;
-      const after = { ...account, paidCredits: Math.max(0, account.paidCredits) + added };
+      // Hakkı harcandıktan sonra iade edilmiş eski satın almaların borcu önce kapanır (applyVoidedPurchases).
+      const repaid = Math.min(account.refundDebt, added);
+      const after = {
+        ...account,
+        paidCredits: Math.max(0, account.paidCredits) + added - repaid,
+        refundDebt: account.refundDebt - repaid,
+        lastPurchaseAtMs: nowMs,
+      };
 
       tx.set(purchaseRef(tokenHash), {
         accountId,
@@ -482,15 +499,37 @@ function createLedger({
         expireAt: expireIn(nowMs, PURCHASE_RETENTION_DAYS),
       });
       if (created) {
-        tx.set(accountRef(accountId), { ...created.doc, paidCredits: after.paidCredits, ...accountMeta(after, nowMs) });
+        tx.set(accountRef(accountId), {
+          ...created.doc,
+          paidCredits: after.paidCredits,
+          refundDebt: after.refundDebt,
+          lastPurchaseAtMs: after.lastPurchaseAtMs,
+          ...accountMeta(after, nowMs),
+        });
         tx.set(ledgerRef(accountId), ledgerEntry(nowMs, { type: "welcome", delta: credits.WELCOME_CREDITS }));
       } else {
-        tx.set(accountRef(accountId), { paidCredits: after.paidCredits, ...accountMeta(after, nowMs) }, { merge: true });
+        tx.set(
+          accountRef(accountId),
+          {
+            paidCredits: after.paidCredits,
+            refundDebt: after.refundDebt,
+            lastPurchaseAtMs: after.lastPurchaseAtMs,
+            ...accountMeta(after, nowMs),
+          },
+          { merge: true }
+        );
       }
       if (binding) tx.set(bindingRef(uid), binding);
       tx.set(
         ledgerRef(accountId),
-        ledgerEntry(nowMs, { type: "purchase", productId, delta: added, orderId: evaluation.orderId || "", test: evaluation.test === true })
+        ledgerEntry(nowMs, {
+          type: "purchase",
+          productId,
+          delta: added,
+          orderId: evaluation.orderId || "",
+          test: evaluation.test === true,
+          ...(repaid > 0 ? { debtRepaid: repaid } : {}),
+        })
       );
       return {
         alreadyRedeemed: false,
@@ -509,38 +548,93 @@ function createLedger({
   }
 
   /**
-   * Google'ın iade/iptal listesini uygular: o satın almadan gelen hak hâlâ KULLANILMAMIŞSA geri alınır
-   * (hak sıfırın altına düşmez; zaten kullanılmış masal geri alınamaz). Aynı iade iki kez uygulanmaz.
-   * Uygulanan iade sayısını döner.
+   * Google'ın iade/iptal listesini uygular. O satın almadan gelen hak hâlâ KULLANILMAMIŞSA geri alınır (hak
+   * sıfırın altına düşmez). Hak zaten HARCANMIŞSA masal geri alınamaz: harcanan kısım satın alma kaydına
+   * (`creditsUnrecovered`) ve iade hareketine yazılır, günlüğe uyarı düşer. `collectRefundDebt` AÇIKSA ayrıca
+   * hesaba BORÇ yazılır (`refundDebt`) ve sonraki satın alma önce bu borcu kapatır (recordPurchase). Lisans test
+   * satın almalarında (test: true) hiçbiri yazılmaz. Aynı iade iki kez uygulanmaz.
+   *
+   * Uygulanan iade sayısını döner. [stats] verilirse ayrıntı doldurulur: removed (geri alınan hak),
+   * unrecovered (harcandığı için geri alınamayan hak), owed (borç yazılan hak).
    */
-  async function applyVoidedPurchases(voidedList, hashToken) {
+  async function applyVoidedPurchases(voidedList, hashToken, stats = {}) {
     let applied = 0;
+    stats.removed = 0;
+    stats.unrecovered = 0;
+    stats.owed = 0;
     for (const v of voidedList) {
       if (!v || typeof v.purchaseToken !== "string") continue;
       const hash = hashToken(v.purchaseToken);
-      const did = await db.runTransaction(async (tx) => {
+      const outcome = await db.runTransaction(async (tx) => {
         const nowMs = now();
         const pSnap = await tx.get(purchaseRef(hash));
-        if (!pSnap.exists || pSnap.data().voided === true) return false;
+        if (!pSnap.exists || pSnap.data().voided === true) return null;
         const p = pSnap.data();
         const aSnap = await tx.get(accountRef(p.accountId));
         const account = readAccount(aSnap, nowMs);
-        const removed = account ? Math.min(Math.max(0, account.paidCredits), p.credits || 0) : 0;
-        tx.set(purchaseRef(hash), { voided: true, voidedAtMs: Number(v.voidedTimeMillis) || nowMs, creditsRemoved: removed }, { merge: true });
+        const granted = p.credits || 0;
+        const removed = account ? Math.min(Math.max(0, account.paidCredits), granted) : 0;
+        const unrecovered = account && p.test !== true ? granted - removed : 0;
+        const owed = collectRefundDebt ? unrecovered : 0;
+        tx.set(
+          purchaseRef(hash),
+          {
+            voided: true,
+            voidedAtMs: Number(v.voidedTimeMillis) || nowMs,
+            creditsRemoved: removed,
+            creditsUnrecovered: unrecovered,
+            creditsOwed: owed,
+          },
+          { merge: true }
+        );
         if (account) {
-          const after = { ...account, paidCredits: Math.max(0, account.paidCredits) - removed, refundedCount: account.refundedCount + 1 };
+          const after = {
+            ...account,
+            paidCredits: Math.max(0, account.paidCredits) - removed,
+            refundedCount: account.refundedCount + 1,
+            refundDebt: account.refundDebt + owed,
+          };
           tx.set(
             accountRef(p.accountId),
-            { paidCredits: after.paidCredits, refundedCount: after.refundedCount, ...accountMeta(after, nowMs) },
+            { paidCredits: after.paidCredits, refundedCount: after.refundedCount, refundDebt: after.refundDebt, ...accountMeta(after, nowMs) },
             { merge: true }
           );
-          tx.set(ledgerRef(p.accountId), ledgerEntry(nowMs, { type: "void", delta: -removed, orderId: p.orderId || "" }));
+          tx.set(
+            ledgerRef(p.accountId),
+            ledgerEntry(nowMs, {
+              type: "void",
+              delta: -removed,
+              orderId: p.orderId || "",
+              ...(unrecovered > 0 ? { unrecovered } : {}),
+              ...(owed > 0 ? { owed } : {}),
+            })
+          );
         }
-        return true;
+        return { removed, unrecovered, owed };
       });
-      if (did) applied++;
+      if (outcome) {
+        applied++;
+        stats.removed += outcome.removed;
+        stats.unrecovered += outcome.unrecovered;
+        stats.owed += outcome.owed;
+      }
     }
     return applied;
+  }
+
+  /**
+   * Bu hesabın bir sonraki masalı satın alınmış hakla mı yazılacak ve o hak yakın zamanlı bir satın almadan mı
+   * geliyor olabilir? Öyleyse hak ayrılmadan ÖNCE Google'ın iade listesine bakılmalıdır (refunds.js): kullanıcı
+   * satın alıp hemen iade ettiyse, sunucu iadeyi öğrenmeden hak harcanamasın. `lastPurchaseAtMs` yoksa (bu alan
+   * eklenmeden önceki satın almalar) güvenli tarafta kalınır ve kontrol yapılır.
+   */
+  async function needsRefundCheck(accountId) {
+    const snap = await accountRef(accountId).get();
+    const nowMs = now();
+    const account = readAccount(snap, nowMs);
+    if (!account) return false;
+    if (credits.chooseCredit(credits.creditState(account, nowMs)) !== "paid") return false;
+    return account.lastPurchaseAtMs === 0 || nowMs - account.lastPurchaseAtMs < REFUND_WATCH_MS;
   }
 
   return {
@@ -554,7 +648,15 @@ function createLedger({
     recordPurchase,
     markConsumed,
     applyVoidedPurchases,
+    needsRefundCheck,
   };
 }
 
-module.exports = { createLedger, ACCOUNT_RETENTION_DAYS, REQUEST_RETENTION_DAYS, MAX_FREE_REDELIVERIES, MAX_PAGE_CALLS };
+module.exports = {
+  createLedger,
+  ACCOUNT_RETENTION_DAYS,
+  REQUEST_RETENTION_DAYS,
+  MAX_FREE_REDELIVERIES,
+  MAX_PAGE_CALLS,
+  REFUND_WATCH_MS,
+};

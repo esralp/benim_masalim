@@ -90,6 +90,10 @@ Paket adı değişecekse önce yeni uygulama açılmalı; ürünler orada oluşt
 - [x] Yeni AAB derlendi (17 Aralık 2026, 1.0.10 (+11), "Senin Masalın", 74,5 MB): `frontend/build/app/outputs/bundle/release/app-release.aab`.
 - [x] AAB kapalı teste yüklendi (18 Aralık 2026, 1.0.10 (11), inceleme bekliyor).
 - [x] Üretim erişimi için başvuruldu (18 Aralık 2026 16:02) ve ONAYLANDI (19 Aralık 2026). Sırada: ülke seçimi, üretim sürümü taslağı, telefon testi, gönderme.
+- [x] İade koruması yazıldı (19 Aralık 2026): iade kontrolü 15 dakikada bir, masal hakkı harcanmadan hemen önce ek kontrol, hak harcandıktan sonra gelen iade kaydedilir ve günlüğe uyarı düşer (`backend/functions/refunds.js`). Borç mantığı yazıldı ama KAPALI.
+- [x] Günlük masal sınırı cihaz başına 30'dan 20'ye indirildi (kod, `backend/functions/.env` ve belgeler; yayın bekliyor).
+- [ ] İade korumasını yayınla: `backend` klasöründe cmd'de `set FUNCTIONS_DISCOVERY_TIMEOUT=60` sonra `firebase deploy --only functions`. Yayından sonra Cloud Logs'ta "İadeler kontrol edildi" satırları 15 dakikada bir görünmeli.
+- [ ] Borç mantığı açılacaksa önce Kullanım Koşulları'na "iade edilen ödemeye karşılık kullanılmış masallar sonraki satın almadan düşülür" cümlesi yazılıp (gerekirse avukata gösterilip) yayınlanmalı. Açma ölçütü: bir ayda 3'ten fazla "hakkı zaten harcanmıştı" uyarısı ya da aynı hesapta tekrar. Ayar: `createLedger({ collectRefundDebt: true })`.
 - [ ] İnceleme bitince Play'den kurulu sürümle telefonda dene: resimli masal, App Check (Play Integrity) geçiyor mu; lisans test hesabıyla dört paketi de dene (satın al, hak eklendi mi, iade → kullanılmamış hak geri alındı mı).
 
 ---

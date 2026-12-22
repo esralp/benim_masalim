@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
+const { accountIdFor, purchaseDocId } = require("../identity");
 
 class FakeHttpsError extends Error {
   constructor(code, message, details) {
@@ -47,7 +48,7 @@ function fakeDb() {
   const ref = (path) => ({
     path,
     set: async (data) => store.set(path, data),
-    get: async () => ({ exists: store.has(path), data: () => structuredClone(store.get(path)) }),
+    get: async () => ({ exists: store.has(path), data: () => (store.has(path) ? structuredClone(store.get(path)) : undefined) }),
   });
   return {
     store,
@@ -89,8 +90,9 @@ const APPLE_TEST_KEY = require("node:crypto")
 /**
  * index.js'i sahtelerle yükler. [claude] her çağrıda cevabı döner ya da hata fırlatır. [apple] App Store
  * API'sine giden her isteğe (url, init) cevap verir; verilmezse App Store'a istek gitmesi hatadır.
+ * [play] Google Play istemcisinin sahtesi (iade kontrolü; verilmezse gerçek istemci yüklenir, ağa çıkılmaz).
  */
-function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk(), apple = null } = {}) {
+function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk(), apple = null, play = null } = {}) {
   const db = fakeDb();
   const logs = [];
   const falCalls = [];
@@ -134,6 +136,9 @@ function load({ imagesEnabled = false, claude = claudeStory, fal = () => falOk()
     "@anthropic-ai/sdk": { Anthropic },
     "./config": { ...realConfig, IMAGES_ENABLED: imagesEnabled, APPLE_IAP_KEY_ID: "TESTKEY123", APPLE_IAP_ISSUER_ID: "issuer-0000" },
   };
+  // Google Play istemcisi: verilmezse gerçek istemci yüklenir (bu testlerde ağa çıkmaz; yalnızca satın alınmış hak
+  // harcanırken kullanılır).
+  if (play) fakes["./play"] = { ...require("../play"), createPlayClient: () => play };
   const originalLoad = Module._load;
   Module._load = function (request, ...rest) {
     if (Object.prototype.hasOwnProperty.call(fakes, request)) return fakes[request];
@@ -848,4 +853,80 @@ test("App Store iadesi: bildirim gelince Apple'a sorulur, kullanılmamış hak g
   assert.equal(await notify(appleTx(token)), 200);
   const voids = [...s.db.store.entries()].filter(([k, v]) => k.includes("/ledger/") && v.type === "void");
   assert.equal(voids.length, 1);
+});
+
+// ─── İADE KORUMASI: satın alınmış hak harcanmadan hemen önce iade listesine bakılır ───
+
+const PURCHASE_TOKEN = "token-iade-denemesi-1234567890";
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Yalnızca satın alınmış hakkı olan (1 hak) ve yeni satın alma yapmış hesabı hazırlar. */
+function seedPaidOnlyAccount(s) {
+  const accountId = accountIdFor("a1b2c3d4e5f60718", "test-gizli-anahtar-0123456789");
+  const nowMs = Date.now();
+  s.db.store.set(`accounts/${accountId}`, {
+    createdAtMs: nowMs - 5 * DAY,
+    welcomeLeft: 0,
+    paidCredits: 1,
+    monthlyClaimedPeriod: 0,
+    generatedCount: 3,
+    refundedCount: 0,
+    refundDebt: 0,
+    lastPurchaseAtMs: nowMs - 60_000,
+    lastSeenAtMs: nowMs,
+  });
+  s.db.store.set(`purchases/${purchaseDocId(PURCHASE_TOKEN)}`, {
+    accountId,
+    productId: "masal_1",
+    orderId: "GPA.1",
+    credits: 1,
+    test: false,
+    voided: false,
+    consumed: true,
+  });
+  return accountId;
+}
+
+const fakePlay = (list) => {
+  const calls = [];
+  return { calls, listVoidedPurchases: async (since) => (calls.push(since), list()) };
+};
+
+test("iade koruması: satın alıp hemen iade eden, sunucu iadeyi zamanlayıcıdan öğrenmeden o hakla masal YAZDIRAMAZ", async () => {
+  const play = fakePlay(async () => [{ purchaseToken: PURCHASE_TOKEN, voidedTimeMillis: String(Date.now()) }]);
+  const s = load({ play });
+  seedPaidOnlyAccount(s);
+  await assert.rejects(s.index.generateStory(s.request()), (e) => e.code === "resource-exhausted" && e.details?.reason === "no-credits");
+  assert.equal(play.calls.length, 1, "hak harcanmadan önce iade listesi okundu");
+  assert.equal(s.claudeCalls(), 0, "iade edilmiş hak için Claude'a ücret ödenmedi");
+  assert.equal(s.account().paidCredits, 0);
+  assert.equal(s.account().refundedCount, 1);
+});
+
+test("iade koruması: iade yoksa satın alınmış hak normal harcanır (kullanıcı beklemez, masal yazılır)", async () => {
+  const play = fakePlay(async () => []);
+  const s = load({ play });
+  seedPaidOnlyAccount(s);
+  const result = await s.index.generateStory(s.request());
+  assert.equal(result.pages.length, 4);
+  assert.equal(play.calls.length, 1);
+  assert.equal(s.account().paidCredits, 0);
+  assert.equal(s.claudeCalls(), 1);
+});
+
+test("iade koruması: Google'a ulaşılamazsa masal ENGELLENMEZ; hata günlüğe yazılır", async () => {
+  const play = fakePlay(async () => Promise.reject(Object.assign(new Error("Play API'ye ulaşılamadı"), { kind: "transient" })));
+  const s = load({ play });
+  seedPaidOnlyAccount(s);
+  const result = await s.index.generateStory(s.request());
+  assert.equal(result.pages.length, 4);
+  assert.ok(s.logs.some((l) => l.includes("Harcama öncesi iade kontrolü yapılamadı")));
+});
+
+test("iade koruması: ücretsiz hakla yazılan masalda Google'a hiç sorulmaz (gecikme ve kota harcanmaz)", async () => {
+  const play = fakePlay(async () => []);
+  const s = load({ play });
+  await s.index.generateStory(s.request());
+  assert.equal(play.calls.length, 0);
+  assert.equal(s.account().welcomeLeft, 2);
 });

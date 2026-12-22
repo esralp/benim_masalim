@@ -9,7 +9,7 @@ Backend şu Cloud Function'lardan oluşur:
 - `getCredits`: Cihazın masal haklarını söyler (hak DÜŞMEZ). Cihaz ilk kez görülüyorsa hesabı açar
   (3 hoş geldin masalı).
 - `redeemPurchase`: Google Play satın almasını Google'a sorarak doğrular, hak ekler, ürünü tüketir.
-- `syncVoidedPurchases`: 6 saatte bir iade edilen satın almaları kontrol eder (kullanılmamış hak geri alınır).
+- `syncVoidedPurchases`: 15 dakikada bir Google Play'de iade edilen satın almaları kontrol eder (kullanılmamış hak geri alınır; hak zaten harcanmışsa kaydedilir ve günlüğe uyarı düşer). Aynı kontrol, satın alınmış hak harcanmadan hemen önce de çalışır (`refunds.js`).
 - `redeemAppStorePurchase`: App Store (iPhone) satın almasını Apple'a sorarak doğrular, hak ekler (`redeemPurchase`'ın iOS karşılığı).
 - `appStoreNotifications`: Apple'ın iade bildirimlerini alır (HTTP adresi; App Store Connect'e yazılır). İade Apple'a yeniden sorularak uygulanır.
 - `syncAppleRefunds`: 6 saatte bir App Store iade bildirimi geçmişini tarar (bildirim adresine ulaşamamış iadeler için yedek).

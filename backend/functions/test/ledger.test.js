@@ -13,7 +13,13 @@ function fakeDb() {
   const store = new Map();
   return {
     store,
-    doc: (path) => ({ path }),
+    doc: (path) => ({
+      path,
+      get: async () => {
+        const has = store.has(path);
+        return { exists: has, data: () => (has ? structuredClone(store.get(path)) : undefined) };
+      },
+    }),
     async runTransaction(fn) {
       const writes = [];
       const tx = {
@@ -37,7 +43,7 @@ const T = (iso) => Date.parse(iso);
 const A = "a".repeat(40);
 const B = "b".repeat(40);
 
-function setup({ start = "2026-11-22T10:00:00Z", dailyLimit = 20, globalFree = 300, globalPaid = 3000 } = {}) {
+function setup({ start = "2026-11-22T10:00:00Z", dailyLimit = 20, globalFree = 300, globalPaid = 3000, collectRefundDebt } = {}) {
   const db = fakeDb();
   let nowMs = T(start);
   const ledger = createLedger({
@@ -48,6 +54,7 @@ function setup({ start = "2026-11-22T10:00:00Z", dailyLimit = 20, globalFree = 3
     dailyLimitPerDevice: dailyLimit,
     globalFreeLimit: globalFree,
     globalPaidLimit: globalPaid,
+    ...(collectRefundDebt === undefined ? {} : { collectRefundDebt }),
   });
   return {
     db,
@@ -369,4 +376,132 @@ test("iadede keepUsage: hak döner, günlük sayaçlar düşmez", async () => {
   assert.equal(s.account().welcomeLeft, 3);
   assert.equal(s.db.store.get(`usage/2026-11-22/devices/${A}`).count, 1);
   assert.equal(s.db.store.get("usage/2026-11-22").freeCount, 1);
+});
+
+// ─── İADE KORUMASI: borç ve harcama öncesi kontrol ───
+
+const buy = (s, productId, tokenHash, extra = {}, accountId = A) =>
+  s.ledger.recordPurchase({ accountId, uid: "u", productId, tokenHash, evaluation: okEval(extra), allowCreate: true });
+
+test("iade (borç AÇIKKEN): hak zaten HARCANMIŞSA harcanan kısım borç yazılır; sonraki satın alma önce borcu kapatır", async () => {
+  const s = setup({ collectRefundDebt: true });
+  const tok = "token-borc-1234567890";
+  await buy(s, "masal_5", purchaseDocId(tok));
+  for (let i = 0; i < 8; i++) await s.ledger.reserveStoryCredit(A, "u"); // 3 hoş geldin + 5 satın alınan
+  assert.equal(s.account().paidCredits, 0);
+
+  const stats = {};
+  assert.equal(await s.ledger.applyVoidedPurchases([{ purchaseToken: tok }], purchaseDocId, stats), 1);
+  assert.deepEqual([stats.removed, stats.unrecovered, stats.owed], [0, 5, 5]);
+  assert.equal(s.account().refundDebt, 5);
+  const p = s.db.store.get(`purchases/${purchaseDocId(tok)}`);
+  assert.deepEqual([p.creditsRemoved, p.creditsOwed], [0, 5]);
+
+  // 1'lik paket tamamen borca gider: hak gelmez.
+  const one = await buy(s, "masal_1", "t1");
+  assert.equal(one.credits.paidCredits, 0);
+  assert.equal(s.account().refundDebt, 4);
+  await assert.rejects(s.ledger.reserveStoryCredit(A, "u"), (e) => reasonOf(e) === "no-credits");
+
+  // 5'lik paket: 4'ü borç, 1'i hak.
+  const five = await buy(s, "masal_5", "t2");
+  assert.equal(five.credits.paidCredits, 1);
+  assert.equal(s.account().refundDebt, 0);
+
+  // Borç bitti: sonraki satın alma tam hak verir.
+  assert.equal((await buy(s, "masal_10", "t3")).credits.paidCredits, 11);
+  const repaid = [...s.db.store.entries()]
+    .filter(([k, v]) => k.startsWith(`accounts/${A}/ledger/`) && v.type === "purchase" && v.debtRepaid)
+    .map(([, v]) => v.debtRepaid)
+    .sort();
+  assert.deepEqual(repaid, [1, 4]);
+  assert.ok([...s.db.store.values()].some((v) => v.type === "void" && v.owed === 5), "iade kaydında borç görünür");
+});
+
+test("iade (borç AÇIKKEN): haklar birbirinin yerine geçer; iki paketten biri iade edilince kalan hak düşer, ikincisi borç olur", async () => {
+  const s = setup({ collectRefundDebt: true });
+  const [ta, tb] = ["token-A-borc-123456789", "token-B-borc-123456789"];
+  await buy(s, "masal_5", purchaseDocId(ta));
+  await buy(s, "masal_5", purchaseDocId(tb));
+  for (let i = 0; i < 8; i++) await s.ledger.reserveStoryCredit(A, "u"); // 3 hoş geldin + 5 satın alınan
+  assert.equal(s.account().paidCredits, 5);
+
+  const first = {};
+  await s.ledger.applyVoidedPurchases([{ purchaseToken: ta }], purchaseDocId, first);
+  assert.deepEqual([first.removed, first.owed], [5, 0]);
+  const second = {};
+  await s.ledger.applyVoidedPurchases([{ purchaseToken: tb }], purchaseDocId, second);
+  assert.deepEqual([second.removed, second.owed], [0, 5]);
+  assert.deepEqual([s.account().paidCredits, s.account().refundDebt, s.account().refundedCount], [0, 5, 2]);
+});
+
+test("iade: lisans test satın almasının (test: true) iadesi hiçbir şey kaydetmez; borç açık olsa bile borç yazılmaz", async () => {
+  const s = setup({ collectRefundDebt: true });
+  const tok = "token-test-1234567890";
+  await buy(s, "masal_1", purchaseDocId(tok), { test: true });
+  for (let i = 0; i < 4; i++) await s.ledger.reserveStoryCredit(A, "u");
+  const stats = {};
+  await s.ledger.applyVoidedPurchases([{ purchaseToken: tok }], purchaseDocId, stats);
+  assert.deepEqual([stats.unrecovered, stats.owed], [0, 0]);
+  assert.equal(s.account().refundDebt, 0, "test siparişi borç bırakmaz");
+});
+
+test("iade: borç KAPALIYKEN (varsayılan) harcanmış hak yalnızca KAYDEDİLİR; hesaba borç yazılmaz, sonraki satın alma tam hak verir", async () => {
+  const s = setup();
+  const tok = "token-kayit-1234567890";
+  await buy(s, "masal_5", purchaseDocId(tok));
+  for (let i = 0; i < 8; i++) await s.ledger.reserveStoryCredit(A, "u"); // 3 hoş geldin + 5 satın alınan
+
+  const stats = {};
+  assert.equal(await s.ledger.applyVoidedPurchases([{ purchaseToken: tok }], purchaseDocId, stats), 1);
+  assert.deepEqual([stats.removed, stats.unrecovered, stats.owed], [0, 5, 0]);
+  const p = s.db.store.get(`purchases/${purchaseDocId(tok)}`);
+  assert.deepEqual([p.voided, p.creditsRemoved, p.creditsUnrecovered, p.creditsOwed], [true, 0, 5, 0]);
+  const voidEntry = [...s.db.store.values()].find((v) => v.type === "void");
+  assert.equal(voidEntry.unrecovered, 5, "iade hareketinde harcanan hak görünür");
+  assert.equal(voidEntry.owed, undefined);
+  assert.equal(s.account().refundDebt, 0);
+  assert.equal(s.account().refundedCount, 1, "iade sayılır");
+
+  assert.equal((await buy(s, "masal_1", "t1")).credits.paidCredits, 1, "sonraki satın almadan kesinti yok");
+});
+
+test("satın alma hesaba son satın alma zamanını yazar; borcu olmayan hesapta yeni hak aynen eklenir", async () => {
+  const s = setup();
+  await buy(s, "masal_1", "h1");
+  assert.equal(s.account().lastPurchaseAtMs, T("2026-11-22T10:00:00Z"));
+  assert.equal(s.account().refundDebt, 0);
+  s.setNow("2026-11-25T10:00:00Z");
+  await buy(s, "masal_5", "h2");
+  assert.equal(s.account().lastPurchaseAtMs, T("2026-11-25T10:00:00Z"));
+  assert.equal(s.account().paidCredits, 6);
+});
+
+test("needsRefundCheck: yalnızca satın alınmış hak harcanacaksa VE satın alma yakınsa true", async () => {
+  const s = setup();
+  assert.equal(await s.ledger.needsRefundCheck(A), false, "hesap yok");
+  await s.ledger.getOrCreateAccount(A, "u");
+  assert.equal(await s.ledger.needsRefundCheck(A), false, "hoş geldin hakkı önce harcanır");
+  await buy(s, "masal_1", "h1");
+  assert.equal(await s.ledger.needsRefundCheck(A), false, "satın alınmış hak henüz sırada değil");
+  for (let i = 0; i < 3; i++) await s.ledger.reserveStoryCredit(A, "u");
+  assert.equal(await s.ledger.needsRefundCheck(A), true, "sıradaki hak satın alınmış ve yeni");
+
+  s.setNow("2026-11-24T09:00:00Z"); // 2 gün 23 saat sonra
+  assert.equal(await s.ledger.needsRefundCheck(A), true);
+  s.setNow("2026-11-25T10:00:01Z"); // 3 günü geçti
+  assert.equal(await s.ledger.needsRefundCheck(A), false, "eski satın alma: zamanlanmış kontrol yeter");
+});
+
+test("needsRefundCheck: satın alma zamanı kayıtlı olmayan eski hesapta güvenli tarafta kalır (kontrol yapılır)", async () => {
+  const s = setup();
+  s.db.store.set(`accounts/${B}`, {
+    createdAtMs: T("2026-11-22T10:00:00Z"),
+    welcomeLeft: 0,
+    paidCredits: 2,
+    monthlyClaimedPeriod: 0,
+    generatedCount: 3,
+    refundedCount: 0,
+  });
+  assert.equal(await s.ledger.needsRefundCheck(B), true);
 });
